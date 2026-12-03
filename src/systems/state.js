@@ -94,6 +94,7 @@
     if (hasUpgrade(S, 'chair_t2')) m += 0.15;
     if (hasUpgrade(S, 'sofa_t2')) m += 0.20;
     if (hasUpgrade(S, 'curtain')) m += 0.10;
+    m += PP.events.mod(S, 'patience');
     return m;
   }
   function repGainMul(S) {
@@ -101,6 +102,7 @@
     if (hasUpgrade(S, 'mirror_t2')) m += 0.08;
     if (hasUpgrade(S, 'floor_wood')) m += 0.06;
     m += decorScore(S) / 2000;
+    m += PP.events.mod(S, 'rep');
     return m;
   }
   function techMul(S) {
@@ -113,13 +115,15 @@
     let m = 1;
     if (hasUpgrade(S, 'warm_light')) m += 0.10;
     if (staffHasTask(S, 'cleaner', 'tips')) m += 0.05;
+    m += PP.events.mod(S, 'tip');
     return m;
   }
   function orderDiscountMul(S) {
     let m = 1;
     if (hasUpgrade(S, 'computer')) m -= 0.05;
     if (staffHasTask(S, 'inventory', 'orders')) m -= 0.05;
-    return Math.max(0.8, m);
+    m -= PP.events.mod(S, 'orderDisc');
+    return Math.max(0.75, m);
   }
   function maxArrivals(S) {
     let n = 5;

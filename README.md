@@ -34,9 +34,10 @@ index.html          canvas + authoritative script load order
 css/style.css       page chrome, integer scaling, pixelated rendering
 src/core/           namespace, rng, bitmap font, draw primitives, WebAudio,
                     versioned save, engine (loop/input/scenes/hotspots)
-src/data/           palette, 108 products/25 categories, 8 suppliers, 10 styles,
-                    24+ customer profiles, upgrades/decor/staff
+src/data/           palette (+WCAG text tokens), 108 products/25 categories,
+                    8 suppliers, 12 styles, 28 customer profiles, upgrades/decor/staff
 src/systems/        state, economy, inventory, orders, progression, customers,
+                    events (daily shop events), organize (shelf mini-game),
                     makeup/{geometry,steps,scoring,service}
 src/art/            faceart (layered face + pixel brush engine), cat, props, shop
 src/ui/kit.js       immediate-mode UI (panels, buttons, sliders, bars, cursors)
@@ -53,6 +54,16 @@ inspect. Each step is a distinct mini-mechanic (wipe, zone-press, freehand
 paint/blend/erase, traced guides, wand wiggle, spray hold). Scored by request
 match 30 / technique 30 / harmony 15 / hygiene 10 / experience 10 / budget 5.
 There is no "MAKEUP ALL" button.
+
+## Daily events
+
+Every day rolls one deterministic event (seeded by save seed + day — no save
+migration needed): FESTIVAL (+2 arrivals, less patience), RAINY DAY (slower but
+calmer crowd), WEDDING SEASON (elegant-style bias, big tips), PHOTO SHOOT
+(bonus rep), CAT SHOW (guaranteed VIP visit at level 4+), SUPPLY MARKET
+(orders −10%), GALLERY OPENING (richer budgets), or a quiet CALM DAY. The
+event shows as a banner on the morning panel and a chip in the HUD, and feeds
+the arrival, patience, tip, rep, discount and budget multipliers.
 
 ## Shop systems
 

@@ -1,4 +1,4 @@
-/* 24 base customer profiles + procedural variant generator */
+/* 28 base customer profiles + procedural variant generator */
 (() => {
   const PP = (globalThis.PP ||= {});
 
@@ -44,6 +44,8 @@
     ['Clover', 7, 6, 'frugal', 2, 'cute', 1], ['Cocoa', 4, 3, 'trendy', 4, 'party', 3],
     ['Sunny', 0, 4, 'sweet', 3, 'seasonal', 2], ['Domino', 3, 2, 'picky', 5, 'vintage', 4],
     ['Pudding', 10, 0, 'hasty', 2, 'natural', 1], ['Waffles', 5, 3, 'vip', 5, 'luxury', 5],
+    ['Sushi', 9, 6, 'frugal', 2, 'natural', 1], ['Tempura', 0, 3, 'trendy', 4, 'party', 3],
+    ['Wasabi', 6, 7, 'picky', 5, 'vintage', 4], ['Bento', 10, 1, 'sweet', 3, 'seasonal', 2],
   ].map((row, i) => {
     const f = FURS[row[1]];
     return {

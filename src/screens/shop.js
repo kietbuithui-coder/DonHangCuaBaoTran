@@ -375,6 +375,11 @@
     const xi = PP.prog.xpInto(S);
     PP.font.draw(ctx, `LV${S.level}`, 172, 5, pal.tealL);
     PP.ui.bar(ctx, 194, 5, 40, 6, xi.pct, pal.teal);
+    // daily event chip
+    const ev = PP.events.forDay(S);
+    d.rect(ctx, 240, 2, 64, 12, d.rgba('#e8b85c', 0.16));
+    d.rectO(ctx, 240, 2, 64, 12, d.rgba('#e8b85c', 0.45));
+    PP.font.draw(ctx, ev.name, 272, 5, pal.goldL, { align: 'c' });
     // right buttons
     const btns = [
       ['INV', 'inventory', 26], ['SUP', 'suppliers', 26], ['FIN', 'finance', 26],
@@ -433,7 +438,13 @@
     PP.ui.panel(ctx, px, py, pw, ph, { title: `MORNING - DAY ${S.day}` });
     const low = PP.inv.lowStock(S);
     const ready = PP.orders.readyOrders(S);
-    let y = py + 22;
+    // daily event banner
+    const ev = PP.events.forDay(S);
+    d.rect(ctx, px + 8, py + 20, pw - 16, 24, pal.panelBg2);
+    d.rectO(ctx, px + 8, py + 20, pw - 16, 24, pal.goldD);
+    PP.font.draw(ctx, 'TODAY: ' + ev.name, px + 14, py + 24, pal.textGold);
+    PP.font.draw(ctx, ev.desc.slice(0, 58), px + 14, py + 34, pal.textSub);
+    let y = py + 50;
     const row = (label, val, col) => {
       PP.font.draw(ctx, label, px + 12, y, pal.cocoa);
       PP.font.draw(ctx, val, px + pw - 12, y, col || pal.textGold, { align: 'r' });

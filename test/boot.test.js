@@ -881,5 +881,41 @@ try {
   ok(PP.save.meta().day === S10.day, 'save after placement OK');
 } catch (e) { fail++; console.error('  STAFF & DECOR PHASE ERROR: ' + e.stack); }
 
+/* ================= PHASE 11: daily events (banner, chip, hooks) ================= */
+section('DAILY EVENTS');
+try {
+  const S11 = PP.G;
+  const ev11 = PP.events.forDay(S11);
+  ok(!!ev11 && PP.events.POOL.includes(ev11), "today's event resolves from the pool");
+  ok(!!ev11.name && !!ev11.desc, 'event has display text');
+  ok(PP.events.forDay(S11).id === ev11.id, 'event stable across calls (cached)');
+  // morning panel (banner) + HUD (chip) must render cleanly
+  S11.open = false;
+  PP.engine.setScene('shop');
+  frames(10);
+  ok(PP.engine.sceneName === 'shop' && PP.SCENES.shop._test.sc.state === 'morning', 'morning panel with event banner renders');
+  // CAT SHOW stub -> guaranteed VIP even in the browser build
+  const realForDay11 = PP.events.forDay;
+  S11.level = Math.max(S11.level, 4);
+  PP.events.forDay = () => ({ id: 'catshow', name: 'CAT SHOW', desc: 'A VIP judge is visiting the shop today!', vip: true });
+  S11.arrivals = [];
+  const arr11 = PP.cust.scheduleDay(S11);
+  ok(arr11.some(a => a.cust.vip), 'CAT SHOW guarantees a VIP arrival');
+  // festival stub -> bigger crowd than calm
+  PP.events.forDay = () => ({ id: 'calm', name: 'C', desc: '' });
+  S11.rep = 0; S11.arrivals = [];
+  const nCalm11 = PP.cust.scheduleDay(S11).length;
+  PP.events.forDay = () => ({ id: 'festival', name: 'F', desc: '', arrivals: 2 });
+  S11.arrivals = [];
+  const nFest11 = PP.cust.scheduleDay(S11).length;
+  ok(nFest11 > nCalm11, `festival crowd > calm crowd (${nCalm11} -> ${nFest11})`);
+  PP.events.forDay = realForDay11;
+  // back to an open shop so the HUD chip path renders too
+  S11.open = true; S11.arrivals = [];
+  PP.engine.setScene('shop');
+  frames(8);
+  ok(PP.engine.sceneName === 'shop', 'open shop with HUD event chip renders');
+} catch (e) { fail++; console.error('  DAILY EVENTS PHASE ERROR: ' + e.stack); }
+
 console.log(`\nBOOT RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

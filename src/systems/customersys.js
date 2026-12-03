@@ -6,9 +6,11 @@
 
   function scheduleDay(S) {
     const rng = dayRng(S);
+    const ev = PP.events.forDay(S);
     const decor = PP.state.decorScore(S);
     let n = 2 + Math.floor(S.rep / 18) + Math.floor(decor / 120);
-    n = Math.max(2, Math.min(PP.state.maxArrivals(S) + 2, n));
+    n += ev.arrivals || 0;
+    n = Math.max(2, Math.min(PP.state.maxArrivals(S) + 3, n));
     const start = PP.dayStartMin + 30;
     const end = PP.dayEndMin - 90;
     const arrivals = [];
@@ -37,8 +39,23 @@
         cust.vip = false;
         cust.personality = 'sweet'; cust.personalityName = 'Sweet';
       }
+      // daily-event tweaks: bigger budgets, style bias
+      if (ev.budget) cust.budget = Math.max(1, Math.min(5, cust.budget + ev.budget));
+      if (ev.styleBias) {
+        const bs = PP.styles.byId[ev.styleBias];
+        if (bs && bs.lvl <= S.level) { cust.styleId = bs.id; cust.stylePref = bs.id; }
+      }
       cust.patienceMin = Math.round(cust.patienceMin * PP.state.patienceMul(S));
       arrivals.push({ time: Math.max(PP.dayStartMin + 20, t), cust, state: 'scheduled', served: false });
+    }
+    // CAT SHOW: guarantee a VIP visit when the shop is eligible
+    if (ev.vip && S.level >= 4 && !arrivals.some(a => a.cust.vip)) {
+      const vipCust = PP.customers.make(rng, { profileId: (S.day % 2 === 0) ? 'c24' : 'c14' });
+      vipCust.patienceMin = Math.round(vipCust.patienceMin * PP.state.patienceMul(S));
+      arrivals.push({
+        time: Math.round((PP.dayStartMin + PP.dayEndMin) / 2),
+        cust: vipCust, state: 'scheduled', served: false,
+      });
     }
     arrivals.sort((a, b) => a.time - b.time);
     S.arrivals = arrivals;

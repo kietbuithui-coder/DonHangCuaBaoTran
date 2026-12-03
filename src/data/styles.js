@@ -52,6 +52,16 @@
       shadow: ['#ead6b0', '#c9a24a', '#8a6f3c'], blush: ['#e8b8a8', '#d49090'], lip: ['#c9424f', '#8a4a6b'],
       need: { liner: true, wing: true, lashes: 2, gloss: true, shadow: 'rich' },
       event: ['Wedding Guest', 'Stage Performance', 'Photo Shoot'] },
+    { id: 'mermaid', name: 'Mermaid', lvl: 6, mult: 1.6,
+      desc: 'Iridescent teals and pearl shimmer, fresh from the tide.',
+      shadow: ['#7fc9c0', '#4f8a9e', '#a3c9e8'], blush: ['#9fc9c4', '#d49090'], lip: ['#5f9eae', '#8ab4c9'],
+      need: { liner: true, wing: true, lashes: 2, gloss: true, shadow: 'rich' },
+      event: ['Photo Shoot', 'Festival', 'Date Night'] },
+    { id: 'galaxy', name: 'Galaxy', lvl: 8, mult: 1.85,
+      desc: 'Deep-space purples with glitter constellations. Legends only.',
+      shadow: ['#6b4a8a', '#3a2a5a', '#9682bd', '#e8d45f'], blush: ['#b98a9b', '#9682bd'], lip: ['#6b4257', '#9682bd'],
+      need: { liner: true, wing: true, lashes: 2, gloss: true, shadow: 'rich' },
+      event: ['Stage Performance', 'Concert', 'Photo Shoot'] },
   ];
   PP.styles.byId = Object.fromEntries(PP.styles.map(s => [s.id, s]));
 })();

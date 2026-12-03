@@ -28,6 +28,7 @@ const FILES = [
   'src/systems/orders.js',
   'src/systems/progression.js',
   'src/systems/customersys.js',
+  'src/systems/events.js',
   'src/systems/makeup/geometry.js',
   'src/systems/makeup/steps.js',
   'src/systems/makeup/scoring.js',
@@ -57,8 +58,12 @@ eq(ids.size, PP.products.list.length, 'product ids unique');
 ok(PP.products.list.every(p => p.name && p.cat && p.brand && p.buy > 0 && p.q >= 1 && p.q <= 5), 'products have required fields');
 ok(PP.suppliers.length >= 8, '>= 8 suppliers (got ' + PP.suppliers.length + ')');
 ok(PP.suppliers.every(s => s.lead >= 1 && s.min >= 1 && s.lvl >= 1), 'suppliers have lead/min/unlock');
-ok(PP.customers.BASE.length >= 24, '>= 24 base customer profiles (got ' + PP.customers.BASE.length + ')');
-eq(PP.styles.length, 10, '10 makeup styles');
+ok(PP.customers.BASE.length >= 28, '>= 28 base customer profiles (got ' + PP.customers.BASE.length + ')');
+eq(PP.styles.length, 12, '12 makeup styles');
+ok(PP.styles.every(s => s.id && s.name && s.lvl >= 1 && s.mult > 0 && s.shadow.length && s.blush.length && s.lip.length && s.need && s.event.length), 'styles have full palettes + needs');
+ok(PP.styles.byId.mermaid && PP.styles.byId.galaxy, 'new mermaid/galaxy styles present');
+ok(PP.customers.BASE.every(b => PP.customers.PERSONALITIES[b.personality]), 'all profile personalities valid');
+ok(PP.customers.BASE.every(b => PP.styles.byId[b.stylePref]), 'all profile style prefs resolve');
 // every brand maps to a supplier
 ok(PP.products.list.every(p => PP.suppliers.byId[p.brand]), 'all product brands map to suppliers');
 
@@ -262,6 +267,37 @@ ok(!g.inEllipse(0, 0, g.head), 'point outside head ellipse');
 eq(PP.steps.length, 15, '15-step pipeline');
 ok(PP.steps.every(s => s.id && s.name && s.mech && s.tip), 'steps have metadata');
 ok(PP.steps.byId.lips.consume['lip liner'] === 1, 'lip consumption defined');
+
+// ---------- daily events ----------
+const SE = PP.state.newGame({ name: 'EventTester' });
+SE.rngSeed = 12345;
+const evA = PP.events.forDay(SE), evB = PP.events.forDay(SE);
+eq(evA.id, evB.id, 'event deterministic for same seed+day');
+ok(PP.events.POOL.includes(evA), 'event comes from the pool');
+SE.day++;
+ok(PP.events.POOL.includes(PP.events.forDay(SE)), 'every day rolls a pool event');
+eq(PP.events.mod(SE, 'nope'), 0, 'unknown modifier defaults to 0');
+ok(PP.events.POOL.every(e => e.name && e.desc), 'all events have name+desc');
+// modifier hooks (stub the day's event, then restore)
+const realForDay = PP.events.forDay;
+SE.level = 4; // fresh game: no upgrades, no staff, no decor -> baselines are exactly 1
+PP.events.forDay = () => ({ id: 'x', name: 'X', desc: '', tip: 0.05, patience: -0.1, rep: 0.2, orderDisc: 0.1 });
+ok(Math.abs(PP.state.tipMul(SE) - 1.05) < 1e-9, 'event tip modifier hooks tipMul');
+ok(Math.abs(PP.state.patienceMul(SE) - 0.9) < 1e-9, 'event patience modifier hooks patienceMul');
+ok(Math.abs(PP.state.repGainMul(SE) - 1.2) < 1e-9, 'event rep modifier hooks repGainMul');
+ok(Math.abs(PP.state.orderDiscountMul(SE) - 0.9) < 1e-9, 'event order discount hooks orderDiscountMul');
+// CAT SHOW guarantees a VIP at level 4+
+PP.events.forDay = () => ({ id: 'catshow', name: 'CAT SHOW', desc: '', vip: true });
+SE.arrivals = [];
+const evArr = PP.cust.scheduleDay(SE);
+ok(evArr.some(a => a.cust.vip), 'CAT SHOW event guarantees a VIP arrival');
+// festival bumps the crowd
+PP.events.forDay = () => ({ id: 'festival', name: 'FESTIVAL', desc: '', arrivals: 2 });
+SE.rep = 0; SE.day = 3;
+const nCalm = (() => { PP.events.forDay = () => ({ id: 'calm', name: 'C', desc: '' }); SE.arrivals = []; return PP.cust.scheduleDay(SE).length; })();
+const nFest = (() => { PP.events.forDay = () => ({ id: 'festival', name: 'F', desc: '', arrivals: 2 }); SE.arrivals = []; return PP.cust.scheduleDay(SE).length; })();
+ok(nFest > nCalm, `festival brings more clients (${nCalm} -> ${nFest})`);
+PP.events.forDay = realForDay;
 
 // ---------- readability: WCAG contrast on the real UI surfaces ----------
 function lum(hex) {

@@ -805,5 +805,81 @@ try {
   ok(S9.day === day0 + 3, `three consecutive days simulated (day ${day0} -> ${S9.day})`);
 } catch (e) { fail++; console.error('  THREE DAY SIM ERROR: ' + e.stack); }
 
+/* ================= PHASE 10: staff duties + decor placement mini-game ================= */
+section('STAFF & DECOR');
+try {
+  const S10 = PP.G;
+  S10.cash = 5000;
+  S10.level = Math.max(S10.level, 3);
+  PP.engine.setScene('shop');
+  frames(8);
+  if (!S10.open) { ok(clickLabel('OPEN SHOP'), 'opened the shop'); frames(3); }
+  // ---- staff panel: hire + duty toggle ----
+  PP.panels.open('staff');
+  frames(3);
+  ok(clickLabel('HIRE'), 'hired first staff member');
+  frames(2);
+  ok(S10.staff.length === 1, 'staff joined the team');
+  const role10 = PP.staffRoles.find(r => r.id === S10.staff[0].role);
+  ok(PP.state.staffTask(S10, role10.id) === role10.tasks[0].id, 'default duty = first task');
+  const t2 = role10.tasks[1];
+  ok(clickLabel(t2.name), 'duty button clicked: ' + t2.name);
+  frames(2);
+  ok(PP.state.staffTask(S10, role10.id) === t2.id, 'duty switched and persisted');
+  PP.panels.close();
+  // ---- duty effects hook into the multipliers ----
+  let cleaner10 = S10.staff.find(s => s.role === 'cleaner');
+  if (!cleaner10) { cleaner10 = { id: 'stT0', role: 'cleaner', name: 'T0', wage: 18, task: 'tips', prof: {} }; S10.staff.push(cleaner10); }
+  cleaner10.task = 'tips';
+  ok(PP.state.tipMul(S10) >= 1.05, 'cleaner on TIPS duty boosts tips');
+  cleaner10.task = 'hygiene';
+  ok(PP.state.staffHasTask(S10, 'cleaner', 'hygiene'), 'cleaner duty readable via staffHasTask');
+  ok(PP.state.tipMul(S10) < 1.05, 'leaving TIPS duty drops the tip bonus');
+  const capA = PP.state.capacity(S10);
+  S10.staff.push({ id: 'stT2', role: 'inventory', name: 'T2', wage: 20, task: 'orders', prof: {} });
+  ok(PP.state.capacity(S10) === capA, 'ORDERS duty does not add capacity');
+  S10.staff.find(s => s.id === 'stT2').task = 'audit';
+  ok(PP.state.capacity(S10) === capA + 8, 'inventory on AUDIT duty adds +8 capacity');
+  S10.staff = S10.staff.filter(s => s.id !== 'stT0' && s.id !== 'stT2');
+  // ---- decor placement mini-game ----
+  const decor10 = PP.upgrades.find(u => u.cat === 'decor' && u.lvl <= S10.level && !S10.upgrades.owned.includes(u.id));
+  ok(!!decor10, 'an unowned decor item exists');
+  S10.cash = 5000;
+  const repBefore10 = S10.rep;
+  PP.panels.open('upgrades');
+  frames(2);
+  ok(clickLabel('DECOR'), 'decor tab selected');
+  frames(2);
+  ok(clickLabel(decor10.cost + 'c'), 'bought ' + decor10.name + ' via panel');
+  frames(3);
+  ok(PP.panels.placing === decor10.id, 'placement mini-game engaged after purchase');
+  const ST10 = PP.SCENES.shop._test;
+  ok(!ST10.sc.place || ST10.sc.place.id === decor10.id, 'scene picked up the placing state');
+  // wait for the sweep (120px/s, ~2px/frame, moving right) to reach the window
+  // just left of wall_left (x=148); the click path advances it ~4px before dispatch
+  let aligned = false;
+  for (let i = 0; i < 3000; i++) {
+    frames(1);
+    const p = ST10.sc.place;
+    if (p && p.dir > 0 && p.x >= 143.5 && p.x <= 146.5) { aligned = true; break; }
+    if (!p) break;
+  }
+  ok(aligned, 'sweep aligned with a free spot');
+  click(240, 135);
+  frames(3);
+  ok(Object.values(S10.upgrades.placed).includes(decor10.id), 'decor placed into a spot');
+  ok(S10.rep === repBefore10 + 2, 'PERFECT drop granted +2 rep');
+  ok(!PP.panels.placing && !ST10.sc.place, 'placement mode exited cleanly');
+  // escape cancels a placement in progress
+  PP.panels.placing = decor10.id;
+  frames(3);
+  ok(!!ST10.sc.place, 'placement re-engaged');
+  key('Escape');
+  frames(2);
+  ok(!ST10.sc.place && !PP.panels.placing, 'ESC cancelled placement');
+  PP.save.save(S10);
+  ok(PP.save.meta().day === S10.day, 'save after placement OK');
+} catch (e) { fail++; console.error('  STAFF & DECOR PHASE ERROR: ' + e.stack); }
+
 console.log(`\nBOOT RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

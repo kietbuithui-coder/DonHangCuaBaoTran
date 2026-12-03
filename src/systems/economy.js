@@ -55,8 +55,8 @@
     S.dayLog = { revenue: 0, expenses: 0, tips: 0, services: 0 };
     // deliveries arrive
     PP.orders.tick(S);
-    // hygiene: UV box or assistant auto-clean
-    if (PP.state.hasUpgrade(S, 'uv_box') || PP.state.hasStaff(S, 'assistant')) S.hygiene.toolsClean = true;
+    // hygiene: UV box, assistant on TOOL DUTY, or cleaner on HYGIENE duty
+    if (PP.state.hasUpgrade(S, 'uv_box') || PP.state.staffHasTask(S, 'assistant', 'tools') || PP.state.staffHasTask(S, 'cleaner', 'hygiene')) S.hygiene.toolsClean = true;
     // new quests
     PP.prog.genDailyQuests(S);
     return sum;

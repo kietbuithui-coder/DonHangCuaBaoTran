@@ -51,16 +51,32 @@
 
   PP.staffRoles = [
     { id: 'assistant', name: 'Makeup Assistant', wage: 25, lvl: 2,
-      effect: 'Tools auto-cleaned each morning; prep applies 1 zone faster',
-      names: ['Mittens','Socks','Peanut'] },
+      effect: 'Duty: tool duty OR prep XP bonus',
+      names: ['Mittens','Socks','Peanut'],
+      tasks: [
+        { id: 'tools', name: 'TOOL DUTY', effect: 'Tools auto-cleaned each morning' },
+        { id: 'prep', name: 'PREP HELP', effect: '+15 XP per completed service' },
+      ] },
     { id: 'receptionist', name: 'Receptionist', wage: 30, lvl: 2,
-      effect: '+1 waiting spot, +1 client arrival/day',
-      names: ['Delores','Bella','Frankie'] },
+      effect: 'Duty: front desk OR bookings',
+      names: ['Delores','Bella','Frankie'],
+      tasks: [
+        { id: 'front', name: 'FRONT DESK', effect: '+1 waiting spot in the shop' },
+        { id: 'book', name: 'BOOKINGS', effect: '+1 client arrival per day' },
+      ] },
     { id: 'inventory', name: 'Inventory Manager', wage: 20, lvl: 3,
-      effect: 'Low-stock alerts; -5% on all orders',
-      names: ['Ledger','Abacus','Clip'] },
+      effect: 'Duty: order discounts OR stock audit',
+      names: ['Ledger','Abacus','Clip'],
+      tasks: [
+        { id: 'orders', name: 'ORDERS', effect: '-5% on all supply orders' },
+        { id: 'audit', name: 'AUDIT', effect: '+8 storage capacity' },
+      ] },
     { id: 'cleaner', name: 'Cleaning Staff', wage: 18, lvl: 2,
-      effect: 'Shop stays spotless: +5% tips, hygiene never drops mid-day',
-      names: ['Sparkle','Duster','Sweep'] },
+      effect: 'Duty: tip boost OR auto-clean',
+      names: ['Sparkle','Duster','Sweep'],
+      tasks: [
+        { id: 'tips', name: 'TIPS', effect: '+5% tips on every service' },
+        { id: 'hygiene', name: 'HYGIENE', effect: 'Tools auto-cleaned each morning' },
+      ] },
   ];
 })();

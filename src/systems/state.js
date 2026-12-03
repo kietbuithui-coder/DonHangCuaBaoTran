@@ -68,12 +68,23 @@
   function capacity(S) {
     let cap = 120;
     if (hasUpgrade(S, 'storage_sys')) cap += 40;
+    if (staffHasTask(S, 'inventory', 'audit')) cap += 8;
     for (const id in S.inv) {
       const p = PP.products.get(id);
       if (p && p.effect === 'capacity') cap += p.amount * S.inv[id];
     }
     return cap;
   }
+  // ---- staff duty assignment ----
+  // Each hired staff member works one of their role's tasks; effects below key off
+  // the ACTIVE task, so the player trades one bonus for another per role.
+  function staffTask(S, roleId) {
+    const st = S.staff.find(x => x.role === roleId);
+    if (!st) return null;
+    const role = PP.staffRoles.find(r => r.id === roleId);
+    return st.task || (role && role.tasks && role.tasks[0].id) || null;
+  }
+  function staffHasTask(S, roleId, taskId) { return staffTask(S, roleId) === taskId; }
   function stockUnits(S) {
     let n = 0; for (const id in S.inv) n += S.inv[id]; return n;
   }
@@ -101,18 +112,18 @@
   function tipMul(S) {
     let m = 1;
     if (hasUpgrade(S, 'warm_light')) m += 0.10;
-    if (hasStaff(S, 'cleaner')) m += 0.05;
+    if (staffHasTask(S, 'cleaner', 'tips')) m += 0.05;
     return m;
   }
   function orderDiscountMul(S) {
     let m = 1;
     if (hasUpgrade(S, 'computer')) m -= 0.05;
-    if (hasStaff(S, 'inventory')) m -= 0.05;
+    if (staffHasTask(S, 'inventory', 'orders')) m -= 0.05;
     return Math.max(0.8, m);
   }
   function maxArrivals(S) {
     let n = 5;
-    if (hasStaff(S, 'receptionist')) n += 1;
+    if (staffHasTask(S, 'receptionist', 'book')) n += 1;
     if (hasUpgrade(S, 'wall_paper')) n += 1;
     return n;
   }
@@ -121,6 +132,7 @@
   PP.state = {
     newGame, fmtClock, advanceClock, dayProgress,
     hasStaff, hasUpgrade, decorScore, capacity, stockUnits, repStars,
+    staffTask, staffHasTask,
     patienceMul, repGainMul, techMul, tipMul, orderDiscountMul, maxArrivals, rentFor,
   };
 })();

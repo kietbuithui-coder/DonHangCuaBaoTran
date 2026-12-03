@@ -54,6 +54,25 @@ paint/blend/erase, traced guides, wand wiggle, spray hold). Scored by request
 match 30 / technique 30 / harmony 15 / hygiene 10 / experience 10 / budget 5.
 There is no "MAKEUP ALL" button.
 
+## Shop systems
+
+- **Suppliers & orders** — 8 brands with level gates, per-brand carts with
+  per-line totals and a 7-day delivery calendar. Shipments can hide shortfalls
+  and damaged units; the **receiving mini-game** (cut tape → reveal → count every
+  unit → inspect) pays honest 90% refunds for real shortfalls and flagged damage.
+- **Shelf organization** — sort counter units into the right bays for
+  accuracy-scaled XP (hotkey `O` or Inventory → TIDY UP).
+- **Staff** — hire assistants/receptionists/inventory managers/cleaners and pick
+  each one's *duty* (tool duty vs prep XP, front desk vs bookings, order
+  discounts vs +8 storage, tip boost vs auto-clean).
+- **Decor placement mini-game** — bought decor hangs from a sweeping rail; drop
+  it on a blinking spot for PERFECT (+2 rep) / GOOD (+1 rep) / OK placement.
+  Placed decor feeds rep gain and arrivals.
+- **Readability** — light panels use WCAG-AA text tokens (`textSub`, `textGold`,
+  `textTeal`, `textGreen`, `textRed`, all ≥4.5:1 on both panel backgrounds,
+  regression-tested); the cream/gold family stays on dark surfaces (HUD, toasts,
+  tooltips, title/makeup overlays) where light-on-dark is correct.
+
 ## Save
 
 Versioned JSON in `localStorage` with validation, migration, and mid-service

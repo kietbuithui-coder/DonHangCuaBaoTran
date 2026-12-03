@@ -103,7 +103,8 @@
     repGain = Math.round(repGain * PP.state.repGainMul(S));
     S.rep = Math.max(0, S.rep + repGain);
 
-    const xp = Math.round((8 + result.total / 8) * (session.tier === 'luxury' ? 1.4 : session.tier === 'premium' ? 1.2 : 1));
+    let xp = Math.round((8 + result.total / 8) * (session.tier === 'luxury' ? 1.4 : session.tier === 'premium' ? 1.2 : 1));
+    if (PP.state.staffHasTask(S, 'assistant', 'prep')) xp += 15; // PREP HELP duty
     const ups = PP.prog.addXp(S, xp);
 
     PP.prog.trackQuest(S, 'serve', 1);

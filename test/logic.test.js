@@ -263,6 +263,33 @@ eq(PP.steps.length, 15, '15-step pipeline');
 ok(PP.steps.every(s => s.id && s.name && s.mech && s.tip), 'steps have metadata');
 ok(PP.steps.byId.lips.consume['lip liner'] === 1, 'lip consumption defined');
 
+// ---------- readability: WCAG contrast on the real UI surfaces ----------
+function lum(hex) {
+  const h = hex.replace('#', '');
+  const c = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+    .map(v => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+}
+function contrast(a, b) {
+  const l1 = lum(a), l2 = lum(b);
+  const hi = Math.max(l1, l2), lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+const PAL = PP.pal;
+const DARK_BG = '#2e2029'; // HUD / toasts / tooltips / title & makeup overlays
+const onLight = [
+  ['textSub', PAL.textSub], ['textGold', PAL.textGold], ['textTeal', PAL.textTeal],
+  ['textGreen', PAL.textGreen], ['textRed', PAL.textRed], ['cocoa', PAL.cocoa], ['ink', PAL.ink],
+];
+for (const [name, col] of onLight) {
+  ok(contrast(col, PAL.panelBg) >= 4.5, `${name} on panelBg >= 4.5:1 (${contrast(col, PAL.panelBg).toFixed(2)})`);
+  ok(contrast(col, PAL.panelBg2) >= 4.5, `${name} on panelBg2 >= 4.5:1 (${contrast(col, PAL.panelBg2).toFixed(2)})`);
+}
+for (const [name, col] of [['cream', PAL.cream], ['goldL', PAL.goldL], ['gold', PAL.gold]]) {
+  ok(contrast(col, DARK_BG) >= 4.5, `${name} on dark surface >= 4.5:1 (${contrast(col, DARK_BG).toFixed(2)})`);
+}
+ok(contrast(PAL.goldL, PAL.cocoa) >= 3.0, 'panel title goldL on cocoa titlebar >= 3:1');
+
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 if (failures.length) { console.log('Failures:\n- ' + failures.join('\n- ')); process.exit(1); }
 console.log('ALL LOGIC TESTS PASSED');

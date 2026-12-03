@@ -34,7 +34,7 @@
       quests: [],
       hygiene: { toolsClean: true },
       stats: { services: 0, excellent: 0, revenueTotal: 0, expenseTotal: 0, bestScore: 0 },
-      settings: { music: 0.45, sfx: 0.7 },
+      settings: { music: 0.45, sfx: 0.7, lang: (globalThis.PP && PP.i18n) ? PP.i18n.lang : 'en' },
       dayLog: { revenue: 0, expenses: 0, tips: 0, services: 0 },
       history: [],                  // per-day summaries
       service: null,                // serialized in-progress makeup session (nullable)

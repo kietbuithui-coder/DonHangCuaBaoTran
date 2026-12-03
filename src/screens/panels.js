@@ -91,7 +91,7 @@
   // ---------- INVENTORY ----------
   function drawInventory(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'INVENTORY');
+    const f = frame(ctx, PP.t('INVENTORY'));
     if (!panels.view.cat) panels.view.cat = 'ALL';
     if (panels.view.page === undefined) panels.view.page = 0;
     // category tabs (2 columns of buttons)
@@ -121,7 +121,7 @@
     const pages = Math.max(1, Math.ceil(items.length / perPage));
     panels.view.page = Math.min(panels.view.page, pages - 1);
     const shown = items.slice(panels.view.page * perPage, panels.view.page * perPage + perPage);
-    if (!items.length) PP.font.draw(ctx, panels.view.cat === 'LOW' ? 'No low stock items!' : 'Nothing here. Order from suppliers!', rx + 6, ly + 8, P.textSub);
+    if (!items.length) PP.font.draw(ctx, panels.view.cat === 'LOW' ? PP.t('No low stock items!') : PP.t('Nothing here. Order from suppliers!'), rx + 6, ly + 8, P.textSub);
     shown.forEach((p, i) => itemRow(ctx, rx, ly + i * 17, rw, p, S, { onSell: true }));
     pager(ctx, rx + rw - 70, ly + perPage * 17 + 2, 70, panels.view.page, pages, (p) => { panels.view.page = p; });
     // detail line
@@ -135,13 +135,13 @@
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 8, f.y + 4, P.textGold, { align: 'r' }); panels.view.msg = null; }
     // capacity
     PP.font.draw(ctx, `CAP ${PP.state.stockUnits(S)}/${PP.state.capacity(S)}   VALUE ${PP.inv.value(S)}c`, f.x + 8, f.y + f.h - 12, P.textTeal);
-    PP.ui.button(ctx, f.x + f.w - 74, f.y + 3, 66, 12, 'TIDY UP', { small: true, tip: 'Shelf organization mini-game: earn XP' }, () => panels.open('organize'));
+    PP.ui.button(ctx, f.x + f.w - 74, f.y + 3, 66, 12, PP.t('TIDY UP'), { small: true, tip: 'Shelf organization mini-game: earn XP' }, () => panels.open('organize'));
   }
 
   // ---------- SUPPLIERS ----------
   function drawSuppliers(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'SUPPLIERS & ORDERS', 452, 236);
+    const f = frame(ctx, PP.t('SUPPLIERS & ORDERS'), 452, 236);
     if (panels.view.sup === undefined) panels.view.sup = PP.suppliers[0].id;
     if (!panels.view.cart) panels.view.cart = {};
     if (panels.view.supPage === undefined) panels.view.supPage = 0;
@@ -156,7 +156,7 @@
       d.rect(ctx, lx, ry, lw, 23, sel ? d.shade(P.panelBg2, -0.12) : P.panelBg);
       d.rectO(ctx, lx, ry, lw, 23, sel ? P.goldD : d.rgba('#2b1d26', 0.4));
       PP.font.draw(ctx, sp.name.slice(0, 18), lx + 3, ry + 2, locked ? d.shade(P.ink, 0.5) : P.ink);
-      PP.font.draw(ctx, locked ? `LOCKED - LV${sp.lvl}` : `LEAD ${sp.lead}d - MIN ${sp.min}`, lx + 3, ry + 10, locked ? P.textRed : P.cocoaD);
+      PP.font.draw(ctx, locked ? PP.t('LOCKED') + ' - LV' + sp.lvl : PP.t('LEAD') + ' ' + sp.lead + 'd - ' + PP.t('MIN') + ' ' + sp.min, lx + 3, ry + 10, locked ? P.textRed : P.cocoaD);
       if (!locked) PP.ui.addHot({ x: lx, y: ry, w: lw, h: 23, cb: () => { panels.view.sup = sp.id; panels.view.supPage = 0; } });
     });
     // right: catalog
@@ -184,7 +184,7 @@
     const by = f.y + f.h - 74;
     d.rect(ctx, f.x + 6, by, f.w - 12, 68, d.shade(P.panelBg2, -0.08));
     d.rectO(ctx, f.x + 6, by, f.w - 12, 68, P.ink);
-    PP.font.draw(ctx, `ORDER - ${sup.name.toUpperCase()}`, f.x + 12, by + 3, P.cocoaD);
+    PP.font.draw(ctx, `${PP.t('ORDER')} - ${sup.name.toUpperCase()}`, f.x + 12, by + 3, P.cocoaD);
     const cartIds = Object.keys(panels.view.cart);
     const ownIds = cartIds.filter(pid => (PP.products.get(pid) || {}).brand === sup.id);
     const otherN = cartIds.length - ownIds.length;
@@ -193,7 +193,7 @@
     PP.font.draw(ctx, `${units} units - ${cost}c`, f.x + 220, by + 3, units >= sup.min ? P.textGold : P.textRed);
     if (otherN) PP.font.draw(ctx, `+${otherN} other-supplier item(s) in cart`, f.x + 300, by + 3, P.textSub);
     // delivery calendar: next 7 days
-    PP.font.draw(ctx, 'DELIVERIES', f.x + 12, by + 13, P.cocoaD);
+    PP.font.draw(ctx, PP.t('DELIVERIES'), f.x + 12, by + 13, P.cocoaD);
     for (let i = 0; i < 7; i++) {
       const day = S.day + i;
       const bx = f.x + 70 + i * 24;
@@ -206,7 +206,7 @@
     }
     // cart strip with per-line totals
     let cx = f.x + 12;
-    if (!ownIds.length) PP.font.draw(ctx, otherN ? 'Cart holds other suppliers - switch brand or add items' : 'Cart empty - click + on items', cx, by + 38, P.textSub);
+    if (!ownIds.length) PP.font.draw(ctx, otherN ? PP.t('Cart holds other suppliers - switch brand or add items') : PP.t('Cart empty - click + on items'), cx, by + 38, P.textSub);
     ownIds.slice(0, 4).forEach((pid, i) => {
       const p = PP.products.get(pid);
       const q = panels.view.cart[pid];
@@ -215,7 +215,7 @@
       PP.font.draw(ctx, `${p.name.slice(0, 15)} x${q}=${lc}c`, xx, yy, P.ink);
     });
     if (ownIds.length > 4) PP.font.draw(ctx, `+${ownIds.length - 4} more`, cx + 230, by + 38 + 11, P.textSub);
-    PP.ui.button(ctx, f.x + f.w - 112, by + 34, 100, 14, 'PLACE ORDER', {
+    PP.ui.button(ctx, f.x + f.w - 112, by + 34, 100, 14, PP.t('PLACE ORDER'), {
       style: 'primary', disabled: units < sup.min || cost > S.cash || !ownIds.length,
       tip: !ownIds.length ? 'Add items from this supplier' : units < sup.min ? `Minimum ${sup.min} units` : cost > S.cash ? 'Not enough cash' : 'Deducts cash now, arrives in ' + sup.lead + ' day(s)',
     }, () => {
@@ -231,13 +231,13 @@
     // orders list
     let oy = by + 50;
     const openOrders = S.orders.filter(o => o.status === 'transit' || o.status === 'ready').slice(-2);
-    if (!openOrders.length) PP.font.draw(ctx, 'No open orders.', f.x + 12, oy, P.textSub);
+    if (!openOrders.length) PP.font.draw(ctx, PP.t('No open orders.'), f.x + 12, oy, P.textSub);
     openOrders.forEach((o, i) => {
       const ry = oy + i * 11;
       const st = o.status === 'ready' ? 'READY!' : `ETA day ${o.arrive}`;
       PP.font.draw(ctx, `#${o.id} ${PP.suppliers.byId[o.sup].name.slice(0, 14)} - ${st}`, f.x + 12, ry, o.status === 'ready' ? P.textGreen : P.cocoa);
       if (o.status === 'ready') {
-        PP.ui.button(ctx, f.x + f.w - 112, ry - 2, 100, 11, 'RECEIVE BOX', { small: true, style: 'primary' }, () => panels.open('receive', { orderId: o.id }));
+        PP.ui.button(ctx, f.x + f.w - 112, ry - 2, 100, 11, PP.t('RECEIVE BOX'), { small: true, style: 'primary' }, () => panels.open('receive', { orderId: o.id }));
       }
     });
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 10, f.y + f.h - 10, P.textGold, { align: 'r' }); }
@@ -249,7 +249,7 @@
     const S = PP.G; const d = D(); const P = pal();
     const o = S.orders.find(x => x.id === panels.active.params.orderId);
     if (!o || o.status !== 'ready') { panels.close(); return; }
-    const f = frame(ctx, 'RECEIVE BOX #' + o.id, 360, 222);
+    const f = frame(ctx, PP.t('RECEIVE BOX') + ' #' + o.id, 360, 222);
     const rx = panels.view.rx;
     const flat = [];
     for (const it of o.items) for (let i = 0; i < PP.orders.physOf(o, it); i++) flat.push(it);
@@ -272,17 +272,17 @@
 
     if (v.phase === 'tape') {
       PP.props.boxSprite(ctx, f.x + f.w / 2 - 26, f.y + 58, true, 52, 36);
-      PP.font.draw(ctx, 'A delivery box. The tape looks intact...', f.x + 12, f.y + 24, P.cocoaD);
-      if (o._short) PP.font.draw(ctx, 'It feels lighter than it should.', f.x + 12, f.y + 36, P.textRed);
-      PP.ui.button(ctx, f.x + f.w / 2 - 50, f.y + 120, 100, 16, 'CUT THE TAPE', { style: 'primary' }, () => {
+      PP.font.draw(ctx, PP.t('A delivery box. The tape looks intact...'), f.x + 12, f.y + 24, P.cocoaD);
+      if (o._short) PP.font.draw(ctx, PP.t('It feels lighter than it should.'), f.x + 12, f.y + 36, P.textRed);
+      PP.ui.button(ctx, f.x + f.w / 2 - 50, f.y + 120, 100, 16, PP.t('CUT THE TAPE'), { style: 'primary' }, () => {
         v.phase = 'reveal'; v.last = 0; PP.audio.play('box');
       });
-      PP.ui.button(ctx, f.x + f.w / 2 - 40, f.y + 142, 80, 13, 'LATER', {}, () => panels.close());
+      PP.ui.button(ctx, f.x + f.w / 2 - 40, f.y + 142, 80, 13, PP.t('LATER'), {}, () => panels.close());
       return;
     }
 
     if (v.phase === 'reveal' || v.phase === 'counted') {
-      PP.font.draw(ctx, v.phase === 'reveal' ? 'UNPACKING...' : 'ITEMS OUT - CLICK EACH ONE TO COUNT IT', f.x + 12, f.y + 20, P.cocoaD);
+      PP.font.draw(ctx, v.phase === 'reveal' ? PP.t('UNPACKING...') : PP.t('ITEMS OUT - CLICK EACH ONE TO COUNT IT'), f.x + 12, f.y + 20, P.cocoaD);
       let i = 0, cx = f.x + 16, cy = f.y + 34;
       for (const it of o.items) {
         const n = phys(it);
@@ -308,9 +308,9 @@
       }
       if (v.phase === 'counted') {
         const uncounted = flat.length - Object.values(v.counted).reduce((a, b) => a + b, 0);
-        PP.font.draw(ctx, uncounted ? `${uncounted} left to count - uncounted units count as missing!` : 'All counted. Flag damage, then confirm.', f.x + 12, f.y + f.h - 46, uncounted ? P.textRed : P.textSub);
-        PP.ui.button(ctx, f.x + 60, f.y + f.h - 30, 110, 15, 'GO TO INSPECTION', { style: 'primary' }, () => { v.phase = 'inspect'; });
-        PP.ui.button(ctx, f.x + 190, f.y + f.h - 30, 90, 15, 'COUNT ALL', { small: true }, () => {
+        PP.font.draw(ctx, uncounted ? uncounted + ' ' + PP.t('left to count - uncounted units count as missing!') : PP.t('All counted. Flag damage, then confirm.'), f.x + 12, f.y + f.h - 46, uncounted ? P.textRed : P.textSub);
+        PP.ui.button(ctx, f.x + 60, f.y + f.h - 30, 110, 15, PP.t('GO TO INSPECTION'), { style: 'primary' }, () => { v.phase = 'inspect'; });
+        PP.ui.button(ctx, f.x + 190, f.y + f.h - 30, 90, 15, PP.t('COUNT ALL'), { small: true }, () => {
           for (const it of o.items) { v.counted[it.pid] = phys(it); for (let k = 0; k < phys(it); k++) v['c_' + it.pid + '#' + k] = true; }
         });
       }
@@ -319,13 +319,13 @@
 
     // inspect: report counts + damage claims
     if (!v.started) { v.started = true; }
-    PP.font.draw(ctx, 'PACKING SLIP vs YOUR COUNT', f.x + 12, f.y + 20, P.cocoaD);
+    PP.font.draw(ctx, PP.t('PACKING SLIP vs YOUR COUNT'), f.x + 12, f.y + 20, P.cocoaD);
     let ry = f.y + 34;
-    PP.font.draw(ctx, 'ITEM', f.x + 12, ry, P.ink);
-    PP.font.draw(ctx, 'SLIP', f.x + 168, ry, P.ink);
-    PP.font.draw(ctx, 'IN BOX', f.x + 200, ry, P.ink);
-    PP.font.draw(ctx, 'FOUND', f.x + 240, ry, P.ink);
-    PP.font.draw(ctx, 'DMG', f.x + 300, ry, P.ink);
+    PP.font.draw(ctx, PP.t('ITEM'), f.x + 12, ry, P.ink);
+    PP.font.draw(ctx, PP.t('SLIP'), f.x + 168, ry, P.ink);
+    PP.font.draw(ctx, PP.t('IN BOX'), f.x + 200, ry, P.ink);
+    PP.font.draw(ctx, PP.t('FOUND'), f.x + 240, ry, P.ink);
+    PP.font.draw(ctx, PP.t('DMG'), f.x + 300, ry, P.ink);
     ry += 12;
     for (const it of o.items) {
       const p = PP.products.get(it.pid);
@@ -344,40 +344,40 @@
       ry += 16;
     }
     ry += 2;
-    PP.font.draw(ctx, 'Report honestly: refunds only for real shortfalls (90%) and real damage.', f.x + 12, ry, P.textSub);
+    PP.font.draw(ctx, PP.t('Report honestly: refunds only for real shortfalls (90%) and real damage.'), f.x + 12, ry, P.textSub);
     ry += 12;
     const dmgN = Object.values(v.dmg).reduce((a, b) => a + b, 0);
-    PP.ui.button(ctx, f.x + 80, ry, 100, 15, 'CONFIRM' + (dmgN ? ` (+${dmgN} DMG)` : ''), { style: 'primary' }, () => {
+    PP.ui.button(ctx, f.x + 80, ry, 100, 15, PP.t('CONFIRM') + (dmgN ? ` (+${dmgN} DMG)` : ''), { style: 'primary' }, () => {
       const r = PP.orders.receive(S, o.id, v.counted, v.dmg);
       panels.view.msg = r.msg;
       PP.audio.play(r.ok ? (r.refund ? 'coin' : 'confirm') : 'error');
       if (r.ok) { PP.prog.trackQuest(S, 'receive', 1); PP.save.save(S); panels.close(); }
     });
-    PP.ui.button(ctx, f.x + 190, ry, 80, 15, 'LATER', {}, () => panels.close());
+    PP.ui.button(ctx, f.x + 190, ry, 80, 15, PP.t('LATER'), {}, () => panels.close());
   }
 
   // ---------- FINANCE ----------
   function drawFinance(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'FINANCE', 400, 220);
+    const f = frame(ctx, PP.t('FINANCE'), 400, 220);
     const sum = PP.econ.summary(S);
     let x = f.x + 12, y = f.y + 22;
     const col = (label, val, c, xx, yy) => {
       PP.font.draw(ctx, label, xx, yy, P.textSub);
       PP.font.draw(ctx, val, xx, yy + 9, c || P.textGold);
     };
-    col('CASH', S.cash + 'c', P.goldL, x, y);
-    col('INVENTORY VALUE', PP.inv.value(S) + 'c', P.tealL, x + 90, y);
-    col('TODAY REVENUE', '+' + sum.revenue + 'c', P.textGreen, x + 200, y);
-    col('TODAY EXPENSES', '-' + sum.expenses + 'c', P.textRed, x + 290, y);
+    col(PP.t('CASH'), S.cash + 'c', P.goldL, x, y);
+    col(PP.t('INVENTORY VALUE'), PP.inv.value(S) + 'c', P.tealL, x + 90, y);
+    col(PP.t('TODAY REVENUE'), '+' + sum.revenue + 'c', P.textGreen, x + 200, y);
+    col(PP.t('TODAY EXPENSES'), '-' + sum.expenses + 'c', P.textRed, x + 290, y);
     y += 26;
-    col('RENT (daily)', '-' + PP.state.rentFor(S) + 'c', P.textRed, x, y);
-    col('WAGES (daily)', '-' + S.staff.reduce((a, s) => a + s.wage, 0) + 'c', P.textRed, x + 90, y);
-    col('LIFETIME IN', S.stats.revenueTotal + 'c', P.textGreen, x + 200, y);
-    col('LIFETIME OUT', S.stats.expenseTotal + 'c', P.textRed, x + 290, y);
+    col(PP.t('RENT (daily)'), '-' + PP.state.rentFor(S) + 'c', P.textRed, x, y);
+    col(PP.t('WAGES (daily)'), '-' + S.staff.reduce((a, s) => a + s.wage, 0) + 'c', P.textRed, x + 90, y);
+    col(PP.t('LIFETIME IN'), S.stats.revenueTotal + 'c', P.textGreen, x + 200, y);
+    col(PP.t('LIFETIME OUT'), S.stats.expenseTotal + 'c', P.textRed, x + 290, y);
     y += 26;
     // 7-day net bars
-    PP.font.draw(ctx, 'NET PER DAY', x, y, P.textSub);
+    PP.font.draw(ctx, PP.t('NET PER DAY'), x, y, P.textSub);
     const hist = S.history.slice(-7);
     const bx = x, byy = y + 40;
     const maxN = Math.max(30, ...hist.map(h => Math.abs(h.net)));
@@ -388,7 +388,7 @@
       PP.font.draw(ctx, 'D' + h.day, bx + i * 18, byy + 3, P.textSub);
     });
     d.line(ctx, bx - 2, byy, bx + 7 * 18, byy, P.ink);
-    if (!hist.length) PP.font.draw(ctx, 'No history yet.', bx + 140, byy - 14, P.textSub);
+    if (!hist.length) PP.font.draw(ctx, PP.t('No history yet.'), bx + 140, byy - 14, P.textSub);
     // ledger
     if (!panels.view.ledPage) panels.view.ledPage = 0;
     const led = S.ledger.slice().reverse();
@@ -396,11 +396,11 @@
     const pages = Math.max(1, Math.ceil(led.length / perPage));
     panels.view.ledPage = Math.min(panels.view.ledPage, pages - 1);
     const ly = f.y + f.h - 96;
-    PP.font.draw(ctx, 'LEDGER', f.x + 12, ly - 10, P.textSub);
+    PP.font.draw(ctx, PP.t('LEDGER'), f.x + 12, ly - 10, P.textSub);
     led.slice(panels.view.ledPage * perPage, panels.view.ledPage * perPage + perPage).forEach((e, i) => {
       const ry = ly + i * 11;
       PP.font.draw(ctx, `D${e.day} ${String(Math.floor(e.min / 60)).padStart(2, '0')}:${String(e.min % 60).padStart(2, '0')}`, f.x + 12, ry, P.textSub);
-      PP.font.draw(ctx, e.reason.slice(0, 30), f.x + 70, ry, P.cocoa);
+      PP.font.draw(ctx, PP.t(e.reason).slice(0, 30), f.x + 70, ry, P.cocoa);
       PP.font.draw(ctx, (e.amount >= 0 ? '+' : '') + e.amount + 'c', f.x + f.w - 12, ry, e.amount >= 0 ? P.textGreen : P.textRed, { align: 'r' });
     });
     pager(ctx, f.x + f.w - 70, ly + perPage * 11, 70, panels.view.ledPage, pages, (p) => { panels.view.ledPage = p; });
@@ -409,12 +409,12 @@
   // ---------- UPGRADES ----------
   function drawUpgrades(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'UPGRADES & DECOR', 420, 226);
+    const f = frame(ctx, PP.t('UPGRADES & DECOR'), 420, 226);
     if (!panels.view.ucat) panels.view.ucat = 'furniture';
     if (!panels.view.upage) panels.view.upage = 0;
     const tabs = ['furniture', 'equipment', 'interior', 'decor'];
     tabs.forEach((tc, i) => {
-      PP.ui.button(ctx, f.x + 8 + i * 66, f.y + 18, 62, 12, tc.toUpperCase(), { small: true, selected: panels.view.ucat === tc }, () => { panels.view.ucat = tc; panels.view.upage = 0; });
+      PP.ui.button(ctx, f.x + 8 + i * 66, f.y + 18, 62, 12, PP.t(tc.toUpperCase()), { small: true, selected: panels.view.ucat === tc }, () => { panels.view.ucat = tc; panels.view.upage = 0; });
     });
     const items = PP.upgrades.filter(u => u.cat === panels.view.ucat);
     const perPage = 6;
@@ -426,13 +426,13 @@
       const placedSpot = Object.entries(S.upgrades.placed).find(([s, id]) => id === u.id);
       d.rect(ctx, f.x + 8, ry, f.w - 16, 24, P.panelBg);
       d.rectO(ctx, f.x + 8, ry, f.w - 16, 24, d.rgba('#2b1d26', 0.4));
-      PP.font.draw(ctx, u.name, f.x + 14, ry + 3, P.ink);
-      PP.font.draw(ctx, u.effect + (u.decor ? ` (decor ${u.decor})` : ''), f.x + 14, ry + 11, P.textTeal);
-      PP.font.draw(ctx, u.desc.slice(0, 40), f.x + 14, ry + 18, P.textSub);
+      PP.font.draw(ctx, PP.t(u.name), f.x + 14, ry + 3, P.ink);
+      PP.font.draw(ctx, PP.t(u.effect) + (u.decor ? ` (${PP.t('decor')} ${u.decor})` : ''), f.x + 14, ry + 11, P.textTeal);
+      PP.font.draw(ctx, PP.t(u.desc).slice(0, 40), f.x + 14, ry + 18, P.textSub);
       if (owned) {
-        PP.font.draw(ctx, placedSpot ? 'PLACED' : 'OWNED', f.x + f.w - 70, ry + 8, P.textGreen);
+        PP.font.draw(ctx, placedSpot ? PP.t('PLACED') : PP.t('OWNED'), f.x + f.w - 70, ry + 8, P.textGreen);
         if (u.cat === 'decor' && !placedSpot) {
-          PP.ui.button(ctx, f.x + f.w - 56, ry + 5, 40, 13, 'PLACE', { small: true, tip: 'Hang it yourself: timing mini-game' }, () => {
+          PP.ui.button(ctx, f.x + f.w - 56, ry + 5, 40, 13, PP.t('PLACE'), { small: true, tip: 'Hang it yourself: timing mini-game' }, () => {
             panels.close();
             panels.placing = u.id;
           });
@@ -453,13 +453,13 @@
       }
     });
     pager(ctx, f.x + f.w - 80, f.y + f.h - 16, 70, panels.view.upage, pages, (p) => { panels.view.upage = p; });
-    PP.font.draw(ctx, 'Decor placed in the shop attracts clients (+rep gain, +arrivals).', f.x + 10, f.y + f.h - 14, P.textSub);
+    PP.font.draw(ctx, PP.t('Decor placed in the shop attracts clients (+rep gain, +arrivals).'), f.x + 10, f.y + f.h - 14, P.textSub);
   }
 
   // ---------- GALLERY ----------
   function drawGallery(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'GALLERY', 420, 226);
+    const f = frame(ctx, PP.t('GALLERY'), 420, 226);
     if (panels.view.galView === undefined) panels.view.galView = -1;
     if (!panels.view.galFilter) panels.view.galFilter = 'ALL';
     if (panels.view.galPage === undefined) panels.view.galPage = 0;
@@ -467,7 +467,7 @@
     const entries = S.gallery.filter(g => panels.view.galFilter === 'ALL' || g.style === panels.view.galFilter);
     // filter cycle
     const filters = ['ALL', ...new Set(S.gallery.map(g => g.style))];
-    PP.ui.button(ctx, f.x + 8, f.y + 18, 70, 12, 'FILTER: ' + panels.view.galFilter.slice(0, 8), { small: true }, () => {
+    PP.ui.button(ctx, f.x + 8, f.y + 18, 70, 12, PP.t('FILTER:') + ' ' + panels.view.galFilter.slice(0, 8), { small: true }, () => {
       const i = filters.indexOf(panels.view.galFilter);
       panels.view.galFilter = filters[(i + 1) % filters.length];
       panels.view.galPage = 0;
@@ -492,7 +492,7 @@
       PP.font.draw(ctx, g.score + (g.fav ? ' *' : ''), gx + 30, gy + 74, P.textGold, { align: 'c' });
       PP.ui.addHot({ x: gx, y: gy, w: 60, h: 82, cb: () => { panels.view.galView = S.gallery.indexOf(g); } });
     });
-    if (!entries.length) PP.font.draw(ctx, 'No finished looks yet. Complete a service to save one!', f.x + 40, f.y + 100, P.textSub);
+    if (!entries.length) PP.font.draw(ctx, PP.t('No finished looks yet. Complete a service to save one!'), f.x + 40, f.y + 100, P.textSub);
     pager(ctx, f.x + f.w - 80, f.y + f.h - 16, 70, panels.view.galPage, pages, (p) => { panels.view.galPage = p; });
   }
 
@@ -506,45 +506,45 @@
     d.rect(ctx, f.x + 14, f.y + 22, 160, 180, d.shade(P.panelBg2, -0.2));
     d.rectO(ctx, f.x + 14, f.y + 22, 160, 180, P.ink);
     if (img) ctx.drawImage(img, 0, 0, 150, 170, f.x + 20, f.y + 26, 148, 168);
-    PP.ui.button(ctx, f.x + 14, f.y + 206, 76, 13, 'BEFORE', { small: true, selected: panels.view.galSide === 'before' }, () => { panels.view.galSide = 'before'; });
-    PP.ui.button(ctx, f.x + 96, f.y + 206, 78, 13, 'AFTER', { small: true, selected: panels.view.galSide === 'after' }, () => { panels.view.galSide = 'after'; });
+    PP.ui.button(ctx, f.x + 14, f.y + 206, 76, 13, PP.t('BEFORE'), { small: true, selected: panels.view.galSide === 'before' }, () => { panels.view.galSide = 'before'; });
+    PP.ui.button(ctx, f.x + 96, f.y + 206, 78, 13, PP.t('AFTER'), { small: true, selected: panels.view.galSide === 'after' }, () => { panels.view.galSide = 'after'; });
     // meta
     const mx = f.x + 190;
     let my = f.y + 26;
     const row = (l, v, c) => { PP.font.draw(ctx, l, mx, my, P.textSub); PP.font.draw(ctx, v, mx + 62, my, c || P.cocoa); my += 11; };
-    row('CLIENT', g.cust);
-    row('STYLE', g.style);
-    row('DAY', String(g.day));
-    row('SCORE', String(g.score), g.score >= 85 ? P.textGreen : g.score >= 60 ? P.goldL : P.textRed);
-    row('TIER', g.tier || '-');
-    if (g.photo) row('PHOTO', g.photo);
+    row(PP.t('CLIENT'), g.cust);
+    row(PP.t('STYLE'), g.style);
+    row(PP.t('DAY'), String(g.day));
+    row(PP.t('SCORE'), String(g.score), g.score >= 85 ? P.textGreen : g.score >= 60 ? P.goldL : P.textRed);
+    row(PP.t('TIER'), g.tier || '-');
+    if (g.photo) row(PP.t('PHOTO'), g.photo);
     my += 2;
-    PP.font.draw(ctx, 'PRODUCTS USED:', mx, my, P.textSub); my += 10;
+    PP.font.draw(ctx, PP.t('PRODUCTS USED:'), mx, my, P.textSub); my += 10;
     (g.products || []).slice(0, 6).forEach(pn => {
       PP.font.draw(ctx, '- ' + pn.slice(0, 26), mx, my, P.cocoa);
       my += 10;
     });
-    PP.ui.button(ctx, mx, f.y + 190, 70, 13, g.fav ? 'UNFAV' : 'FAVORITE', { small: true, selected: g.fav }, () => { g.fav = !g.fav; PP.audio.play('pop'); });
-    PP.ui.button(ctx, mx + 78, f.y + 190, 60, 13, 'DELETE', { small: true, style: 'danger' }, () => {
+    PP.ui.button(ctx, mx, f.y + 190, 70, 13, g.fav ? PP.t('UNFAV') : PP.t('FAVORITE'), { small: true, selected: g.fav }, () => { g.fav = !g.fav; PP.audio.play('pop'); });
+    PP.ui.button(ctx, mx + 78, f.y + 190, 60, 13, PP.t('DELETE'), { small: true, style: 'danger' }, () => {
       S.gallery.splice(panels.view.galView, 1);
       panels.view.galView = -1;
       PP.save.save(S);
     });
-    PP.ui.button(ctx, f.x + f.w - 60, f.y + 206, 50, 13, 'BACK', { small: true }, () => { panels.view.galView = -1; });
+    PP.ui.button(ctx, f.x + f.w - 60, f.y + 206, 50, 13, PP.t('BACK'), { small: true }, () => { panels.view.galView = -1; });
   }
 
   // ---------- STAFF ----------
   function drawStaff(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'STAFF', 400, 236);
-    PP.font.draw(ctx, 'Current team (pick a duty):', f.x + 12, f.y + 20, P.textSub);
+    const f = frame(ctx, PP.t('STAFF'), 400, 236);
+    PP.font.draw(ctx, PP.t('Current team (pick a duty):'), f.x + 12, f.y + 20, P.textSub);
     let y = f.y + 31;
-    if (!S.staff.length) { PP.font.draw(ctx, 'No staff yet. You run everything yourself!', f.x + 12, y, P.cocoa); y += 14; }
+    if (!S.staff.length) { PP.font.draw(ctx, PP.t('No staff yet. You run everything yourself!'), f.x + 12, y, P.cocoa); y += 14; }
     S.staff.forEach((st, i) => {
       const role = PP.staffRoles.find(r => r.id === st.role);
-      PP.font.draw(ctx, `${st.name} - ${role.name}`, f.x + 12, y, P.ink);
+      PP.font.draw(ctx, `${st.name} - ${PP.t(role.name)}`, f.x + 12, y, P.ink);
       PP.font.draw(ctx, st.wage + 'c/day', f.x + 240, y, P.textGold);
-      PP.ui.button(ctx, f.x + 300, y - 2, 44, 12, 'FIRE', { small: true, style: 'danger' }, () => {
+      PP.ui.button(ctx, f.x + 300, y - 2, 44, 12, PP.t('FIRE'), { small: true, style: 'danger' }, () => {
         S.staff.splice(i, 1);
         PP.audio.play('cancel');
         PP.save.save(S);
@@ -552,8 +552,8 @@
       y += 13;
       const cur = PP.state.staffTask(S, st.role);
       (role.tasks || []).forEach((t, ti) => {
-        PP.ui.button(ctx, f.x + 12 + ti * 110, y, 106, 12, t.name, {
-          small: true, selected: cur === t.id, tip: t.effect,
+        PP.ui.button(ctx, f.x + 12 + ti * 110, y, 106, 12, PP.t(t.name), {
+          small: true, selected: cur === t.id, tip: PP.t(t.effect),
         }, () => {
           st.task = t.id;
           PP.audio.play('click');
@@ -563,41 +563,41 @@
       y += 15;
     });
     y += 5;
-    PP.font.draw(ctx, 'Hire (paid daily at day end):', f.x + 12, y, P.textSub); y += 13;
+    PP.font.draw(ctx, PP.t('Hire (paid daily at day end):'), f.x + 12, y, P.textSub); y += 13;
     PP.staffRoles.forEach((r, i) => {
       const ry = y + i * 24;
       const hired = S.staff.some(s => s.role === r.id);
       const locked = S.level < r.lvl;
       d.rect(ctx, f.x + 12, ry, f.w - 24, 22, P.panelBg);
       d.rectO(ctx, f.x + 12, ry, f.w - 24, 22, d.rgba('#2b1d26', 0.35));
-      PP.font.draw(ctx, r.name + ` - ${r.wage}c/day`, f.x + 18, ry + 3, P.ink);
-      PP.font.draw(ctx, r.effect.slice(0, 46), f.x + 18, ry + 12, P.textTeal);
+      PP.font.draw(ctx, PP.t(r.name) + ` - ${r.wage}c/ngay`, f.x + 18, ry + 3, P.ink);
+      PP.font.draw(ctx, PP.t(r.effect).slice(0, 46), f.x + 18, ry + 12, P.textTeal);
       if (locked) PP.font.draw(ctx, `LV${r.lvl}`, f.x + f.w - 40, ry + 7, P.textRed);
-      else if (!hired) PP.ui.button(ctx, f.x + f.w - 66, ry + 4, 46, 13, 'HIRE', { small: true, style: 'primary' }, () => {
+      else if (!hired) PP.ui.button(ctx, f.x + f.w - 66, ry + 4, 46, 13, PP.t('HIRE'), { small: true, style: 'primary' }, () => {
         const rng = PP.rngNow();
         S.staff.push({ id: 'st' + Date.now(), role: r.id, name: rng.pick(r.names), wage: r.wage, task: r.tasks[0].id, prof: { fur: rng.pick(PP.customers.FURS)[0], fur2: rng.pick(PP.customers.FURS)[1], pattern: rng.pick(PP.customers.FURS)[2], eye: rng.pick(PP.customers.EYES), name: '', acc: null } });
         PP.audio.play('confirm');
         PP.save.save(S);
       });
-      else PP.font.draw(ctx, 'HIRED', f.x + f.w - 52, ry + 7, P.textGreen);
+      else PP.font.draw(ctx, PP.t('HIRED'), f.x + f.w - 52, ry + 7, P.textGreen);
     });
   }
 
   // ---------- QUESTS ----------
   function drawQuests(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'QUESTS', 340, 190);
+    const f = frame(ctx, PP.t('QUESTS'), 340, 190);
     let y = f.y + 26;
-    if (!S.quests.length) PP.font.draw(ctx, 'No quests today.', f.x + 14, y, P.textSub);
+    if (!S.quests.length) PP.font.draw(ctx, PP.t('No quests today.'), f.x + 14, y, P.textSub);
     S.quests.forEach((q) => {
       d.rect(ctx, f.x + 12, y, f.w - 24, 34, P.panelBg);
       d.rectO(ctx, f.x + 12, y, f.w - 24, 34, d.rgba('#2b1d26', 0.35));
-      PP.font.draw(ctx, q.text, f.x + 18, y + 5, q.done ? P.textGold : P.ink);
+      PP.font.draw(ctx, PP.t(q.text), f.x + 18, y + 5, q.done ? P.textGold : P.ink);
       PP.ui.bar(ctx, f.x + 18, y + 16, 140, 6, q.prog / q.n, q.done ? P.textGreen : P.teal);
       PP.font.draw(ctx, `${q.prog}/${q.n}`, f.x + 166, y + 16, P.textSub);
       PP.font.draw(ctx, `+${q.reward.cash}c +${q.reward.xp}xp`, f.x + 196, y + 16, P.textGold);
       if (q.done && !q.claimed) {
-        PP.ui.button(ctx, f.x + f.w - 76, y + 10, 58, 14, 'CLAIM', { small: true, style: 'primary' }, () => {
+        PP.ui.button(ctx, f.x + f.w - 76, y + 10, 58, 14, PP.t('CLAIM'), { small: true, style: 'primary' }, () => {
           const r = PP.prog.claim(S, q.id);
           if (r.ok) {
             PP.audio.play(r.levelUps.length ? 'levelup' : 'coin');
@@ -605,7 +605,7 @@
             PP.save.save(S);
           }
         });
-      } else if (q.claimed) PP.font.draw(ctx, 'DONE', f.x + f.w - 50, y + 14, P.textGreen);
+      } else if (q.claimed) PP.font.draw(ctx, PP.t('DONE'), f.x + f.w - 50, y + 14, P.textGreen);
       y += 40;
     });
   }
@@ -613,12 +613,12 @@
   // ---------- CLEAN TOOLS mini-game ----------
   function drawClean(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'WASH TOOLS', 360, 200);
+    const f = frame(ctx, PP.t('WASH TOOLS'), 360, 200);
     if (!panels.view.clean) {
       panels.view.clean = { phase: 0, bar: 0, dir: 1, hits: 0, scrub: 0, lastX: null, msg: '' };
     }
     const c = panels.view.clean;
-    const phases = ['1. RINSE - hold the button, release in the green zone', '2. SHAMPOO - click when the marker is in the zone (x3)', '3. SWIRL - scrub side to side fast!', '4. DRY - click the fan 3 times'];
+    const phases = [PP.t('1. RINSE - hold the button, release in the green zone'), PP.t('2. SHAMPOO - click when the marker is in the zone (x3)'), PP.t('3. SWIRL - scrub side to side fast!'), PP.t('4. DRY - click the fan 3 times')];
     PP.font.draw(ctx, phases[c.phase], f.x + 12, f.y + 22, P.textGold);
     const cx = f.x + 180, cy = f.y + 110;
     // basin
@@ -641,10 +641,10 @@
         d.rect(ctx, cx - 39, cy - 43, Math.round(78 * Math.min(1, c.bar / 1.15)), 6, c.bar >= 0.6 && c.bar <= 0.85 ? P.textGreen : '#6fa8e8');
         d.rect(ctx, cx - 39 + Math.round(78 * 0.52), cy - 44, Math.round(78 * 0.22), 8, 'rgba(123,160,91,0.25)');
       } else if (c.bar > 0) {
-        if (c.bar >= 0.6 && c.bar <= 0.85) { c.phase = 1; c.bar = 0; c.msg = 'Good rinse!'; PP.audio.play('confirm'); }
-        else { c.msg = c.bar > 0.85 ? 'Too much! Try again.' : 'Not clean enough.'; c.bar = 0; PP.audio.play('error'); }
+        if (c.bar >= 0.6 && c.bar <= 0.85) { c.phase = 1; c.bar = 0; c.msg = PP.t('Good rinse!'); PP.audio.play('confirm'); }
+        else { c.msg = c.bar > 0.85 ? PP.t('Too much! Try again.') : PP.t('Not clean enough.'); c.bar = 0; PP.audio.play('error'); }
       }
-      PP.font.draw(ctx, 'HOLD inside the basin', cx - 44, cy + 40, P.textSub);
+      PP.font.draw(ctx, PP.t('HOLD inside the basin'), cx - 44, cy + 40, P.textSub);
     } else if (c.phase === 1) {
       // shampoo timing
       const m = PP.engine.mouse;
@@ -654,7 +654,7 @@
       d.rect(ctx, f.x + 40 + Math.round(280 * 0.4), cy - 41, Math.round(280 * 0.2), 12, 'rgba(123,160,91,0.35)');
       d.rectO(ctx, f.x + 40 + Math.round(280 * 0.4), cy - 41, Math.round(280 * 0.2), 12, P.textGreen);
       d.rect(ctx, f.x + 40 + Math.round(280 * c.bar), cy - 44, 3, 16, P.gold);
-      PP.font.draw(ctx, 'CLICK anywhere on the panel in the zone', f.x + 60, cy + 30, P.textSub);
+      PP.font.draw(ctx, PP.t('CLICK anywhere on the panel in the zone'), f.x + 60, cy + 30, P.textSub);
       // hit detection via panel body (excluding title bar close button)
       PP.ui.addHot({
         x: f.x, y: f.y + 14, w: f.w, h: f.h - 14, cb: () => {
@@ -666,7 +666,7 @@
           } else { PP.audio.play('error'); c.hits = Math.max(0, c.hits - 1); }
         },
       });
-      PP.font.draw(ctx, `HITS: ${c.hits}/3`, f.x + 40, cy - 56, P.ink);
+      PP.font.draw(ctx, `${PP.t('HITS:')} ${c.hits}/3`, f.x + 40, cy - 56, P.ink);
     } else if (c.phase === 2) {
       // scrub: move mouse left-right fast over basin
       const m = PP.engine.mouse;
@@ -677,11 +677,11 @@
       c.lastX = m.x;
       const frac = Math.min(1, c.scrub / 900);
       PP.ui.bar(ctx, f.x + 60, cy - 50, 240, 8, frac, P.teal);
-      PP.font.draw(ctx, 'SCRUB SIDE TO SIDE', f.x + 100, cy + 34, P.textSub);
+      PP.font.draw(ctx, PP.t('SCRUB SIDE TO SIDE'), f.x + 100, cy + 34, P.textSub);
       if (frac >= 1) { c.phase = 3; c.hits = 0; PP.audio.play('sparkle'); }
     } else if (c.phase === 3) {
       const m = PP.engine.mouse;
-      PP.font.draw(ctx, `FAN DRY - CLICKS: ${c.hits}/3`, f.x + 110, cy - 50, P.ink);
+      PP.font.draw(ctx, `${PP.t('FAN DRY - CLICKS:')} ${c.hits}/3`, f.x + 110, cy - 50, P.ink);
       // fan sprite
       d.ellipse(ctx, cx + 80, cy - 10, 12, 12, P.creamD);
       d.ellipseO(ctx, cx + 80, cy - 10, 12, 12, P.ink);
@@ -699,22 +699,22 @@
             PP.prog.trackQuest(S, 'clean', 1);
             PP.audio.play('sparkle');
             PP.save.save(S);
-            panels.view.msg = 'Tools sparkling clean!';
+            panels.view.msg = PP.t('Tools sparkling clean!');
             setTimeout(() => panels.close(), 900);
           }
         },
       });
-      PP.font.draw(ctx, 'Clean brushes = better hygiene score', f.x + 60, cy + 34, P.textSub);
+      PP.font.draw(ctx, PP.t('Clean brushes = better hygiene score'), f.x + 60, cy + 34, P.textSub);
     }
     if (c.msg) { PP.font.draw(ctx, c.msg, f.x + 12, f.y + 34, P.textTeal); }
-    PP.font.draw(ctx, S.hygiene.toolsClean ? 'STATUS: TOOLS CLEAN' : 'STATUS: TOOLS DIRTY', f.x + 12, f.y + f.h - 14, S.hygiene.toolsClean ? P.textGreen : P.textRed);
+    PP.font.draw(ctx, S.hygiene.toolsClean ? PP.t('STATUS: TOOLS CLEAN') : PP.t('STATUS: TOOLS DIRTY'), f.x + 12, f.y + f.h - 14, S.hygiene.toolsClean ? P.textGreen : P.textRed);
     if (c.phase >= 3 && c.hits >= 3) panels.view.clean = { phase: 0, bar: 0, dir: 1, hits: 0, scrub: 0, lastX: null, msg: '' };
   }
 
   // ---------- ORGANIZE mini-game (H): sort shelf units into the right bays ----------
   function drawOrganize(ctx) {
     const S = PP.G; const d = D(); const P = pal();
-    const f = frame(ctx, 'SHELF ORGANIZATION', 380, 226);
+    const f = frame(ctx, PP.t('SHELF ORGANIZATION'), 380, 226);
     if (!panels.view.og) {
       panels.view.og = { phase: 'intro', round: null, sel: -1, placed: {}, correct: 0, misses: 0, streak: 0 };
     }
@@ -722,19 +722,19 @@
     const BAYS = PP.organize.BAYS;
 
     if (v.phase === 'intro') {
-      PP.font.draw(ctx, 'A tidy shelf is a fast shelf.', f.x + 12, f.y + 24, P.cocoaD);
-      PP.font.draw(ctx, 'Pick a unit from the counter, then click the bay', f.x + 12, f.y + 40, P.textSub);
-      PP.font.draw(ctx, 'it belongs to. Wrong bays cost accuracy - and XP.', f.x + 12, f.y + 50, P.textSub);
-      PP.ui.button(ctx, f.x + 60, f.y + 80, 120, 15, 'START ROUND', { style: 'primary' }, () => {
+      PP.font.draw(ctx, PP.t('A tidy shelf is a fast shelf.'), f.x + 12, f.y + 24, P.cocoaD);
+      PP.font.draw(ctx, PP.t('Pick a unit from the counter, then click the bay'), f.x + 12, f.y + 40, P.textSub);
+      PP.font.draw(ctx, PP.t('it belongs to. Wrong bays cost accuracy - and XP.'), f.x + 12, f.y + 50, P.textSub);
+      PP.ui.button(ctx, f.x + 60, f.y + 80, 120, 15, PP.t('START ROUND'), { style: 'primary' }, () => {
         const round = PP.organize.makeRound(S, 12);
-        if (!round.length) { panels.view.msg = 'Nothing to sort - order supplies first.'; panels.close(); return; }
+        if (!round.length) { panels.view.msg = PP.t('Nothing to sort - order supplies first.'); panels.close(); return; }
         v.round = round; v.phase = 'play'; v.placed = {}; v.sel = -1; v.correct = 0; v.misses = 0;
         for (const b of BAYS) v.placed[b.id] = 0;
         PP.audio.play('drawer');
       });
-      PP.ui.button(ctx, f.x + 200, f.y + 80, 90, 15, 'BACK', {}, () => panels.close());
+      PP.ui.button(ctx, f.x + 200, f.y + 80, 90, 15, PP.t('BACK'), {}, () => panels.close());
       if (S.stats.tidyRounds) {
-        PP.font.draw(ctx, `Best accuracy: ${Math.round((S.stats.tidyBest || 0) * 100)}% over ${S.stats.tidyRounds} round(s)`, f.x + 12, f.y + 120, P.textGold);
+        PP.font.draw(ctx, `${PP.t('Best accuracy:')} ${Math.round((S.stats.tidyBest || 0) * 100)}% - ${S.stats.tidyRounds} ${PP.t('rounds:')}`, f.x + 12, f.y + 120, P.textGold);
       }
       return;
     }
@@ -751,13 +751,13 @@
     }
 
     // bays (left column)
-    PP.font.draw(ctx, 'BAYS', f.x + 12, f.y + 20, P.cocoaD);
+    PP.font.draw(ctx, PP.t('BAYS'), f.x + 12, f.y + 20, P.cocoaD);
     BAYS.forEach((b, i) => {
       const ry = f.y + 32 + i * 26;
       const tint = { peach: '#e8b7a0', lavender: '#c3b2e0', rose: '#e0a0b4', teal: '#9fc9c4', beige: '#d8c8a8' }[b.tint] || P.panelBg2;
       d.rect(ctx, f.x + 12, ry, 96, 22, d.shade(tint, -0.25));
       d.rectO(ctx, f.x + 12, ry, 96, 22, P.ink);
-      PP.font.draw(ctx, b.name, f.x + 16, ry + 2, P.ink);
+      PP.font.draw(ctx, PP.t(b.name), f.x + 16, ry + 2, P.ink);
       PP.font.draw(ctx, 'x' + (v.placed[b.id] || 0), f.x + 100, ry + 2, P.textSub, { align: 'r' });
       PP.font.draw(ctx, b.cats.join('/').slice(0, 22), f.x + 16, ry + 11, d.shade(P.ink, 0.35));
       if (v.phase === 'play' && v.sel >= 0 && !done) {
@@ -781,10 +781,10 @@
     // progress
     PP.font.draw(ctx, `${Math.min(v.correct + v.misses, total)}/${total}`, f.x + 12, f.y + f.h - 30, P.textSub);
     PP.ui.bar(ctx, f.x + 50, f.y + f.h - 30, 120, 5, total ? (v.correct + v.misses) / total : 0, P.goldL);
-    if (v.streak >= 3) PP.font.draw(ctx, `STREAK x${v.streak}`, f.x + 180, f.y + f.h - 31, P.textGold);
+    if (v.streak >= 3) PP.font.draw(ctx, `${PP.t('STREAK')} x${v.streak}`, f.x + 180, f.y + f.h - 31, P.textGold);
 
     // counter tray (right)
-    PP.font.draw(ctx, 'COUNTER - CLICK A UNIT', f.x + 124, f.y + 20, P.cocoaD);
+    PP.font.draw(ctx, PP.t('COUNTER - CLICK A UNIT'), f.x + 124, f.y + 20, P.cocoaD);
     if (!v.usedSet) v.usedSet = {};
     if (v.phase === 'play' && !done) {
       v.round.forEach((unit, i) => {
@@ -802,16 +802,16 @@
       });
     } else if (v.phase === 'done') {
       const r = v.lastReward || { acc: 0, xp: 0 };
-      PP.font.draw(ctx, `ACCURACY ${Math.round(r.acc * 100)}%`, f.x + 140, f.y + 50, r.acc >= 0.8 ? P.textGreen : P.textRed);
+      PP.font.draw(ctx, `${PP.t('ACCURACY')} ${Math.round(r.acc * 100)}%`, f.x + 140, f.y + 50, r.acc >= 0.8 ? P.textGreen : P.textRed);
       PP.font.draw(ctx, `+${r.xp} XP`, f.x + 140, f.y + 66, P.textGold);
-      PP.font.draw(ctx, v.correct === total ? 'Perfect sort!' : v.correct > v.misses ? 'Nice and tidy.' : 'The shelf survived.', f.x + 140, f.y + 84, P.textSub);
-      PP.ui.button(ctx, f.x + 130, f.y + 110, 100, 15, 'AGAIN', { style: 'primary' }, () => {
+      PP.font.draw(ctx, v.correct === total ? PP.t('Perfect sort!') : v.correct > v.misses ? PP.t('Nice and tidy.') : PP.t('The shelf survived.'), f.x + 140, f.y + 84, P.textSub);
+      PP.ui.button(ctx, f.x + 130, f.y + 110, 100, 15, PP.t('AGAIN'), { style: 'primary' }, () => {
         const round = PP.organize.makeRound(S, 12);
         if (!round.length) { panels.close(); return; }
         v.round = round; v.phase = 'play'; v.usedSet = {}; v.sel = -1; v.correct = 0; v.misses = 0; v.streak = 0;
         for (const b of BAYS) v.placed[b.id] = 0;
       });
-      PP.ui.button(ctx, f.x + 130, f.y + 130, 100, 15, 'DONE', {}, () => panels.close());
+      PP.ui.button(ctx, f.x + 130, f.y + 130, 100, 15, PP.t('DONE'), {}, () => panels.close());
     }
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 10, f.y + f.h - 10, P.textGold, { align: 'r' }); }
   }

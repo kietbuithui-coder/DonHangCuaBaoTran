@@ -72,6 +72,11 @@
       patienceFrac: extra.patienceFrac,
       steps: session.results,
     });
+    // used tools get dirty — unless the shop auto-cleans (UV box / staff duty)
+    const autoClean = PP.state.hasUpgrade(S, 'uv_box')
+      || PP.state.staffHasTask(S, 'assistant', 'tools')
+      || PP.state.staffHasTask(S, 'cleaner', 'hygiene');
+    S.hygiene.toolsClean = autoClean;
     session.done = true;
     S.service = null;
     return { score, applied };

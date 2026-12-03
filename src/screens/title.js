@@ -90,7 +90,7 @@
     d.rectO(ctx, 90, 26, 300, 58, pal.goldD);
     d.rectO(ctx, 92, 28, 296, 54, d.rgba('#e8b85c', 0.35));
     PP.font.draw(ctx, 'PAWDER & PURR', 240, 36, pal.goldL, { align: 'c', scale: 3, shadow: '#4a3229' });
-    PP.font.draw(ctx, 'THE FELINE BEAUTY STUDIO', 240, 62, pal.cream, { align: 'c', scale: 1 });
+    PP.font.draw(ctx, PP.t('THE FELINE BEAUTY STUDIO'), 240, 62, pal.cream, { align: 'c', scale: 1 });
     d.heart(ctx, 104, 55, 3, pal.rose); d.heart(ctx, 376, 55, 3, pal.rose);
 
     // mascot
@@ -107,10 +107,10 @@
 
     const bw = 150, bx = 240 - bw / 2;
     let by = 186;
-    PP.ui.button(ctx, bx, by, bw, 14, 'NEW GAME', { style: 'primary' }, () => { sc.state = 'new'; sc.cust = rndCust(); });
+    PP.ui.button(ctx, bx, by, bw, 14, PP.t('NEW GAME'), { style: 'primary' }, () => { sc.state = 'new'; sc.cust = rndCust(); });
     by += 18;
     const meta = PP.save.meta();
-    PP.ui.button(ctx, bx, by, bw, 14, meta ? `CONTINUE - DAY ${meta.day}` : 'CONTINUE', { disabled: !meta }, () => {
+    PP.ui.button(ctx, bx, by, bw, 14, meta ? `${PP.t('CONTINUE')} - ${PP.t('DAY')} ${meta.day}` : PP.t('CONTINUE'), { disabled: !meta }, () => {
       const S = PP.save.load();
       if (S) {
         PP.G = S;
@@ -120,11 +120,11 @@
       }
     });
     by += 18;
-    PP.ui.button(ctx, bx, by, 72, 13, 'HOW TO PLAY', {}, () => { sc.state = 'help'; });
-    PP.ui.button(ctx, bx + 78, by, 72, 13, 'SETTINGS', {}, () => { sc.state = 'settings'; });
+    PP.ui.button(ctx, bx, by, 72, 13, PP.t('HOW TO PLAY'), {}, () => { sc.state = 'help'; });
+    PP.ui.button(ctx, bx + 78, by, 72, 13, PP.t('SETTINGS'), {}, () => { sc.state = 'settings'; });
 
     PP.font.draw(ctx, `v${PP.VERSION}`, 476, 262, d.rgba('#f6e7d3', 0.4), { align: 'r' });
-    PP.font.draw(ctx, 'A COZY PIXEL-ART SHOP SIM', 4, 262, d.rgba('#f6e7d3', 0.4));
+    PP.font.draw(ctx, PP.t('A COZY PIXEL-ART SHOP SIM'), 4, 262, d.rgba('#f6e7d3', 0.4));
   }
 
   function drawNew(ctx) {
@@ -132,20 +132,20 @@
     const c = sc.cust;
     d.rect(ctx, 30, 14, 420, 242, d.rgba('#2e2029', 0.75));
     d.rectO(ctx, 30, 14, 420, 242, pal.goldD);
-    PP.font.draw(ctx, 'CREATE YOUR ARTIST', 240, 22, pal.goldL, { align: 'c', scale: 2, shadow: true });
+    PP.font.draw(ctx, PP.t('CREATE YOUR ARTIST'), 240, 22, pal.goldL, { align: 'c', scale: 2, shadow: true });
 
     // preview
     PP.cat.drawHead(ctx, 90, 70, 1.7, c, sc.t, 'neutral');
     PP.cat.drawCat(ctx, 90, 140, c, sc.t, { pose: 'idle', dir: 1, tool: 'brush' });
 
     // name
-    PP.font.draw(ctx, 'NAME', 170, 40, pal.cream);
+    PP.font.draw(ctx, PP.t('NAME'), 170, 40, pal.cream);
     d.rect(ctx, 170, 48, 110, 12, pal.panelBg); d.rectO(ctx, 170, 48, 110, 12, pal.ink);
     PP.font.draw(ctx, c.name + (Math.sin(sc.t * 6) > 0 ? '_' : ''), 174, 51, pal.ink);
     PP.ui.button(ctx, 284, 48, 16, 12, '<', { small: true }, () => { c.name = PP.rngNow().pick(NAME_POOL); });
 
     // coats
-    PP.font.draw(ctx, 'COAT', 320, 40, pal.cream);
+    PP.font.draw(ctx, PP.t('COAT'), 320, 40, pal.cream);
     COATS.forEach((cc, i) => {
       const bx = 320 + (i % 6) * 20, by = 48 + Math.floor(i / 6) * 14;
       d.rect(ctx, bx, by, 16, 11, cc[0]);
@@ -156,7 +156,7 @@
     });
 
     // eyes
-    PP.font.draw(ctx, 'EYES', 170, 68, pal.cream);
+    PP.font.draw(ctx, PP.t('EYES'), 170, 68, pal.cream);
     EYES.forEach((e, i) => {
       const bx = 170 + i * 17;
       d.ellipse(ctx, bx + 6, 82, 5, 5, e); d.ellipseO(ctx, bx + 6, 82, 5, 5, pal.ink);
@@ -166,26 +166,26 @@
     });
 
     // accessory
-    PP.font.draw(ctx, 'ACCESSORY', 170, 96, pal.cream);
+    PP.font.draw(ctx, PP.t('ACCESSORY'), 170, 96, pal.cream);
     ACCS.forEach((a, i) => {
       PP.ui.button(ctx, 170 + i * 40, 104, 36, 12, a.toUpperCase(), { small: true, selected: c.acc === a }, () => { c.acc = a; });
     });
     // outfit
-    PP.font.draw(ctx, 'OUTFIT', 170, 122, pal.cream);
+    PP.font.draw(ctx, PP.t('OUTFIT'), 170, 122, pal.cream);
     OUTFITS.forEach((o, i) => {
       PP.ui.button(ctx, 170 + i * 50, 130, 46, 12, o.toUpperCase(), { small: true, selected: c.outfit === o }, () => { c.outfit = o; });
     });
 
-    PP.font.draw(ctx, 'PATTERN', 320, 82, pal.cream);
+    PP.font.draw(ctx, PP.t('PATTERN'), 320, 82, pal.cream);
     const pats = ['tabby', 'solid', 'tuxedo', 'calico', 'pointed', 'bicolor'];
     pats.forEach((p, i) => {
       PP.ui.button(ctx, 320 + (i % 3) * 42, 90 + Math.floor(i / 3) * 15, 38, 12, p.slice(0, 6).toUpperCase(), { small: true, selected: c.pattern === p }, () => { c.pattern = p; const cc = COATS.find(x => x[2] === p); if (cc && c.pattern === p) { c.fur = cc[0]; c.fur2 = cc[1]; } });
     });
 
     // start
-    PP.ui.button(ctx, 150, 226, 90, 16, 'START', { style: 'primary' }, startGame);
-    PP.ui.button(ctx, 250, 226, 80, 16, 'BACK', {}, () => { sc.state = 'menu'; });
-    PP.font.draw(ctx, 'TYPE NAME WITH KEYBOARD - ENTER TO START', 240, 247, d.rgba('#f6e7d3', 0.55), { align: 'c' });
+    PP.ui.button(ctx, 150, 226, 90, 16, PP.t('START'), { style: 'primary' }, startGame);
+    PP.ui.button(ctx, 250, 226, 80, 16, PP.t('BACK'), {}, () => { sc.state = 'menu'; });
+    PP.font.draw(ctx, PP.t('TYPE NAME WITH KEYBOARD - ENTER TO START'), 240, 247, d.rgba('#f6e7d3', 0.55), { align: 'c' });
   }
 
   function startGame() {
@@ -201,29 +201,31 @@
   function applySettings(S) {
     PP.audio.setMusic(S.settings.music);
     PP.audio.setSfx(S.settings.sfx);
+    if (S.settings.lang && S.settings.lang !== PP.i18n.lang) PP.i18n.lang = S.settings.lang;
+    else if (!S.settings.lang) S.settings.lang = PP.i18n.lang;
   }
 
   function drawHelp(ctx) {
     const d = D(); const pal = PP.pal;
-    PP.ui.panel(ctx, 40, 16, 400, 238, { title: 'HOW TO PLAY', closable: true, onClose: () => { sc.state = 'menu'; } });
+    PP.ui.panel(ctx, 40, 16, 400, 238, { title: PP.t('HOW TO PLAY'), closable: true, onClose: () => { sc.state = 'menu'; } });
     const lines = [
-      'RUN YOUR FELINE BEAUTY STUDIO:',
+      PP.t('RUN YOUR FELINE BEAUTY STUDIO:'),
       '',
-      '- MORNINGS: check stock, wash tools, open shop.',
-      '- CLIENTS arrive through the door. Click a waiting',
-      '  client to consult: pick style + service tier.',
-      '- MAKEUP is hands-on: cleanse, prep, foundation and',
-      '  12 more steps. Paint, blend, trace, press, spray.',
-      '  Match the client tone and the style palette!',
-      '- CHECK stock: products are consumed per service.',
-      '  Order from suppliers before shelves run dry.',
-      '- EVENINGS: pay rent + wages, review the ledger,',
-      '  save, and open again the next day.',
+      PP.t('- MORNINGS: check stock, wash tools, open shop.'),
+      PP.t('- CLIENTS arrive through the door. Click a waiting'),
+      PP.t('  client to consult: pick style + service tier.'),
+      PP.t('- MAKEUP is hands-on: cleanse, prep, foundation and'),
+      PP.t('  12 more steps. Paint, blend, trace, press, spray.'),
+      PP.t('  Match the client tone and the style palette!'),
+      PP.t('- CHECK stock: products are consumed per service.'),
+      PP.t('  Order from suppliers before shelves run dry.'),
+      PP.t('- EVENINGS: pay rent + wages, review the ledger,' ),
+      PP.t('  save, and open again the next day.'),
       '',
-      'SCORE = FIT 30 / TECHNIQUE 30 / HARMONY 15 /',
-      'HYGIENE 10 / EXPERIENCE 10 / BUDGET 5',
+      PP.t('SCORE = FIT 30 / TECHNIQUE 30 / HARMONY 15 /'),
+      PP.t('HYGIENE 10 / EXPERIENCE 10 / BUDGET 5'),
       '',
-      'MOUSE: everything. ESC: back / menu.',
+      PP.t('MOUSE: everything. ESC: back / menu.'),
     ];
     let y = 36;
     for (const ln of lines) {
@@ -235,14 +237,25 @@
 
   function drawSettings(ctx) {
     const d = D(); const pal = PP.pal;
-    PP.ui.panel(ctx, 120, 60, 240, 150, { title: 'SETTINGS', closable: true, onClose: () => { sc.state = 'menu'; } });
+    PP.ui.panel(ctx, 120, 46, 240, 182, { title: PP.t('SETTINGS'), closable: true, onClose: () => { sc.state = 'menu'; } });
     const S = PP.G;
     const music = S ? S.settings.music : 0.45;
     const sfx = S ? S.settings.sfx : 0.7;
-    PP.font.draw(ctx, 'MUSIC', 136, 92, pal.cream);
-    PP.ui.slider(ctx, 136, 104, 208, music, 0, 1, { id: 'music', onInput: (v) => { if (S) S.settings.music = v; PP.audio.setMusic(v); } });
-    PP.font.draw(ctx, 'SFX', 136, 126, pal.cream);
-    PP.ui.slider(ctx, 136, 138, 208, sfx, 0, 1, { id: 'sfx', onInput: (v) => { if (S) S.settings.sfx = v; PP.audio.setSfx(v); PP.audio.play('click'); } });
-    PP.ui.button(ctx, 190, 170, 100, 14, 'BACK', {}, () => { sc.state = 'menu'; });
+    PP.font.draw(ctx, PP.t('MUSIC'), 136, 76, pal.cream);
+    PP.ui.slider(ctx, 136, 88, 208, music, 0, 1, { id: 'music', onInput: (v) => { if (S) S.settings.music = v; PP.audio.setMusic(v); } });
+    PP.font.draw(ctx, PP.t('SFX'), 136, 108, pal.cream);
+    PP.ui.slider(ctx, 136, 120, 208, sfx, 0, 1, { id: 'sfx', onInput: (v) => { if (S) S.settings.sfx = v; PP.audio.setSfx(v); PP.audio.play('click'); } });
+    // language toggle
+    PP.font.draw(ctx, PP.t('LANGUAGE'), 136, 140, pal.cream);
+    const setLang = (l) => {
+      PP.i18n.setLang(l);
+      if (S) S.settings.lang = PP.i18n.lang;
+      PP.audio.play('click');
+      if (S) PP.save.save(S);
+    };
+    // labels stay in their own language so the toggle is always findable
+    PP.ui.button(ctx, 136, 152, 100, 14, 'TIẾNG ANH', { selected: PP.i18n.lang === 'en' }, () => setLang('en'));
+    PP.ui.button(ctx, 244, 152, 100, 14, 'TIẾNG VIỆT', { selected: PP.i18n.lang === 'vi' }, () => setLang('vi'));
+    PP.ui.button(ctx, 190, 200, 100, 14, PP.t('BACK'), {}, () => { sc.state = 'menu'; });
   }
 })();

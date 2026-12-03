@@ -1,4 +1,4 @@
-# PAWDER & PURR: THE FELINE BEASTY STUDIO
+# PAWDER & PURR: THE FELINE BEAUTY STUDIO
 
 A cozy pixel-art shopkeeper + **real interactive makeup** simulation, rendered at
 480×270 and integer-upscaled. Pure HTML5 Canvas + vanilla JS — no build step, no
@@ -34,8 +34,9 @@ index.html          canvas + authoritative script load order
 css/style.css       page chrome, integer scaling, pixelated rendering
 src/core/           namespace, rng, bitmap font, draw primitives, WebAudio,
                     versioned save, engine (loop/input/scenes/hotspots)
-src/data/           palette (+WCAG text tokens), 108 products/25 categories,
-                    8 suppliers, 12 styles, 28 customer profiles, upgrades/decor/staff
+src/data/           palette (+WCAG text tokens), i18n (EN→VI dictionary),
+                    108 products/25 categories, 8 suppliers, 12 styles,
+                    28 customer profiles, upgrades/decor/staff
 src/systems/        state, economy, inventory, orders, progression, customers,
                     events (daily shop events), organize (shelf mini-game),
                     makeup/{geometry,steps,scoring,service}
@@ -65,6 +66,22 @@ calmer crowd), WEDDING SEASON (elegant-style bias, big tips), PHOTO SHOOT
 event shows as a banner on the morning panel and a chip in the HUD, and feeds
 the arrival, patience, tip, rep, discount and budget multipliers.
 
+## Vietnamese & English (i18n)
+
+The game ships with a full Vietnamese translation. **Settings → TIẾNG ANH /
+TIẾNG VIỆT** toggles instantly; the choice persists both in `localStorage`
+(works before a save exists) and in the save file (`settings.lang`).
+
+- `src/data/i18n.js` holds a 440+ entry dictionary; `PP.t(s)` falls back to the
+  source string for anything untranslated, so partial coverage degrades safely.
+- The 3×5 bitmap font (`src/core/font.js`) renders Vietnamese diacritics with
+  combining-mark overlays: circumflex/breve/horn above the glyph cell, tone
+  marks stacked above those, and the nặng dot below — 67 precomposed keys are
+  synthesized from NFC so the table never depends on hand-typed accents.
+- Overflow guards: buttons auto-truncate labels that cannot fit their box, the
+  HUD event chip and morning banner clamp long event names, and every
+  dictionary entry is regression-tested to render without `?` fallbacks.
+
 ## Shop systems
 
 - **Suppliers & orders** — 8 brands with level gates, per-brand carts with
@@ -79,6 +96,9 @@ the arrival, patience, tip, rep, discount and budget multipliers.
 - **Decor placement mini-game** — bought decor hangs from a sweeping rail; drop
   it on a blinking spot for PERFECT (+2 rep) / GOOD (+1 rep) / OK placement.
   Placed decor feeds rep gain and arrivals.
+- **Tool hygiene** — every completed service leaves the tools dirty (hygiene
+  score penalty until washed), unless the shop auto-cleans: UV Tool Sterilizer,
+  an assistant on TOOL DUTY, or a cleaner on HYGIENE duty keeps them spotless.
 - **Readability** — light panels use WCAG-AA text tokens (`textSub`, `textGold`,
   `textTeal`, `textGreen`, `textRed`, all ≥4.5:1 on both panel backgrounds,
   regression-tested); the cream/gold family stays on dark surfaces (HUD, toasts,

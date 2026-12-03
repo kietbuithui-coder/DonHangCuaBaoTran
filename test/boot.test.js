@@ -917,5 +917,52 @@ try {
   ok(PP.engine.sceneName === 'shop', 'open shop with HUD event chip renders');
 } catch (e) { fail++; console.error('  DAILY EVENTS PHASE ERROR: ' + e.stack); }
 
+/* ================= PHASE 12: Vietnamese language (i18n) ================= */
+section('VIETNAMESE I18N');
+try {
+  PP.i18n.setLang('vi');
+  ok(PP.t('OPEN SHOP') === 'MỞ CỬA', 't() translates UI strings in VI');
+  // save round-trip carries the language preference
+  PP.G.settings.lang = PP.i18n.lang;
+  PP.save.save(PP.G);
+  const reloaded12 = PP.save.load();
+  ok(reloaded12 && reloaded12.settings.lang === 'vi', 'saved game records lang=vi');
+  // title menu + settings toggle render and click in VI
+  PP.engine.setScene('title');
+  frames(5);
+  ok(clickLabel('CÀI ĐẶT'), 'VI settings button clickable');
+  frames(3);
+  ok(clickLabel('TIẾNG ANH'), 'VI settings shows EN toggle');
+  frames(2);
+  ok(PP.i18n.lang === 'en', 'EN toggle switches language');
+  ok(clickLabel('TIẾNG VIỆT'), 'VI toggle present in EN settings');
+  frames(2);
+  ok(PP.i18n.lang === 'vi', 'VI toggle switches language back');
+  ok(clickLabel('QUAY LẠI'), 'settings BACK closes in VI');
+  frames(2);
+  // shop morning + panels render in VI without throwing
+  PP.engine.setScene('shop');
+  frames(10);
+  ok(PP.engine.sceneName === 'shop', 'morning panel renders in VI');
+  for (const pn of ['inventory', 'suppliers', 'finance', 'upgrades', 'gallery', 'staff', 'quests']) {
+    PP.panels.open(pn);
+    frames(3);
+    ok(PP.panels.active && PP.panels.active.name === pn, `panel ${pn} renders in VI`);
+    PP.panels.close();
+    frames(2);
+  }
+  // daily quests generate with VI text
+  PP.G.quests = [];
+  PP.prog.genDailyQuests(PP.G);
+  const VI_RE = /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹđ]/i;
+  ok(PP.G.quests.length > 0 && PP.G.quests.every(q => VI_RE.test(PP.t(q.text))), 'quests render in Vietnamese (gen-time or draw-time)');
+  // restore English for any later runs
+  PP.i18n.setLang('en');
+  PP.G.settings.lang = 'en';
+  PP.save.save(PP.G);
+  frames(3);
+  ok(PP.t('OPEN SHOP') === 'OPEN SHOP', 'language restored to EN');
+} catch (e) { fail++; console.error('  VIETNAMESE I18N PHASE ERROR: ' + e.stack); }
+
 console.log(`\nBOOT RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

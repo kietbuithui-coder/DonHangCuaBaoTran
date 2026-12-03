@@ -915,15 +915,15 @@
     PP.cat.drawHead(ctx, 12, 9, 0.55, { fur: c.fur, fur2: c.fur2, pattern: c.pattern, eye: c.eye, name: c.name, acc: null }, sc.t, 'neutral');
     PP.font.draw(ctx, c.name.toUpperCase(), 24, 3, P.goldL);
     const style = PP.styles.byId[sc.session.styleId];
-    PP.font.draw(ctx, `${style.name.toUpperCase()} - ${PP.tier[sc.session.tierId].name} - ${sc.session.price}c`, 24, 10, P.cream);
+    PP.font.draw(ctx, `${PP.t(style.name).toUpperCase()} - ${PP.t(PP.tier[sc.session.tierId].name)} - ${sc.session.price}c`, 24, 10, P.cream);
     const st = step();
-    PP.font.draw(ctx, `STEP ${sc.stepIdx + 1}/15: ${st ? st.name : ''}`, 210, 6, P.tealL, { align: 'c' });
+    PP.font.draw(ctx, `${PP.t('STEP')} ${sc.stepIdx + 1}/15: ${st ? PP.t(st.name) : ''}`, 210, 6, P.tealL, { align: 'c' });
     // progress dots
     for (let i = 0; i < PP.steps.length; i++) {
       const done = sc.session.results[PP.steps[i].id] && sc.session.results[PP.steps[i].id].done;
       d.px(ctx, 150 + i * 8, 14, done ? '#7ba05b' : i === sc.stepIdx ? P.gold : d.rgba('#f6e7d3', 0.25));
     }
-    PP.ui.button(ctx, 432, 3, 44, 12, 'MENU', { small: true }, () => { sc.menuOpen = true; });
+    PP.ui.button(ctx, 432, 3, 44, 12, PP.t('MENU'), { small: true }, () => { sc.menuOpen = true; });
   }
 
   function drawStepRail(ctx) {
@@ -939,7 +939,7 @@
       if (cur) d.rect(ctx, x + 2, ry, w - 4, rh - 1, d.rgba('#e8b85c', 0.3));
       const icon = done ? '+' : cur ? '>' : ' ';
       const col = done ? '#9fc97b' : cur ? P.goldL : d.rgba('#f6e7d3', 0.55);
-      PP.font.draw(ctx, (icon + ' ' + st.name).slice(0, 15), x + 5, ry + 4, col);
+      PP.font.draw(ctx, (icon + ' ' + PP.t(st.name)).slice(0, 15), x + 5, ry + 4, col);
       if (done && R.tech !== undefined) {
         const gr = PP.score.grade(R.tech);
         const gc = gr.cls === 2 ? '#9fe87b' : gr.cls === 1 ? P.goldL : gr.cls === 0 ? P.peach : '#e8735f';
@@ -1095,15 +1095,15 @@
     const st = step();
     if (!st) return;
     let cy = y + 4;
-    PP.font.draw(ctx, st.name, x + w / 2, cy, P.goldL, { align: 'c' }); cy += 9;
+    PP.font.draw(ctx, PP.t(st.name), x + w / 2, cy, P.goldL, { align: 'c' }); cy += 9;
     // tip
-    const tipLines = PP.font.wrap(ctx, st.tip, w - 12, 1);
+    const tipLines = PP.font.wrap(ctx, PP.t(st.tip), w - 12, 1);
     for (const ln of tipLines.slice(0, 3)) { PP.font.draw(ctx, ln, x + 6, cy, d.rgba('#f6e7d3', 0.75)); cy += 7; }
     cy += 2;
 
     // client wants reminder
     const style = PP.styles.byId[sc.session.styleId];
-    PP.font.draw(ctx, 'CLIENT WANTS:', x + 6, cy, P.tealL); cy += 8;
+    PP.font.draw(ctx, PP.t('CLIENT WANTS:'), x + 6, cy, P.tealL); cy += 8;
     // style palette swatches
     let sx = x + 6;
     PP.font.draw(ctx, 'EYES', sx, cy, P.creamD); sx += 22;
@@ -1321,33 +1321,33 @@
     d.rect(ctx, 0, y - 2, 480, 32, d.rgba('#2e2029', 0.85));
     d.rect(ctx, 0, y - 2, 480, 1, P.goldD);
     // brush controls
-    PP.font.draw(ctx, 'SIZE', 8, y + 2, P.creamD);
+    PP.font.draw(ctx, PP.t('SIZE'), 8, y + 2, P.creamD);
     PP.ui.slider(ctx, 8, y + 14, 60, sc.brush.size, 2, 16, { id: 'size', onInput: v => { sc.brush.size = Math.round(v); } });
-    PP.font.draw(ctx, 'PRESSURE', 76, y + 2, P.creamD);
+    PP.font.draw(ctx, PP.t('PRESSURE'), 76, y + 2, P.creamD);
     PP.ui.slider(ctx, 76, y + 14, 60, sc.brush.pressure, 0.1, 1, { id: 'press', onInput: v => { sc.brush.pressure = v; } });
-    PP.font.draw(ctx, 'FLOW', 144, y + 2, P.creamD);
+    PP.font.draw(ctx, PP.t('FLOW'), 144, y + 2, P.creamD);
     PP.ui.slider(ctx, 144, y + 14, 50, sc.brush.alpha, 0.2, 1, { id: 'alpha', onInput: v => { sc.brush.alpha = v; } });
     // mode buttons
     ['paint', 'blend', 'erase'].forEach((mo, i) => {
-      PP.ui.button(ctx, 202 + i * 34, y + 2, 32, 11, mo.toUpperCase(), { small: true, selected: sc.brush.mode === mo }, () => { sc.brush.mode = mo; });
+      PP.ui.button(ctx, 202 + i * 34, y + 2, 32, 11, PP.t(mo.toUpperCase()), { small: true, selected: sc.brush.mode === mo }, () => { sc.brush.mode = mo; });
     });
-    PP.ui.button(ctx, 202, y + 15, 32, 11, 'UNDO', { small: true }, () => { PP.faceArt.popUndo(sc.face); });
+    PP.ui.button(ctx, 202, y + 15, 32, 11, PP.t('UNDO'), { small: true }, () => { PP.faceArt.popUndo(sc.face); });
     // color preview
     const col = activeColor();
     d.rect(ctx, 240, y + 4, 12, 12, col); d.rectO(ctx, 240, y + 4, 12, 12, P.ink);
     // hygiene chip
-    PP.font.draw(ctx, PP.G.hygiene.toolsClean ? 'TOOLS CLEAN' : 'TOOLS DIRTY', 258, y + 6, PP.G.hygiene.toolsClean ? '#9fc97b' : '#e8735f');
+    PP.font.draw(ctx, PP.G.hygiene.toolsClean ? PP.t('TOOLS CLEAN') : PP.t('TOOLS DIRTY'), 258, y + 6, PP.G.hygiene.toolsClean ? '#9fc97b' : '#e8735f');
     // done button
     const r = sc.state === 'work' ? stepReady() : { ok: false };
     const ready = r.ok;
     if (stepId() === 'inspect') {
-      PP.ui.button(ctx, 350, y + 4, 122, 18, 'PRESENT TO MIRROR', { style: 'primary' }, () => {
+      PP.ui.button(ctx, 350, y + 4, 122, 18, PP.t('PRESENT TO MIRROR'), { style: 'primary' }, () => {
         // finishService() stashes gatherInspectData() itself
         finishService();
       });
     } else {
-      let label = 'DONE STEP';
-      if (stepId() === 'lips') label = sc.lipSub === 0 ? 'SET LINER' : sc.lipSub === 1 ? 'FILL OK?' : 'FINISH LIPS';
+      let label = PP.t('DONE STEP');
+      if (stepId() === 'lips') label = sc.lipSub === 0 ? PP.t('SET LINER') : sc.lipSub === 1 ? PP.t('FILL OK?') : PP.t('FINISH LIPS');
       PP.ui.button(ctx, 350, y + 4, 122, 18, label, { style: ready ? 'primary' : undefined, disabled: !ready, tip: ready ? 'Complete this step' : r.need }, () => onDoneStep());
     }
     PP.font.draw(ctx, sc.state === 'work' && !ready && r.need ? r.need.slice(0, 44) : '', 8, y + 26, d.rgba('#f6e7d3', 0.6));
@@ -1359,17 +1359,17 @@
     // overlay checklist on right side (face remains visible with before/after slider)
     d.rect(ctx, 276, 22, 202, 212, d.rgba('#2e2029', 0.75));
     d.rectO(ctx, 276, 22, 202, 212, P.goldD);
-    PP.font.draw(ctx, 'FINAL INSPECTION', 377, 27, P.goldL, { align: 'c' });
+    PP.font.draw(ctx, PP.t('FINAL INSPECTION'), 377, 27, P.goldL, { align: 'c' });
     let ry = 40;
     PP.steps.forEach((st, i) => {
       if (st.id === 'inspect') return;
       const R = sc.session.results[st.id];
       const gr = R && R.done ? PP.score.grade(R.tech) : null;
-      const txt = `${R && R.done ? '+' : '!'} ${st.name}`;
+      const txt = `${R && R.done ? '+' : '!'} ${PP.t(st.name)}`;
       PP.font.draw(ctx, txt, 282, ry, R && R.done ? P.cream : '#e8735f');
       if (gr) {
         const gc = gr.cls === 2 ? '#9fe87b' : gr.cls === 1 ? P.goldL : gr.cls === 0 ? P.peach : '#e8735f';
-        PP.font.draw(ctx, gr.label, 420, ry, gc);
+        PP.font.draw(ctx, PP.t(gr.label), 420, ry, gc);
       }
       if (R && R.done) PP.ui.addHot({ x: 282, y: ry - 3, w: 150, h: 10, cb: () => jumpToStep(i), tip: 'Fix this step' });
       ry += 11;
@@ -1390,10 +1390,10 @@
       ctx.drawImage(beforeImg, FX, FY);
       ctx.restore();
       d.line(ctx, FX + FACE_W * sc.compareX, FY, FX + FACE_W * sc.compareX, FY + FACE_H, P.gold);
-      PP.font.draw(ctx, 'BEFORE', FX + 4, FY + 4, P.cream);
-      PP.font.draw(ctx, 'AFTER', FX + FACE_W - 34, FY + 4, P.cream);
+      PP.font.draw(ctx, PP.t('BEFORE'), FX + 4, FY + 4, P.cream);
+      PP.font.draw(ctx, PP.t('AFTER'), FX + FACE_W - 34, FY + 4, P.cream);
     }
-    PP.font.draw(ctx, 'Drag the gold line to compare. Click a step to fix it.', 276, 226, d.rgba('#f6e7d3', 0.6));
+    PP.font.draw(ctx, PP.t('Drag the gold line to compare. Click a step to fix it.'), 276, 226, d.rgba('#f6e7d3', 0.6));
   }
 
   const _imgCache = {};
@@ -1411,7 +1411,7 @@
     d.rect(ctx, 0, 18, 480, 222, d.rgba('#2e2029', 0.25));
     if (sc.revealT > 1.9) {
       const total = sc.result.total;
-      const txt = total >= 85 ? 'ABSOLUTELY STUNNING!' : total >= 65 ? 'SO PRETTY!' : total >= 50 ? 'Hmm... cute?' : 'Oh...';
+      const txt = total >= 85 ? PP.t('ABSOLUTELY STUNNING!') : total >= 65 ? PP.t('SO PRETTY!') : total >= 50 ? PP.t('Hmm... cute?') : 'Oh...';
       PP.font.draw(ctx, txt, 240, 216, total >= 65 ? P.goldL : P.roseL, { align: 'c', scale: 2, shadow: true });
     }
   }
@@ -1422,45 +1422,45 @@
     d.rect(ctx, 60, 24, 360, 222, d.rgba('#2e2029', 0.92));
     d.rectO(ctx, 60, 24, 360, 222, P.goldD);
     d.rectO(ctx, 62, 26, 356, 218, d.rgba('#e8b85c', 0.3));
-    PP.font.draw(ctx, 'SERVICE RESULT', 240, 32, P.goldL, { align: 'c', scale: 2, shadow: true });
+    PP.font.draw(ctx, PP.t('SERVICE RESULT'), 240, 32, P.goldL, { align: 'c', scale: 2, shadow: true });
     const r = sc.result;
     // per-step grades
     let ry = 52;
-    PP.font.draw(ctx, 'STEPS', 72, ry, P.tealL);
+    PP.font.draw(ctx, PP.t('STEPS'), 72, ry, P.tealL);
     PP.steps.forEach((st, i) => {
       if (st.id === 'inspect') return;
       const col = i % 2, row = Math.floor(i / 2);
       const R = sc.session.results[st.id];
       const gr = R && R.done ? PP.score.grade(R.tech) : null;
       const gc = !gr ? d.rgba('#f6e7d3', 0.4) : gr.cls === 2 ? '#9fe87b' : gr.cls === 1 ? P.goldL : gr.cls === 0 ? P.peach : '#e8735f';
-      PP.font.draw(ctx, st.name.slice(0, 10), 72 + col * 90, ry + 10 + row * 10, P.creamD);
-      PP.font.draw(ctx, gr ? gr.label : '-', 148 + col * 90, ry + 10 + row * 10, gc);
+      PP.font.draw(ctx, PP.t(st.name).slice(0, 12), 72 + col * 90, ry + 10 + row * 10, P.creamD);
+      PP.font.draw(ctx, gr ? PP.t(gr.label) : '-', 148 + col * 90, ry + 10 + row * 10, gc);
     });
     // weighted breakdown
     let bx = 268;
-    PP.font.draw(ctx, 'SCORE', bx, ry, P.tealL);
+    PP.font.draw(ctx, PP.t('SCORE'), bx, ry, P.tealL);
     const rows = [
       ['FIT', r.fit, 30], ['TECHNIQUE', r.technique, 30], ['HARMONY', r.harmony, 15],
       ['HYGIENE', r.hygiene, 10], ['EXPERIENCE', r.experience, 10], ['BUDGET', r.budget, 5],
     ];
     rows.forEach((row, i) => {
       const yy = ry + 10 + i * 12;
-      PP.font.draw(ctx, row[0], bx, yy, P.creamD);
+      PP.font.draw(ctx, PP.t(row[0]), bx, yy, P.creamD);
       PP.ui.bar(ctx, bx + 52, yy, 44, 6, row[1] / 100, row[1] >= 70 ? '#7ba05b' : row[1] >= 50 ? P.gold : '#c9556b');
       PP.font.draw(ctx, String(Math.round(row[1])), bx + 100, yy - 1, P.cream);
       PP.font.draw(ctx, '+' + (row[1] * row[2] / 100).toFixed(0), bx + 118, yy - 1, P.goldD);
     });
     // total
     const gr = PP.score.grade(r.total);
-    PP.font.draw(ctx, `TOTAL ${r.total} - ${gr.label}`, bx, ry + 86, gr.cls === 2 ? '#9fe87b' : gr.cls === 1 ? P.goldL : gr.cls === 0 ? P.peach : '#e8735f', { scale: 1 });
+    PP.font.draw(ctx, `${PP.t('TOTAL')} ${r.total} - ${PP.t(gr.label)}`, bx, ry + 86, gr.cls === 2 ? '#9fe87b' : gr.cls === 1 ? P.goldL : gr.cls === 0 ? P.peach : '#e8735f', { scale: 1 });
     // review
-    PP.font.draw(ctx, 'CLIENT SAYS:', 72, ry + 96, P.tealL);
+    PP.font.draw(ctx, PP.t('CLIENT SAYS:'), 72, ry + 96, P.tealL);
     const reviewLines = PP.font.wrap(ctx, '"' + (sc.payment ? sc.payment.review : '...') + '"', 340, 1);
     reviewLines.slice(0, 3).forEach((ln, i) => PP.font.draw(ctx, ln, 72, ry + 106 + i * 8, P.cream));
     // buttons
     if (sc.state === 'score') {
-      PP.ui.button(ctx, 120, 228, 110, 14, 'BEAUTY PHOTO', { style: 'primary' }, () => { sc.state = 'photo'; });
-      PP.ui.button(ctx, 250, 228, 110, 14, 'SKIP & PAY', {}, () => { toPayment(); });
+      PP.ui.button(ctx, 120, 228, 110, 14, PP.t('BEAUTY PHOTO'), { style: 'primary' }, () => { sc.state = 'photo'; });
+      PP.ui.button(ctx, 250, 228, 110, 14, PP.t('SKIP & PAY'), {}, () => { toPayment(); });
     }
   }
 
@@ -1469,7 +1469,7 @@
     const d = D(); const P = PP.pal;
     d.rect(ctx, 60, 24, 360, 222, d.rgba('#2e2029', 0.92));
     d.rectO(ctx, 60, 24, 360, 222, P.goldD);
-    PP.font.draw(ctx, 'BEAUTY PHOTO', 240, 32, P.goldL, { align: 'c', scale: 2 });
+    PP.font.draw(ctx, PP.t('BEAUTY PHOTO'), 240, 32, P.goldL, { align: 'c', scale: 2 });
     // preview: face snapshot with frame/light
     const img = getImgLocal(sc.session.photoURL || (sc.session.photoURL = PP.faceArt.snapshot(sc.face)));
     const px2 = 90, py2 = 52, pw2 = 130, ph2 = 148;
@@ -1485,17 +1485,17 @@
     // options
     let oy = 56;
     const optRow = (label, key, opts) => {
-      PP.font.draw(ctx, label, 240, oy, P.creamD); oy += 10;
+      PP.font.draw(ctx, PP.t(label), 240, oy, P.creamD); oy += 10;
       opts.forEach((o, i) => {
-        PP.ui.button(ctx, 240 + i * 52, oy, 48, 12, o, { small: true, selected: sc.photo[key] === o }, () => { sc.photo[key] = o; PP.audio.play('pop'); });
+        PP.ui.button(ctx, 240 + i * 52, oy, 48, 12, PP.t(o), { small: true, selected: sc.photo[key] === o }, () => { sc.photo[key] = o; PP.audio.play('pop'); });
       });
       oy += 16;
     };
     optRow('FRAME', 'frame', ['NONE', 'HEARTS', 'POLAROID', 'GOLD']);
     optRow('LIGHT', 'light', ['NATURAL', 'WARM', 'COOL']);
     optRow('ANGLE', 'angle', ['FULL', 'CLOSE', 'DETAIL']);
-    PP.font.draw(ctx, 'Match the style vibe for bonus rep!', 240, oy + 4, d.rgba('#f6e7d3', 0.6), { align: 'c' });
-    PP.ui.button(ctx, 180, 224, 120, 16, 'CAPTURE', { style: 'primary' }, () => { doPhoto(); });
+    PP.font.draw(ctx, PP.t('Match the style vibe for bonus rep!'), 240, oy + 4, d.rgba('#f6e7d3', 0.6), { align: 'c' });
+    PP.ui.button(ctx, 180, 224, 120, 16, PP.t('CAPTURE'), { style: 'primary' }, () => { doPhoto(); });
   }
 
   // ---------- paid ----------
@@ -1503,11 +1503,11 @@
     const d = D(); const P = PP.pal;
     d.rect(ctx, 90, 40, 300, 190, d.rgba('#2e2029', 0.94));
     d.rectO(ctx, 90, 40, 300, 190, P.goldD);
-    PP.font.draw(ctx, 'PAYMENT RECEIVED', 240, 50, P.goldL, { align: 'c', scale: 2 });
+    PP.font.draw(ctx, PP.t('PAYMENT RECEIVED'), 240, 50, P.goldL, { align: 'c', scale: 2 });
     const p = sc.payment;
     let ry = 82;
     const row = (l, v, c) => {
-      PP.font.draw(ctx, l, 110, ry, P.cream);
+      PP.font.draw(ctx, PP.t(l), 110, ry, P.cream);
       PP.font.draw(ctx, v, 370, ry, c || P.goldL, { align: 'r' });
       ry += 13;
     };
@@ -1518,14 +1518,14 @@
     row('Reputation', (p.repGain >= 0 ? '+' : '') + p.repGain, p.repGain >= 0 ? '#9fc97b' : '#e8735f');
     row('Brand XP', '+' + p.xp + 'xp', P.tealL);
     if (p.levelUps.length) {
-      PP.font.draw(ctx, 'BRAND LEVEL UP! LV' + p.levelUps[p.levelUps.length - 1], 240, ry, P.goldL, { align: 'c' });
+      PP.font.draw(ctx, PP.t('BRAND LEVEL UP! LV') + p.levelUps[p.levelUps.length - 1], 240, ry, P.goldL, { align: 'c' });
       ry += 14;
     }
-    if (p.referral) { PP.font.draw(ctx, 'A friend will visit today!', 240, ry, '#9fc97b', { align: 'c' }); ry += 12; }
+    if (p.referral) { PP.font.draw(ctx, PP.t('A friend will visit today!'), 240, ry, '#9fc97b', { align: 'c' }); ry += 12; }
     const rv = PP.font.wrap(ctx, '"' + p.review + '"', 260, 1);
     rv.slice(0, 2).forEach(ln => { PP.font.draw(ctx, ln, 240, ry, P.creamD, { align: 'c' }); ry += 8; });
-    PP.font.draw(ctx, 'Look saved to gallery!', 240, ry + 4, P.tealL, { align: 'c' });
-    PP.ui.button(ctx, 180, 210, 120, 16, 'BACK TO SHOP', { style: 'primary' }, backToShop);
+    PP.font.draw(ctx, PP.t('Look saved to gallery!'), 240, ry + 4, P.tealL, { align: 'c' });
+    PP.ui.button(ctx, 180, 210, 120, 16, PP.t('BACK TO SHOP'), { style: 'primary' }, backToShop);
   }
 
   // ---------- menu ----------
@@ -1536,21 +1536,21 @@
     d.rectO(ctx, 150, 70, 180, 130, P.ink);
     d.rect(ctx, 150, 70, 180, 14, P.cocoa);
     d.rectO(ctx, 150, 70, 180, 14, P.ink);
-    PP.font.draw(ctx, 'PAUSED', 240, 74, P.goldL, { align: 'c' });
-    PP.ui.button(ctx, 165, 92, 150, 15, 'RESUME', { style: 'primary' }, () => { sc.menuOpen = false; });
-    PP.ui.button(ctx, 165, 112, 150, 15, 'SAVE & EXIT', {}, () => {
+    PP.font.draw(ctx, PP.t('PAUSED'), 240, 74, P.goldL, { align: 'c' });
+    PP.ui.button(ctx, 165, 92, 150, 15, PP.t('RESUME'), { style: 'primary' }, () => { sc.menuOpen = false; });
+    PP.ui.button(ctx, 165, 112, 150, 15, PP.t('SAVE & EXIT'), {}, () => {
       snapshotService();
       PP.audio.play('confirm');
       PP.engine.setScene('shop');
     });
-    PP.ui.button(ctx, 165, 132, 150, 15, 'ABANDON SERVICE', { style: 'danger' }, () => {
+    PP.ui.button(ctx, 165, 132, 150, 15, PP.t('ABANDON SERVICE'), { style: 'danger' }, () => {
       PP.service.abandon(PP.G, sc.session);
       toastMsg('The client left disappointed.');
       PP.engine.setScene('shop');
     });
-    PP.font.draw(ctx, 'Client stays seated while paused.', 240, 158, P.creamD, { align: 'c' });
-    PP.font.draw(ctx, 'Autosaves each step.', 240, 168, P.creamD, { align: 'c' });
-    PP.font.draw(ctx, `Day ${PP.G.day} - ${PP.state.fmtClock(PP.G)} (paused)`, 240, 184, P.tealL, { align: 'c' });
+    PP.font.draw(ctx, PP.t('Client stays seated while paused.'), 240, 158, P.creamD, { align: 'c' });
+    PP.font.draw(ctx, PP.t('Autosaves each step.'), 240, 168, P.creamD, { align: 'c' });
+    PP.font.draw(ctx, `${PP.t('DAY')} ${PP.G.day} - ${PP.state.fmtClock(PP.G)} (${PP.t('PAUSED')})`, 240, 184, P.tealL, { align: 'c' });
   }
 
   PP.SCENES.makeup = {

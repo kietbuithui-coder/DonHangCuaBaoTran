@@ -61,7 +61,13 @@
     D.rectO(ctx, x, y + yOff, w, h, pal.ink);
     D.rect(ctx, x + 1, y + 1 + yOff, w - 2, 1, D.shade(bg, 0.25));
     const fs = opts.small ? 1 : 1;
-    PP.font.draw(ctx, label, x + w / 2, y + Math.floor((h - 5) / 2) + yOff, opts.fg || fg, { align: 'c', scale: fs });
+    // overflow guard: never let a label spill outside the button box
+    let lbl = String(label);
+    if (PP.font.measure(lbl, fs) + 2 > w - 4) {
+      while (lbl.length > 1 && PP.font.measure(lbl + '...', fs) + 2 > w - 4) lbl = lbl.slice(0, -1);
+      lbl += '...';
+    }
+    PP.font.draw(ctx, lbl, x + w / 2, y + Math.floor((h - 5) / 2) + yOff, opts.fg || fg, { align: 'c', scale: fs });
     if (cb && !dis) {
       addHot({ x, y, w, h, cb: () => cb(), tip: opts.tip, disabled: dis, label });
       if (hov) ui._hover = { x, y, w, h, tip: opts.tip, label };

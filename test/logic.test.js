@@ -14,9 +14,11 @@ global.localStorage = {
 const FILES = [
   'src/core/namespace.js',
   'src/core/rng.js',
+  'src/core/font.js',
   'src/core/draw.js',
   'src/core/save.js',
   'src/data/palette.js',
+  'src/data/i18n.js',
   'src/data/products.js',
   'src/data/suppliers.js',
   'src/data/styles.js',
@@ -219,6 +221,13 @@ ok(S4.stats.services === 1, 'service counted');
 ok(S.service === null, 'service cleared');
 // ledger contains the service revenue
 ok(S4.ledger.some(e => e.reason === 'Makeup service' && e.amount === price), 'ledger revenue entry exact');
+// hygiene: used tools get dirty when the shop has no auto-clean
+ok(S4.hygiene.toolsClean === false, 'tools dirty after service (no auto-clean)');
+// auto-clean exemption: UV box keeps tools clean
+S4.upgrades.owned.push('uv_box');
+const sess4b = PP.service.start(S4, { cust: cust4, uid: 'u4b' }, 'natural', 'basic');
+PP.service.finish(S4, sess4b, { patienceFrac: 1 });
+ok(S4.hygiene.toolsClean === true, 'UV box keeps tools clean after service');
 
 // ---------- end of day: rent + wages + history ----------
 const S5 = PP.state.newGame();
@@ -325,6 +334,37 @@ for (const [name, col] of [['cream', PAL.cream], ['goldL', PAL.goldL], ['gold', 
   ok(contrast(col, DARK_BG) >= 4.5, `${name} on dark surface >= 4.5:1 (${contrast(col, DARK_BG).toFixed(2)})`);
 }
 ok(contrast(PAL.goldL, PAL.cocoa) >= 3.0, 'panel title goldL on cocoa titlebar >= 3:1');
+
+// ---------- batch 5: Vietnamese font + i18n ----------
+ok(PP.font && PP.font.viCount >= 60, `font has >=60 VI chars (${PP.font.viCount})`);
+ok(PP.font.supports('TIẾNG VIỆT - CÀI ĐẶT - NHIỆM VỤ - ĐẸP'), 'font supports VI sample strings');
+ok(!PP.font.supports('中文'), 'font reports unsupported for non-latin');
+{
+  // draw VI text through a recording stub — must not throw, marks must render
+  let rects = 0;
+  const stub = { fillStyle: '#000', globalAlpha: 1, save() {}, restore() {}, fillRect() { rects++; } };
+  const wPlain = PP.font.draw(stub, 'AO', 0, 8, '#fff');
+  const rPlain = rects; rects = 0;
+  const wVi = PP.font.draw(stub, 'ẤẠ', 0, 8, '#fff');
+  ok(wPlain === wVi && wPlain === 7, 'VI chars keep ASCII metrics (4px cell)');
+  ok(rects > rPlain, `VI marks add pixels (${rPlain} -> ${rects})`);
+  ok(PP.font.measure('ABC', 2) === 22, 'measure unchanged at scale 2');
+}
+ok(PP.i18n && PP.i18n.count >= 400, `i18n dict has >=400 entries (${PP.i18n.count})`);
+ok(PP.t('OPEN SHOP') === 'OPEN SHOP', 't() passthrough in EN');
+PP.i18n.setLang('vi');
+ok(PP.t('OPEN SHOP') === 'MỞ CỬA', 't() translates in VI');
+ok(PP.t('NOT A KEY AT ALL') === 'NOT A KEY AT ALL', 't() falls back for unknown keys');
+{
+  // every dict key AND value must render with real glyphs (no '?' fallback)
+  let bad = 0;
+  for (const k in PP.i18n.dict) {
+    if (!PP.font.supports(k) || !PP.font.supports(PP.i18n.dict[k])) bad++;
+  }
+  ok(bad === 0, `all ${PP.i18n.count} dict entries are font-supported (${bad} bad)`);
+}
+PP.i18n.setLang('en');
+ok(PP.t('OPEN SHOP') === 'OPEN SHOP', 't() back to EN after toggle');
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 if (failures.length) { console.log('Failures:\n- ' + failures.join('\n- ')); process.exit(1); }

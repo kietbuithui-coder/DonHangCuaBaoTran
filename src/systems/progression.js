@@ -26,8 +26,8 @@
 
   // ---- daily quests ----
   const QUEST_POOL = [
-    { type: 'serve',  mk: (rng, l) => ({ n: 2 + Math.min(3, l), text: `Serve ${2 + Math.min(3, l)} clients today` }) },
-    { type: 'earn',   mk: (rng, l) => ({ n: 60 + l * 25, text: `Earn ${60 + l * 25}c in revenue today` }) },
+    { type: 'serve',  mk: (rng, l) => ({ n: 2 + Math.min(3, l), text: `${PP.t('Serve')} ${2 + Math.min(3, l)} ${PP.t('clients today')}` }) },
+    { type: 'earn',   mk: (rng, l) => ({ n: 60 + l * 25, text: `${PP.t('Earn')} ${60 + l * 25}c ${PP.t('c in revenue today')}` }) },
     { type: 'score',  mk: (rng, l) => ({ n: 70, text: 'Finish a service with 70+ score' }) },
     { type: 'order',  mk: (rng, l) => ({ n: 1, text: 'Place a supply order' }) },
     { type: 'receive', mk: (rng, l) => ({ n: 1, text: 'Receive a supply box' }) },

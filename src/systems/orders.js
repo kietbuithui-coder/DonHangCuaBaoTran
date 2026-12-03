@@ -79,7 +79,7 @@
         const truthShort = o._short && o._short.pid === it.pid ? o._short.n : 0;
         const refundable = Math.min(shortfall, truthShort);
         const unit = PP.products.get(it.pid).buy;
-        refund += Math.round(refundable * unit * 0.9) + (shortfall > refundable ? 0 : 0);
+        refund += Math.round(refundable * unit * 0.9);
       }
     }
     if (refund > 0) PP.econ.transact(S, refund, `Refund - short shipment #${o.id}`, 'refund');

@@ -225,11 +225,10 @@
 
   function stars(ctx, x, y, n, max = 5, s = 1) {
     for (let i = 0; i < max; i++) {
-      const c = i < n ? PP.pal.gold : D2().shade(PP.pal.gold, -0.55);
+      const c = i < n ? PP.pal.gold : PP.draw.shade(PP.pal.gold, -0.55);
       PP.draw.heart(ctx, x + i * 6 * s, y, Math.max(2, s), c);
     }
   }
-  function D2() { return PP.draw; }
 
   function plant(ctx, x, y, variant = 0, t = 0) {
     const D = PP.draw;

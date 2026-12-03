@@ -1,0 +1,21 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%; height: 100%;
+  background: #1d1420;
+  overflow: hidden;
+  font-family: monospace;
+}
+#wrap {
+  width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background:
+    radial-gradient(ellipse at 50% 40%, #2c1f30 0%, #1d1420 70%);
+}
+#game {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  -ms-interpolation-mode: nearest-neighbor;
+  cursor: none;
+  touch-action: none;
+  box-shadow: 0 0 0 2px #4a3229, 0 0 40px rgba(233,180,76,0.12), 0 12px 60px rgba(0,0,0,0.6);
+}

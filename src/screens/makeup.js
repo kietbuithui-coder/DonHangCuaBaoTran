@@ -1557,9 +1557,9 @@
     };
     PP.ui.button(ctx, 165, 152, 72, 12, 'TIẾNG ANH', { small: true, selected: PP.i18n.lang === 'en' }, () => setLangM('en'));
     PP.ui.button(ctx, 243, 152, 72, 12, 'TIẾNG VIỆT', { small: true, selected: PP.i18n.lang === 'vi' }, () => setLangM('vi'));
-    PP.font.draw(ctx, PP.t('Client stays seated while paused.'), 240, 170, P.creamD, { align: 'c' });
-    PP.font.draw(ctx, PP.t('Autosaves each step.'), 240, 179, P.creamD, { align: 'c' });
-    PP.font.draw(ctx, `${PP.t('DAY')} ${PP.G.day} - ${PP.state.fmtClock(PP.G)} (${PP.t('PAUSED')})`, 240, 190, P.tealL, { align: 'c' });
+    PP.font.draw(ctx, PP.t('Client stays seated while paused.'), 240, 170, P.cocoa, { align: 'c' });
+    PP.font.draw(ctx, PP.t('Autosaves each step.'), 240, 179, P.cocoa, { align: 'c' });
+    PP.font.draw(ctx, `${PP.t('DAY')} ${PP.G.day} - ${PP.state.fmtClock(PP.G)} (${PP.t('PAUSED')})`, 240, 190, P.textTeal, { align: 'c' });
   }
 
   PP.SCENES.makeup = {

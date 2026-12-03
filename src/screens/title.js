@@ -230,7 +230,8 @@
     let y = 36;
     for (const ln of lines) {
       const hot = ln.startsWith('-') || ln.startsWith('SCORE') || ln.startsWith('MOUSE');
-      PP.font.draw(ctx, ln, 52, y, hot ? pal.goldL : pal.cream, { scale: 1 });
+      // light panel surface: use the WCAG text tokens, not the dark-surface family
+      PP.font.draw(ctx, ln, 52, y, hot ? pal.textGold : pal.cocoa, { scale: 1 });
       y += ln === '' ? 5 : 11;
     }
   }

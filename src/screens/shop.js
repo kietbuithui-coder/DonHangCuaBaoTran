@@ -246,6 +246,7 @@
         else if (k === 'u') PP.panels.open('upgrades');
         else if (k === 'g') PP.panels.open('gallery');
         else if (k === 'f') PP.panels.open('finance');
+        else if (k === 'o') PP.panels.open('organize');
       }
     },
   };

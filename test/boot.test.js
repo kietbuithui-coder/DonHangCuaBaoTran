@@ -520,7 +520,7 @@ ok(allSteps, 'all 15 pipeline steps driven end-to-end');
 
 /* ================= PHASE 4: panels ================= */
 section('PANELS');
-const panelNames = ['inventory', 'suppliers', 'receive', 'finance', 'upgrades', 'gallery', 'staff', 'quests', 'clean'];
+const panelNames = ['inventory', 'suppliers', 'receive', 'finance', 'upgrades', 'gallery', 'staff', 'quests', 'clean', 'organize'];
 let panelFails = 0;
 for (const name of panelNames) {
   try {
@@ -554,13 +554,76 @@ try {
   ok(r.ok, 'order placed via systems: ' + r.msg);
   S.day = S.orders[0].arrive; PP.orders.tick(S);
   ok(S.orders[0].status === 'ready', 'order arrived');
+  // --- drive the unboxing mini-game UI end to end ---
   PP.panels.open('receive', { orderId: S.orders[0].id });
-  frames(3); PP.panels.draw(PP.engine.ctx);
-  const counted = {}; for (const it of S.orders[0].items) counted[it.pid] = it.qty - (S.orders[0]._short && S.orders[0]._short.pid === it.pid ? S.orders[0]._short.n : 0);
-  const rec = PP.orders.receive(S, S.orders[0].id, counted);
-  ok(rec.ok, 'box received: ' + rec.msg);
+  frames(3);
+  ok(clickLabel('CUT THE TAPE'), 'cut the tape');
+  const t0 = Date.now();
+  while (PP.panels.view.rx && PP.panels.view.rx.phase !== 'counted' && Date.now() - t0 < 8000) frames(1);
+  ok(PP.panels.view.rx && PP.panels.view.rx.phase === 'counted', 'items revealed one by one');
+  ok(clickLabel('COUNT ALL'), 'count all units');
+  ok(clickLabel('GO TO INSPECTION'), 'reach inspection');
+  frames(2);
+  ok(clickLabel('CONFIRM', true), 'confirm shipment');
+  frames(2);
+  ok(S.orders[0].status === 'received', 'box received through the UI');
   PP.panels.close();
+  // --- hidden damage claim: honest refund only for flagged units ---
+  const cart2 = {}; cart2[cheap[1].id] = 4;
+  S.cash = 5000;
+  const r2 = PP.orders.placeOrder(S, sup0.id, cart2);
+  ok(r2.ok, 'second order placed: ' + r2.msg);
+  const o2 = S.orders[S.orders.length - 1];
+  o2.status = 'ready';
+  o2._short = null;
+  o2._dmg = { pid: cheap[1].id, n: 2 };
+  const unitBuy = PP.products.get(cheap[1].id).buy;
+  const invBefore = S.inv[cheap[1].id] || 0;
+  const cashBefore = S.cash;
+  const rec2 = PP.orders.receive(S, o2.id, { [cheap[1].id]: 4 }, { [cheap[1].id]: 2 });
+  ok(rec2.ok && (S.inv[cheap[1].id] || 0) === invBefore + 2, 'damaged units excluded from stock (2 of 4 shelved)');
+  ok(S.cash - cashBefore === Math.round(2 * unitBuy * 0.9), 'damage refund = 90% of flagged units (' + (S.cash - cashBefore) + 'c)');
+  // unflagged damage earns nothing
+  const cart3 = {}; cart3[cheap[0].id] = 3;
+  const r3 = PP.orders.placeOrder(S, sup0.id, cart3);
+  const o3 = S.orders[S.orders.length - 1];
+  o3.status = 'ready'; o3._short = null; o3._dmg = { pid: cheap[0].id, n: 1 };
+  const cashBefore3 = S.cash;
+  const rec3 = PP.orders.receive(S, o3.id, { [cheap[0].id]: 3 }, null);
+  ok(rec3.ok && S.cash === cashBefore3, 'no refund when damage is not flagged');
 } catch (e) { fail++; console.error('  SUPPLY PHASE ERROR: ' + e.stack); }
+
+/* ================= PHASE 5b: organize mini-game playthrough ================= */
+section('SHELF ORGANIZATION');
+try {
+  const xpBefore = S.xp;
+  PP.panels.open('organize');
+  frames(3);
+  ok(clickLabel('START ROUND'), 'organize round started');
+  frames(2);
+  let guard = 0;
+  while (PP.panels.view.og && PP.panels.view.og.phase === 'play' && guard++ < 60) {
+    const v = PP.panels.view.og;
+    const i = v.round.findIndex((_, idx) => !v.usedSet[idx]);
+    if (i < 0) break;
+    const unit = v.round[i];
+    const name = PP.products.get(unit.pid).name;
+    frame();
+    const tray = [...PP.ui.hot].reverse().find(h => h.tip === name);
+    if (!tray) { fail++; console.error('  no tray hotspot for ' + name); break; }
+    click(tray.x + tray.w / 2, tray.y + tray.h / 2);
+    const bayName = 'Sort into ' + PP.organize.BAYS.find(b => b.id === unit.bay).name;
+    frame();
+    const bay = [...PP.ui.hot].reverse().find(h => h.tip === bayName);
+    if (!bay) { fail++; console.error('  no bay hotspot for ' + bayName); break; }
+    click(bay.x + bay.w / 2, bay.y + bay.h / 2);
+  }
+  frames(3);
+  ok(PP.panels.view.og && PP.panels.view.og.phase === 'done', 'round finished');
+  ok((S.stats.tidyRounds || 0) === 1, 'tidy round recorded in stats');
+  ok(S.xp > xpBefore || S.level > 1, 'XP rewarded for tidying');
+  ok(clickLabel('DONE'), 'organize panel closed');
+} catch (e) { fail++; console.error('  ORGANIZE PHASE ERROR: ' + e.stack); }
 
 /* ================= PHASE 6: save -> continue ================= */
 section('SAVE / CONTINUE');
@@ -643,6 +706,104 @@ PP.state.advanceClock(PP.G, Math.max(0, PP.dayEndMin + 95 - PP.G.clock));
 for (let i = 0; i < 400 && PP.G.day === dayB; i++) frames(6);
 ok(PP.G.day === dayB + 1, 'end of day rolled over to day ' + PP.G.day);
 ok(PP.G.history.length === histB + 1, 'day history entry recorded');
+
+/* ================= PHASE 9: three consecutive days - VIP client + mid-service restock ================= */
+section('THREE DAY SIM');
+try {
+  const S9 = PP.G;
+  S9.level = Math.max(S9.level, 4); // VIP gate opens at level 4
+  const day0 = S9.day;
+  let lastOrderId = null;
+  for (let day = 0; day < 3; day++) {
+    const dayStart = S9.day;
+    PP.engine.setScene('shop');
+    frames(10);
+    if (!S9.open) ok(clickLabel('OPEN'), `day ${dayStart}: reopened shop`);
+    frames(2);
+    // yesterday's order (lead 1) should be ready today
+    if (lastOrderId) {
+      ok(PP.orders.readyOrders(S9).some(o => o.id === lastOrderId), `day ${dayStart}: yesterday's order arrived (ready)`);
+      // receive it through the systems so the day stays clean
+      const oPrev = S9.orders.find(o => o.id === lastOrderId);
+      if (oPrev && oPrev.status === 'ready') {
+        const cnt = {}; for (const it of oPrev.items) cnt[it.pid] = PP.orders.physOf(oPrev, it);
+        PP.orders.receive(S9, oPrev.id, cnt, null);
+      }
+      lastOrderId = null;
+    }
+    // fresh starter stock so capacity + prep gate are satisfied
+    const kit9 = PP.products.starterKit();
+    S9.inv = {}; for (const pid in kit9) S9.inv[pid] = kit9[pid];
+    S9.cash = Math.max(S9.cash, 1200);
+    // schedule the day and inject a deterministic VIP (Waffles = c24) as first arrival
+    PP.cust.scheduleDay(S9);
+    const vipCust = PP.customers.make(PP.makeRng(4242 + day), { profileId: 'c24' });
+    ok(vipCust.vip === true && vipCust.name === 'Waffles', `day ${dayStart}: VIP profile built`);
+    S9.arrivals = S9.arrivals.filter(a => a.state === 'scheduled');
+    S9.arrivals.push({ time: PP.dayStartMin + 5, cust: vipCust, state: 'scheduled', served: false });
+    S9.arrivals.sort((a, b) => a.time - b.time);
+    if (S9.clock < S9.arrivals[0].time) PP.state.advanceClock(S9, S9.arrivals[0].time + 2 - S9.clock);
+    const ST9 = PP.SCENES.shop._test;
+    let vipEnt = null;
+    for (let i = 0; i < 500 && !vipEnt; i++) {
+      frames(4);
+      vipEnt = (ST9.sc.ents || []).find(e => e.state === 'waiting' && e.arrival && e.arrival.cust && e.arrival.cust.vip);
+    }
+    ok(!!vipEnt, `day ${dayStart}: VIP client arrived and waits`);
+    if (!vipEnt) { PP.econ.endDay(S9); continue; }
+    click(vipEnt.x, vipEnt.y - 18); frames(2);
+    // the VIP walks to the counter; the consult modal opens on arrival
+    let consultOpen = false;
+    for (let i = 0; i < 400 && !consultOpen; i++) {
+      frames(4);
+      consultOpen = ST9.sc.state === 'consult' && !!ST9.sc.consultEnt;
+    }
+    ok(consultOpen && ST9.sc.consultEnt.arrival.cust.vip === true, `day ${dayStart}: consult opened for the VIP`);
+    ok(clickLabel('ACCEPT', true), `day ${dayStart}: VIP consult accepted`);
+    frames(3);
+    ok(clickLabel('START'), `day ${dayStart}: prep START`);
+    frames(5);
+    ok(PP.engine.sceneName === 'makeup' && !!S9.service, `day ${dayStart}: VIP service running`);
+    // --- mid-service restock: order, expedite, receive while the service is active ---
+    const sup9 = PP.suppliers[0];
+    const cheap9 = PP.products.list.filter(p => p.brand === sup9.id && !p.tool)[0];
+    const cart9 = {}; cart9[cheap9.id] = sup9.min;
+    const rOrd = PP.orders.placeOrder(S9, sup9.id, cart9);
+    ok(rOrd.ok, `day ${dayStart}: supply order placed mid-service`);
+    const oR = S9.orders[S9.orders.length - 1];
+    oR.arrive = S9.day; PP.orders.tick(S9); // same-day express for the test
+    const invBefore9 = PP.state.stockUnits(S9);
+    const cnt9 = {}; for (const it of oR.items) cnt9[it.pid] = PP.orders.physOf(oR, it);
+    const dmg9 = oR._dmg ? { [oR._dmg.pid]: PP.orders.dmgOf(oR, oR.items.find(i => i.pid === oR._dmg.pid)) } : null;
+    const rec9 = PP.orders.receive(S9, oR.id, cnt9, dmg9);
+    ok(rec9.ok, `day ${dayStart}: box received mid-service`);
+    ok(PP.state.stockUnits(S9) > invBefore9, `day ${dayStart}: stock grew while service ran`);
+    ok(!!S9.service && PP.engine.sceneName === 'makeup', `day ${dayStart}: service unaffected by restock`);
+    PP.save.save(S9);
+    ok(PP.save.meta() && PP.save.meta().day === S9.day, `day ${dayStart}: mid-service save OK`);
+    lastOrderId = null;
+    // back to shop and close the day
+    key('Escape'); frames(2);
+    ok(clickLabel('ABANDON SERVICE'), `day ${dayStart}: VIP service abandoned`);
+    frames(5);
+    // place tomorrow's delivery (lead 1) so the next loop iteration can verify arrival
+    const rNext = PP.orders.placeOrder(S9, sup9.id, (() => { const c = {}; c[cheap9.id] = sup9.min; return c; })());
+    if (rNext.ok) lastOrderId = S9.orders[S9.orders.length - 1].id;
+    // deterministic day close: unserved clients leave gently, no late spawns
+    for (const a of S9.arrivals) if (a.state === 'scheduled') a.state = 'gone';
+    for (const e of ST9.sc.ents) { if (e.arrival) e.arrival.state = 'gone'; e.remove = true; }
+    frames(3);
+    const dayB9 = S9.day;
+    PP.state.advanceClock(S9, Math.max(0, PP.dayEndMin + 95 - S9.clock));
+    for (let i = 0; i < 400 && S9.day === dayB9; i++) frames(6);
+    if (S9.day === dayB9) {
+      console.error(`  [dbg] day stuck: clock=${S9.clock} open=${S9.open} state=${ST9.sc.state} ents=${ST9.sc.ents.length} consult=${!!ST9.sc.consultEnt} service=${!!S9.service}`);
+    }
+    ok(S9.day === dayB9 + 1, `day ${dayStart}: rolled over to day ${S9.day}`);
+    ok(S9.quests.length === 3 && S9.quests[0].id.indexOf('q' + S9.day + '_') === 0, `day ${S9.day}: fresh daily quests`);
+  }
+  ok(S9.day === day0 + 3, `three consecutive days simulated (day ${day0} -> ${S9.day})`);
+} catch (e) { fail++; console.error('  THREE DAY SIM ERROR: ' + e.stack); }
 
 console.log(`\nBOOT RESULT: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

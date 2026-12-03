@@ -30,6 +30,8 @@
     { type: 'earn',   mk: (rng, l) => ({ n: 60 + l * 25, text: `Earn ${60 + l * 25}c in revenue today` }) },
     { type: 'score',  mk: (rng, l) => ({ n: 70, text: 'Finish a service with 70+ score' }) },
     { type: 'order',  mk: (rng, l) => ({ n: 1, text: 'Place a supply order' }) },
+    { type: 'receive', mk: (rng, l) => ({ n: 1, text: 'Receive a supply box' }) },
+    { type: 'tidy',   mk: (rng, l) => ({ n: 1, text: 'Finish a shelf organization round' }) },
     { type: 'excellent', mk: (rng, l) => ({ n: 1, text: 'Earn an EXCELLENT step grade' }) },
     { type: 'clean',  mk: (rng, l) => ({ n: 1, text: 'Wash your tools before a service' }) },
   ];

@@ -134,6 +134,7 @@
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 8, f.y + 4, P.goldL, { align: 'r' }); panels.view.msg = null; }
     // capacity
     PP.font.draw(ctx, `CAP ${PP.state.stockUnits(S)}/${PP.state.capacity(S)}   VALUE ${PP.inv.value(S)}c`, f.x + 8, f.y + f.h - 12, P.tealL);
+    PP.ui.button(ctx, f.x + f.w - 74, f.y + 3, 66, 12, 'TIDY UP', { small: true, tip: 'Shelf organization mini-game: earn XP' }, () => panels.open('organize'));
   }
 
   // ---------- SUPPLIERS ----------
@@ -179,87 +180,179 @@
     });
     pager(ctx, rx + rw - 70, ly + perPage * 17 - 12, 70, panels.view.supPage, pages, (p) => { panels.view.supPage = p; });
     // cart + orders bottom
-    const by = f.y + f.h - 62;
-    d.rect(ctx, f.x + 6, by, f.w - 12, 56, d.shade(P.panelBg2, -0.08));
-    d.rectO(ctx, f.x + 6, by, f.w - 12, 56, P.ink);
+    const by = f.y + f.h - 74;
+    d.rect(ctx, f.x + 6, by, f.w - 12, 68, d.shade(P.panelBg2, -0.08));
+    d.rectO(ctx, f.x + 6, by, f.w - 12, 68, P.ink);
     PP.font.draw(ctx, `ORDER - ${sup.name.toUpperCase()}`, f.x + 12, by + 3, P.cocoaD);
-    let units = 0; const cost = PP.orders.cartTotal(S, sup.id, panels.view.cart);
-    for (const pid in panels.view.cart) units += panels.view.cart[pid];
-    let cx = f.x + 12;
     const cartIds = Object.keys(panels.view.cart);
-    if (!cartIds.length) PP.font.draw(ctx, 'Cart empty - click + on items', cx, by + 14, P.creamD);
-    cartIds.slice(0, 4).forEach((pid, i) => {
+    const ownIds = cartIds.filter(pid => (PP.products.get(pid) || {}).brand === sup.id);
+    const otherN = cartIds.length - ownIds.length;
+    const units = PP.orders.cartUnits(sup.id, panels.view.cart);
+    const cost = PP.orders.cartTotal(S, sup.id, panels.view.cart);
+    PP.font.draw(ctx, `${units} units - ${cost}c`, f.x + 220, by + 3, units >= sup.min ? P.goldL : '#c9556b');
+    if (otherN) PP.font.draw(ctx, `+${otherN} other-supplier item(s) in cart`, f.x + 300, by + 3, P.creamD);
+    // delivery calendar: next 7 days
+    PP.font.draw(ctx, 'DELIVERIES', f.x + 12, by + 13, P.cocoaD);
+    for (let i = 0; i < 7; i++) {
+      const day = S.day + i;
+      const bx = f.x + 70 + i * 24;
+      const arrivals = S.orders.filter(o => o.status === 'transit' && o.arrive === day);
+      const ready = i === 0 ? S.orders.filter(o => o.status === 'ready').length : 0;
+      d.rect(ctx, bx, by + 11, 22, 12, i === 0 ? d.shade(P.panelBg, -0.15) : P.panelBg);
+      d.rectO(ctx, bx, by + 11, 22, 12, arrivals.length || ready ? P.goldD : d.rgba('#2b1d26', 0.3));
+      PP.font.draw(ctx, ready ? 'R' + ready : arrivals.length ? String(arrivals.length) : (i === 0 ? 'NOW' : '.'), bx + 11, by + 14, ready ? '#7ba05b' : arrivals.length ? P.goldL : d.shade(P.ink, 0.5), { align: 'c' });
+      PP.font.draw(ctx, 'D' + day, bx + 11, by + 24, P.creamD, { align: 'c' });
+    }
+    // cart strip with per-line totals
+    let cx = f.x + 12;
+    if (!ownIds.length) PP.font.draw(ctx, otherN ? 'Cart holds other suppliers - switch brand or add items' : 'Cart empty - click + on items', cx, by + 38, P.creamD);
+    ownIds.slice(0, 4).forEach((pid, i) => {
       const p = PP.products.get(pid);
-      PP.font.draw(ctx, `${p.name.slice(0, 14)} x${panels.view.cart[pid]}`, cx + (i % 2) * 110, by + 14 + Math.floor(i / 2) * 10, P.ink);
+      const q = panels.view.cart[pid];
+      const lc = Math.round(PP.orders.lineCost(S, sup, pid, q));
+      const xx = cx + (i % 2) * 150, yy = by + 38 + Math.floor(i / 2) * 11;
+      PP.font.draw(ctx, `${p.name.slice(0, 15)} x${q}=${lc}c`, xx, yy, P.ink);
     });
-    PP.font.draw(ctx, `${units} units - ${cost}c`, f.x + 240, by + 3, units >= sup.min ? P.goldL : '#c9556b');
-    PP.ui.button(ctx, f.x + 330, by + 10, 100, 14, 'PLACE ORDER', {
-      style: 'primary', disabled: units < sup.min || cost > S.cash,
-      tip: units < sup.min ? `Minimum ${sup.min} units` : cost > S.cash ? 'Not enough cash' : 'Deducts cash now, arrives in ' + sup.lead + ' day(s)',
+    if (ownIds.length > 4) PP.font.draw(ctx, `+${ownIds.length - 4} more`, cx + 230, by + 38 + 11, P.creamD);
+    PP.ui.button(ctx, f.x + f.w - 112, by + 34, 100, 14, 'PLACE ORDER', {
+      style: 'primary', disabled: units < sup.min || cost > S.cash || !ownIds.length,
+      tip: !ownIds.length ? 'Add items from this supplier' : units < sup.min ? `Minimum ${sup.min} units` : cost > S.cash ? 'Not enough cash' : 'Deducts cash now, arrives in ' + sup.lead + ' day(s)',
     }, () => {
       const r = PP.orders.placeOrder(S, sup.id, panels.view.cart);
       panels.view.msg = r.msg;
       if (r.ok) {
-        panels.view.cart = {};
+        for (const pid of ownIds) delete panels.view.cart[pid];
         PP.audio.play('confirm');
         PP.prog.trackQuest(S, 'order', 1);
         PP.save.save(S);
       } else PP.audio.play('error');
     });
     // orders list
-    let oy = by + 28;
+    let oy = by + 50;
     const openOrders = S.orders.filter(o => o.status === 'transit' || o.status === 'ready').slice(-2);
     if (!openOrders.length) PP.font.draw(ctx, 'No open orders.', f.x + 12, oy, P.creamD);
     openOrders.forEach((o, i) => {
-      const ry = oy + i * 12;
+      const ry = oy + i * 11;
       const st = o.status === 'ready' ? 'READY!' : `ETA day ${o.arrive}`;
       PP.font.draw(ctx, `#${o.id} ${PP.suppliers.byId[o.sup].name.slice(0, 14)} - ${st}`, f.x + 12, ry, o.status === 'ready' ? '#7ba05b' : P.cream);
       if (o.status === 'ready') {
-        PP.ui.button(ctx, f.x + 330, ry - 2, 100, 12, 'RECEIVE BOX', { small: true, style: 'primary' }, () => panels.open('receive', { orderId: o.id }));
+        PP.ui.button(ctx, f.x + f.w - 112, ry - 2, 100, 11, 'RECEIVE BOX', { small: true, style: 'primary' }, () => panels.open('receive', { orderId: o.id }));
       }
     });
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 10, f.y + f.h - 10, P.goldL, { align: 'r' }); }
   }
 
   // ---------- RECEIVE mini-game ----------
+  // ---------- RECEIVE mini-game (G): cut tape, reveal items, count, flag damage ----------
   function drawReceive(ctx) {
     const S = PP.G; const d = D(); const P = pal();
     const o = S.orders.find(x => x.id === panels.active.params.orderId);
     if (!o || o.status !== 'ready') { panels.close(); return; }
-    const f = frame(ctx, 'RECEIVE BOX #' + o.id, 340, 210);
-    if (!panels.view.count) {
-      panels.view.count = {};
-      for (const it of o.items) panels.view.count[it.pid] = it.qty;
+    const f = frame(ctx, 'RECEIVE BOX #' + o.id, 360, 222);
+    const rx = panels.view.rx;
+    const flat = [];
+    for (const it of o.items) for (let i = 0; i < PP.orders.physOf(o, it); i++) flat.push(it);
+    if (!rx) {
+      panels.view.rx = { phase: 'tape', revealed: 0, last: 0, counted: {}, dmg: {} };
+      for (const it of o.items) { panels.view.rx.counted[it.pid] = 0; panels.view.rx.dmg[it.pid] = 0; }
+      return;
     }
-    PP.props.boxSprite(ctx, f.x + 14, f.y + 30, true, 26, 18);
-    PP.font.draw(ctx, 'PACKING SLIP vs YOUR COUNT', f.x + 50, f.y + 22, P.cocoaD);
-    if (o._short && !panels.view.foundShort) {
-      PP.font.draw(ctx, 'Hmm... this box feels lighter than it should.', f.x + 50, f.y + 34, '#c9556b');
+    const v = panels.view.rx;
+    // deterministic reveal of physical units, one at a time
+    if (v.phase === 'reveal') {
+      const now = (globalThis.performance || Date).now();
+      if (!v.last) v.last = now;
+      if (v.revealed < flat.length && now - v.last > 380) {
+        v.revealed++; v.last = now; PP.audio.play('pop');
+        if (v.revealed >= flat.length) v.phase = 'counted';
+      }
     }
-    let ry = f.y + 50;
-    PP.font.draw(ctx, 'ITEM', f.x + 14, ry, P.ink);
-    PP.font.draw(ctx, 'SLIP', f.x + 190, ry, P.ink);
-    PP.font.draw(ctx, 'COUNT', f.x + 236, ry, P.ink);
+    const phys = (it) => PP.orders.physOf(o, it);
+
+    if (v.phase === 'tape') {
+      PP.props.boxSprite(ctx, f.x + f.w / 2 - 26, f.y + 58, true, 52, 36);
+      PP.font.draw(ctx, 'A delivery box. The tape looks intact...', f.x + 12, f.y + 24, P.cocoaD);
+      if (o._short) PP.font.draw(ctx, 'It feels lighter than it should.', f.x + 12, f.y + 36, '#c9556b');
+      PP.ui.button(ctx, f.x + f.w / 2 - 50, f.y + 120, 100, 16, 'CUT THE TAPE', { style: 'primary' }, () => {
+        v.phase = 'reveal'; v.last = 0; PP.audio.play('box');
+      });
+      PP.ui.button(ctx, f.x + f.w / 2 - 40, f.y + 142, 80, 13, 'LATER', {}, () => panels.close());
+      return;
+    }
+
+    if (v.phase === 'reveal' || v.phase === 'counted') {
+      PP.font.draw(ctx, v.phase === 'reveal' ? 'UNPACKING...' : 'ITEMS OUT - CLICK EACH ONE TO COUNT IT', f.x + 12, f.y + 20, P.cocoaD);
+      let i = 0, cx = f.x + 16, cy = f.y + 34;
+      for (const it of o.items) {
+        const n = phys(it);
+        for (let k = 0; k < n; k++) {
+          const p = PP.products.get(it.pid);
+          const shown = i < v.revealed;
+          if (shown) {
+            const key = it.pid + '#' + k;
+            const got = !!v['c_' + key];
+            PP.props.productIcon(ctx, cx, cy, p, 1);
+            if (got) { d.px(ctx, cx + 7, cy + 11, '#7ba05b'); d.px(ctx, cx + 8, cy + 12, '#7ba05b'); d.px(ctx, cx + 9, cy + 11, '#7ba05b'); d.px(ctx, cx + 10, cy + 10, '#7ba05b'); d.px(ctx, cx + 10, cy + 9, '#7ba05b'); }
+            if (v.phase === 'counted' && !got) {
+              PP.ui.addHot({
+                x: cx - 1, y: cy - 1, w: 14, h: 14, cb: () => {
+                  v['c_' + key] = true; v.counted[it.pid]++; PP.audio.play('click');
+                },
+              });
+            }
+          }
+          i++;
+          cx += 16; if (cx > f.x + f.w - 24) { cx = f.x + 16; cy += 18; }
+        }
+      }
+      if (v.phase === 'counted') {
+        const uncounted = flat.length - Object.values(v.counted).reduce((a, b) => a + b, 0);
+        PP.font.draw(ctx, uncounted ? `${uncounted} left to count - uncounted units count as missing!` : 'All counted. Flag damage, then confirm.', f.x + 12, f.y + f.h - 46, uncounted ? '#e8735f' : P.creamD);
+        PP.ui.button(ctx, f.x + 60, f.y + f.h - 30, 110, 15, 'GO TO INSPECTION', { style: 'primary' }, () => { v.phase = 'inspect'; });
+        PP.ui.button(ctx, f.x + 190, f.y + f.h - 30, 90, 15, 'COUNT ALL', { small: true }, () => {
+          for (const it of o.items) { v.counted[it.pid] = phys(it); for (let k = 0; k < phys(it); k++) v['c_' + it.pid + '#' + k] = true; }
+        });
+      }
+      return;
+    }
+
+    // inspect: report counts + damage claims
+    if (!v.started) { v.started = true; }
+    PP.font.draw(ctx, 'PACKING SLIP vs YOUR COUNT', f.x + 12, f.y + 20, P.cocoaD);
+    let ry = f.y + 34;
+    PP.font.draw(ctx, 'ITEM', f.x + 12, ry, P.ink);
+    PP.font.draw(ctx, 'SLIP', f.x + 168, ry, P.ink);
+    PP.font.draw(ctx, 'IN BOX', f.x + 200, ry, P.ink);
+    PP.font.draw(ctx, 'FOUND', f.x + 240, ry, P.ink);
+    PP.font.draw(ctx, 'DMG', f.x + 300, ry, P.ink);
     ry += 12;
     for (const it of o.items) {
       const p = PP.products.get(it.pid);
-      PP.props.productIcon(ctx, f.x + 14, ry - 3, p, 1);
-      PP.font.draw(ctx, p.name.slice(0, 20), f.x + 28, ry + 2, P.ink);
-      PP.font.draw(ctx, 'x' + it.qty, f.x + 190, ry + 2, P.creamD);
-      PP.ui.button(ctx, f.x + 218, ry, 12, 11, '-', { small: true }, () => { panels.view.count[it.pid] = Math.max(0, panels.view.count[it.pid] - 1); });
-      PP.font.draw(ctx, 'x' + panels.view.count[it.pid], f.x + 244, ry + 2, panels.view.count[it.pid] < it.qty ? '#e8735f' : P.ink);
-      PP.ui.button(ctx, f.x + 262, ry, 12, 11, '+', { small: true }, () => { panels.view.count[it.pid] = Math.min(it.qty, panels.view.count[it.pid] + 1); });
+      const inBox = phys(it);
+      const found = Math.min(v.counted[it.pid] || 0, inBox);
+      PP.props.productIcon(ctx, f.x + 12, ry - 3, p, 1);
+      PP.font.draw(ctx, p.name.slice(0, 18), f.x + 26, ry + 2, P.ink);
+      PP.font.draw(ctx, 'x' + it.qty, f.x + 168, ry + 2, P.creamD);
+      PP.font.draw(ctx, 'x' + inBox, f.x + 200, ry + 2, inBox < it.qty ? '#e8735f' : P.creamD);
+      PP.ui.button(ctx, f.x + 232, ry, 11, 11, '-', { small: true }, () => { v.counted[it.pid] = Math.max(0, (v.counted[it.pid] || 0) - 1); });
+      PP.font.draw(ctx, 'x' + found, f.x + 248, ry + 2, found < inBox ? '#e8735f' : P.ink);
+      PP.ui.button(ctx, f.x + 268, ry, 11, 11, '+', { small: true }, () => { v.counted[it.pid] = Math.min(inBox, (v.counted[it.pid] || 0) + 1); });
+      PP.ui.button(ctx, f.x + 292, ry, 11, 11, '-', { small: true, tip: 'Flag damaged units for a return' }, () => { v.dmg[it.pid] = Math.max(0, (v.dmg[it.pid] || 0) - 1); });
+      PP.font.draw(ctx, 'x' + (v.dmg[it.pid] || 0), f.x + 306, ry + 2, (v.dmg[it.pid] || 0) > 0 ? '#c9556b' : P.creamD);
+      PP.ui.button(ctx, f.x + 322, ry, 11, 11, '+', { small: true, tip: 'Flag damaged units for a return' }, () => { v.dmg[it.pid] = Math.min(inBox, (v.dmg[it.pid] || 0) + 1); });
       ry += 16;
     }
-    ry += 4;
-    PP.font.draw(ctx, 'Report shortfalls honestly for a 90% refund.', f.x + 14, ry, P.creamD); ry += 12;
-    PP.ui.button(ctx, f.x + 90, ry, 80, 15, 'CONFIRM', { style: 'primary' }, () => {
-      const r = PP.orders.receive(S, o.id, panels.view.count);
+    ry += 2;
+    PP.font.draw(ctx, 'Report honestly: refunds only for real shortfalls (90%) and real damage.', f.x + 12, ry, P.creamD);
+    ry += 12;
+    const dmgN = Object.values(v.dmg).reduce((a, b) => a + b, 0);
+    PP.ui.button(ctx, f.x + 80, ry, 100, 15, 'CONFIRM' + (dmgN ? ` (+${dmgN} DMG)` : ''), { style: 'primary' }, () => {
+      const r = PP.orders.receive(S, o.id, v.counted, v.dmg);
       panels.view.msg = r.msg;
-      PP.audio.play(r.ok ? 'box' : 'error');
-      if (r.ok) { PP.save.save(S); panels.close(); }
+      PP.audio.play(r.ok ? (r.refund ? 'coin' : 'confirm') : 'error');
+      if (r.ok) { PP.prog.trackQuest(S, 'receive', 1); PP.save.save(S); panels.close(); }
     });
-    PP.ui.button(ctx, f.x + 180, ry, 70, 15, 'LATER', {}, () => panels.close());
+    PP.ui.button(ctx, f.x + 190, ry, 80, 15, 'LATER', {}, () => panels.close());
   }
 
   // ---------- FINANCE ----------
@@ -603,6 +696,111 @@
     if (c.phase >= 3 && c.hits >= 3) panels.view.clean = { phase: 0, bar: 0, dir: 1, hits: 0, scrub: 0, lastX: null, msg: '' };
   }
 
+  // ---------- ORGANIZE mini-game (H): sort shelf units into the right bays ----------
+  function drawOrganize(ctx) {
+    const S = PP.G; const d = D(); const P = pal();
+    const f = frame(ctx, 'SHELF ORGANIZATION', 380, 226);
+    if (!panels.view.og) {
+      panels.view.og = { phase: 'intro', round: null, sel: -1, placed: {}, correct: 0, misses: 0, streak: 0 };
+    }
+    const v = panels.view.og;
+    const BAYS = PP.organize.BAYS;
+
+    if (v.phase === 'intro') {
+      PP.font.draw(ctx, 'A tidy shelf is a fast shelf.', f.x + 12, f.y + 24, P.cocoaD);
+      PP.font.draw(ctx, 'Pick a unit from the counter, then click the bay', f.x + 12, f.y + 40, P.creamD);
+      PP.font.draw(ctx, 'it belongs to. Wrong bays cost accuracy - and XP.', f.x + 12, f.y + 50, P.creamD);
+      PP.ui.button(ctx, f.x + 60, f.y + 80, 120, 15, 'START ROUND', { style: 'primary' }, () => {
+        const round = PP.organize.makeRound(S, 12);
+        if (!round.length) { panels.view.msg = 'Nothing to sort - order supplies first.'; panels.close(); return; }
+        v.round = round; v.phase = 'play'; v.placed = {}; v.sel = -1; v.correct = 0; v.misses = 0;
+        for (const b of BAYS) v.placed[b.id] = 0;
+        PP.audio.play('drawer');
+      });
+      PP.ui.button(ctx, f.x + 200, f.y + 80, 90, 15, 'BACK', {}, () => panels.close());
+      if (S.stats.tidyRounds) {
+        PP.font.draw(ctx, `Best accuracy: ${Math.round((S.stats.tidyBest || 0) * 100)}% over ${S.stats.tidyRounds} round(s)`, f.x + 12, f.y + 120, P.goldL);
+      }
+      return;
+    }
+
+    const total = v.round.length;
+    const done = v.correct + v.misses >= total;
+    if (done && v.phase !== 'done') {
+      v.phase = 'done';
+      const r = PP.organize.reward(S, v.correct, v.misses);
+      v.lastReward = r;
+      PP.prog.trackQuest(S, 'tidy', 1);
+      PP.audio.play(v.correct === total ? 'sparkle' : 'chime');
+      PP.save.save(S);
+    }
+
+    // bays (left column)
+    PP.font.draw(ctx, 'BAYS', f.x + 12, f.y + 20, P.cocoaD);
+    BAYS.forEach((b, i) => {
+      const ry = f.y + 32 + i * 26;
+      const tint = { peach: '#e8b7a0', lavender: '#c3b2e0', rose: '#e0a0b4', teal: '#9fc9c4', beige: '#d8c8a8' }[b.tint] || P.panelBg2;
+      d.rect(ctx, f.x + 12, ry, 96, 22, d.shade(tint, -0.25));
+      d.rectO(ctx, f.x + 12, ry, 96, 22, P.ink);
+      PP.font.draw(ctx, b.name, f.x + 16, ry + 2, P.ink);
+      PP.font.draw(ctx, 'x' + (v.placed[b.id] || 0), f.x + 100, ry + 2, P.creamD, { align: 'r' });
+      PP.font.draw(ctx, b.cats.join('/').slice(0, 22), f.x + 16, ry + 11, d.shade(P.ink, 0.35));
+      if (v.phase === 'play' && v.sel >= 0 && !done) {
+        PP.ui.addHot({ x: f.x + 12, y: ry, w: 96, h: 22, cb: () => {
+          const unit = v.round[v.sel];
+          if (!v.usedSet[v.sel]) {
+            v.usedSet[v.sel] = true;
+            if (unit.bay === b.id) {
+              v.correct++; v.placed[b.id] = (v.placed[b.id] || 0) + 1; v.streak++;
+              PP.audio.play('pop');
+            } else {
+              v.misses++; v.streak = 0;
+              PP.audio.play('error');
+            }
+          }
+          v.sel = -1;
+        }, tip: `Sort into ${b.name}` });
+      }
+    });
+
+    // progress
+    PP.font.draw(ctx, `${Math.min(v.correct + v.misses, total)}/${total}`, f.x + 12, f.y + f.h - 30, P.creamD);
+    PP.ui.bar(ctx, f.x + 50, f.y + f.h - 30, 120, 5, total ? (v.correct + v.misses) / total : 0, P.goldL);
+    if (v.streak >= 3) PP.font.draw(ctx, `STREAK x${v.streak}`, f.x + 180, f.y + f.h - 31, P.goldL);
+
+    // counter tray (right)
+    PP.font.draw(ctx, 'COUNTER - CLICK A UNIT', f.x + 124, f.y + 20, P.cocoaD);
+    if (!v.usedSet) v.usedSet = {};
+    if (v.phase === 'play' && !done) {
+      v.round.forEach((unit, i) => {
+        const gx = f.x + 124 + (i % 6) * 40, gy = f.y + 32 + Math.floor(i / 6) * 46;
+        const used = !!v.usedSet[i];
+        const isSel = v.sel === i;
+        d.rect(ctx, gx - 2, gy - 2, 36, 42, isSel ? d.shade(P.panelBg2, -0.2) : used ? d.shade(P.panelBg, -0.25) : P.panelBg);
+        d.rectO(ctx, gx - 2, gy - 2, 36, 42, isSel ? P.goldD : d.rgba('#2b1d26', 0.35));
+        if (!used) {
+          const p = PP.products.get(unit.pid);
+          if (p) PP.props.productIcon(ctx, gx + 11, gy, p, 1);
+          PP.font.draw(ctx, (p ? p.name : unit.pid).slice(0, 9), gx + 16, gy + 20, P.creamD, { align: 'c' });
+          PP.ui.addHot({ x: gx - 2, y: gy - 2, w: 36, h: 42, cb: () => { v.sel = i; PP.audio.play('click'); }, tip: p ? p.name : '' });
+        }
+      });
+    } else if (v.phase === 'done') {
+      const r = v.lastReward || { acc: 0, xp: 0 };
+      PP.font.draw(ctx, `ACCURACY ${Math.round(r.acc * 100)}%`, f.x + 140, f.y + 50, r.acc >= 0.8 ? '#7ba05b' : '#e8735f');
+      PP.font.draw(ctx, `+${r.xp} XP`, f.x + 140, f.y + 66, P.goldL);
+      PP.font.draw(ctx, v.correct === total ? 'Perfect sort!' : v.correct > v.misses ? 'Nice and tidy.' : 'The shelf survived.', f.x + 140, f.y + 84, P.creamD);
+      PP.ui.button(ctx, f.x + 130, f.y + 110, 100, 15, 'AGAIN', { style: 'primary' }, () => {
+        const round = PP.organize.makeRound(S, 12);
+        if (!round.length) { panels.close(); return; }
+        v.round = round; v.phase = 'play'; v.usedSet = {}; v.sel = -1; v.correct = 0; v.misses = 0; v.streak = 0;
+        for (const b of BAYS) v.placed[b.id] = 0;
+      });
+      PP.ui.button(ctx, f.x + 130, f.y + 130, 100, 15, 'DONE', {}, () => panels.close());
+    }
+    if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 10, f.y + f.h - 10, P.goldL, { align: 'r' }); }
+  }
+
   // ---------- dispatcher ----------
   panels.draw = function (ctx) {
     if (!panels.active) return;
@@ -616,6 +814,7 @@
       case 'staff': drawStaff(ctx); break;
       case 'quests': drawQuests(ctx); break;
       case 'clean': drawClean(ctx); break;
+      case 'organize': drawOrganize(ctx); break;
       default: panels.close();
     }
   };

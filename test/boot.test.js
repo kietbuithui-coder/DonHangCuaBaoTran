@@ -956,6 +956,15 @@ try {
   PP.prog.genDailyQuests(PP.G);
   const VI_RE = /[ăâđêôơưáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹđ]/i;
   ok(PP.G.quests.length > 0 && PP.G.quests.every(q => VI_RE.test(PP.t(q.text))), 'quests render in Vietnamese (gen-time or draw-time)');
+  // shop bottom-right quick toggle — reachable mid-game without the title screen
+  PP.engine.setScene('shop');
+  frames(6);
+  ok(clickLabel('VI ✓'), 'shop language button visible in VI mode');
+  frames(2);
+  ok(PP.i18n.lang === 'en', 'shop button toggles to EN');
+  ok(clickLabel('EN ✓'), 'shop language button visible in EN mode');
+  frames(2);
+  ok(PP.i18n.lang === 'vi', 'shop button toggles back to VI');
   // restore English for any later runs
   PP.i18n.setLang('en');
   PP.G.settings.lang = 'en';

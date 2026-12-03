@@ -219,6 +219,7 @@
       drawToasts(ctx);
       // quest strip
       drawQuestStrip(ctx);
+      drawLangButton(ctx, S);
     },
     onDown(x, y) {
       const S = PP.G;
@@ -375,13 +376,15 @@
     const xi = PP.prog.xpInto(S);
     PP.font.draw(ctx, `LV${S.level}`, 172, 5, pal.tealL);
     PP.ui.bar(ctx, 194, 5, 40, 6, xi.pct, pal.teal);
-    // daily event chip
+    // daily event chip — floats below the HUD (the top bar is full; drawing it
+    // inside the bar used to hide it under the OPEN/SAVE buttons)
     const ev = PP.events.forDay(S);
-    d.rect(ctx, 240, 2, 64, 12, d.rgba('#e8b85c', 0.16));
-    d.rectO(ctx, 240, 2, 64, 12, d.rgba('#e8b85c', 0.45));
     let evName = PP.t(ev.name);
-    while (PP.font.measure(evName, 1) + 2 > 58 && evName.length > 3) evName = evName.slice(0, -1);
-    PP.font.draw(ctx, evName, 272, 5, pal.goldL, { align: 'c' });
+    while (PP.font.measure(evName, 1) + 2 > 62 && evName.length > 3) evName = evName.slice(0, -1);
+    const evW = PP.font.measure(evName, 1) + 10;
+    d.rect(ctx, 4, 19, evW, 12, d.rgba('#2e2029', 0.7));
+    d.rectO(ctx, 4, 19, evW, 12, d.rgba('#e8b85c', 0.45));
+    PP.font.draw(ctx, evName, 9, 22, pal.goldL);
     // right buttons
     const btns = [
       ['INV', 'inventory', 26], ['SUP', 'suppliers', 26], ['FIN', 'finance', 26],
@@ -408,6 +411,21 @@
         toast(PP.t('Shop is open!'));
       });
     }
+  }
+
+  // language quick-toggle, always reachable from the shop (bottom-right)
+  function drawLangButton(ctx, S) {
+    if (sc.place) return; // placement mini-game owns every click
+    const isVi = PP.i18n.lang === 'vi';
+    PP.ui.button(ctx, 438, 256, 38, 11, isVi ? 'VI ✓' : 'EN ✓', {
+      small: true,
+      tip: isVi ? 'Switch to English' : 'Đổi sang tiếng Việt',
+    }, () => {
+      PP.i18n.setLang(isVi ? 'en' : 'vi');
+      S.settings.lang = PP.i18n.lang;
+      PP.audio.play('click');
+      PP.save.save(S);
+    });
   }
 
   function drawQuestStrip(ctx) {

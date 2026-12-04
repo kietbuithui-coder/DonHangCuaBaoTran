@@ -365,6 +365,17 @@ ok(PP.t('NOT A KEY AT ALL') === 'NOT A KEY AT ALL', 't() falls back for unknown 
 }
 PP.i18n.setLang('en');
 ok(PP.t('OPEN SHOP') === 'OPEN SHOP', 't() back to EN after toggle');
+// every product carries a VI display name, every category is translatable
+{
+  const noVi = PP.products.list.filter(p => !p.vi).length;
+  ok(noVi === 0, `all ${PP.products.count()} products have VI names (${noVi} missing)`);
+  const missCat = PP.products.CATS.filter(c => !PP.i18n.dict[c.id] || !PP.i18n.dict[c.name]).length;
+  ok(missCat === 0, `all ${PP.products.CATS.length} categories translatable (${missCat} missing)`);
+  PP.i18n.setLang('vi');
+  ok(PP.products.vi(PP.products.list[0]).includes(' '), 'viName swaps under vi lang');
+  PP.i18n.setLang('en');
+  ok(PP.products.vi(PP.products.list[0]) === PP.products.list[0].name, 'viName falls back under en lang');
+}
 
 console.log(`\nRESULT: ${pass} passed, ${fail} failed`);
 if (failures.length) { console.log('Failures:\n- ' + failures.join('\n- ')); process.exit(1); }

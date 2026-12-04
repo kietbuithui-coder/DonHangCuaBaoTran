@@ -285,6 +285,22 @@
     'Balm first, then liner outline, fill with color, finish with gloss if wanted.': 'Dưỡng môi trước, kẻ viền, đánh màu, cuối cùng phủ bóng nếu muốn.',
     'Mist each zone with even bursts. Too close in one spot = damp patches.': 'Xịt đều từng vùng. Xịt sát một chỗ = loang ướt.',
     'Compare before/after, fix any step, then present to the mirror.': 'So sánh trước/sau, sửa bước nào cần, rồi đưa ra trước gương.',
+    // ---- inventory tabs / categories ----
+    'ALL STOCK': 'TẤT CẢ', '! LOW STOCK': '! SẮP HẾT', 'CAP': 'KHO', 'VALUE': 'TRỊ GIÁ', 'SELL': 'BÁN',
+    'Concealer': 'Che Khuyết', 'Powder': 'Phấn Phủ', 'Primer': 'Primer', 'Toner': 'Toner', 'Serum': 'Serum',
+    'Moisturizer': 'Dưỡng Ẩm', 'Cleaning': 'Tẩy Trang', 'Brow': 'Lông Mày', 'Eyeliner': 'Kẻ Mắt',
+    'Lashes': 'Mi Giả', 'Mascara': 'Mascara', 'Blush': 'Phấn Má', 'Contour': 'Tạo Khối', 'Highlighter': 'Kem Bắt Sáng',
+    'Lipstick': 'Son Thỏi', 'Lip Gloss': 'Son Bóng', 'Lip Tint': 'Son Tint', 'Lip Liner': 'Kẻ Môi',
+    'Setting Spray': 'Xịt Cố Định', 'Brushes': 'Cọ', 'Sponges': 'Mút', 'Storage': 'Hộp Đựng',
+    'Setting spray': 'Xịt Cố Định',
+    // category ids (organize bay hints)
+    'foundation': 'nền', 'concealer': 'che khuyết', 'powder': 'phấn phủ', 'primer': 'primer',
+    'toner': 'toner', 'serum': 'serum', 'moisturizer': 'dưỡng ẩm', 'cleanser': 'sữa rửa mặt',
+    'cleaning': 'tẩy trang', 'brow': 'mày', 'eyeshadow': 'phấn mắt', 'eyeliner': 'kẻ mắt',
+    'mascara': 'mascara', 'lashes': 'mi giả', 'blush': 'phấn má', 'contour': 'tạo khối',
+    'highlighter': 'bắt sáng', 'lipstick': 'son thỏi', 'gloss': 'son bóng', 'tint': 'son tint',
+    'lip liner': 'kẻ môi', 'setting': 'xịt cố định', 'brushes': 'cọ', 'sponges': 'mút', 'storage': 'hộp đựng',
+    'Out of stock: ': 'Hết hàng: ',
     // ---- dislikes ----
     'heavy glitter': 'nhũ vàng đậm', 'harsh lines': 'kẻ sắc quá',
     'too much contour': 'contour đậm', 'pale lips': 'môi nhợt',

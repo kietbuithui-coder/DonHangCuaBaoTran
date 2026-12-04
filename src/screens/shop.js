@@ -385,15 +385,16 @@
     d.rect(ctx, 4, 19, evW, 12, d.rgba('#2e2029', 0.7));
     d.rectO(ctx, 4, 19, evW, 12, d.rgba('#e8b85c', 0.45));
     PP.font.draw(ctx, evName, 9, 22, pal.goldL);
-    // right buttons
+    // right buttons (VI abbreviations; full name in the tooltip)
     const btns = [
-      ['INV', 'inventory', 26], ['SUP', 'suppliers', 26], ['FIN', 'finance', 26],
-      ['UPG', 'upgrades', 26], ['GAL', 'gallery', 26], ['STA', 'staff', 26],
+      ['KHO', 'inventory', 26, 'INVENTORY'], ['NCC', 'suppliers', 26, 'SUPPLIERS & ORDERS'],
+      ['TÀI', 'finance', 26, 'FINANCE'], ['NC', 'upgrades', 26, 'UPGRADES & DECOR'],
+      ['ẢNH', 'gallery', 26, 'GALLERY'], ['NV', 'staff', 26, 'STAFF'],
     ];
     let bx = 476;
-    for (const [label, panelName, w] of btns) {
+    for (const [label, panelName, w, tipKey] of btns) {
       bx -= w + 2;
-      PP.ui.button(ctx, bx, 2, w, 12, label, { small: true }, () => PP.panels.open(panelName));
+      PP.ui.button(ctx, bx, 2, w, 12, label, { small: true, tip: PP.t(tipKey) }, () => PP.panels.open(panelName));
     }
     bx -= 34;
     PP.ui.button(ctx, bx, 2, 32, 12, 'SAVE', { small: true }, () => {

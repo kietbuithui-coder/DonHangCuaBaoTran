@@ -183,6 +183,55 @@
   add({ name: 'Drawer Organizer', cat: 'storage', brand: 'teal', buy: 40, q: 4, unlock: 2, tool: true, effect: 'capacity', amount: 30, desc: '+30 storage capacity.' });
   add({ name: 'Bin Rack', cat: 'storage', brand: 'whisker', buy: 55, q: 3, unlock: 2, tool: true, effect: 'capacity', amount: 50, desc: '+50 storage capacity.' });
 
+  // ---- Vietnamese display names (i18n; falls back to EN via PP.products.vi) ----
+  const VI_SHADE = { Porcelain: 'Trắng Sứ', Ivory: 'Ngà', Bisque: 'Be Nâu', Honey: 'Mật Ong', Cinnamon: 'Quế', Cocoa: 'Cacao' };
+  const VI_LINE = {
+    'Dewy Silk': 'Lụa Mọng', 'Velvet Veil': 'Nhung Mềm', 'Platinum Couture': 'Couture Platinum',
+    'Bright Eyes': 'Mắt Sáng', 'Full Cover Cream': 'Kem Che Khuyết',
+  };
+  const VI_NAMES = {
+    'Finishing Loose Powder': 'Phấn Phủ Hoàn Thiện', 'Pressed Setting Powder': 'Phấn Ép Cố Định', 'HD Micro Powder': 'Phấn Micro HD',
+    'Pore Veil Primer': 'Primer Mịn Lỗ', 'Glow Getter Primer': 'Primer Phát Sáng',
+    'Rose Water Toner': 'Toner Hoa Hồng', 'Lavender Calm Toner': 'Toner Oải Hương',
+    'Hydra Purr Serum': 'Serum Cấp Nước', 'Vitamin C Dew Serum': 'Serum Vitamin C', 'Collagen Elixir': 'Tinh Chất Collagen',
+    'Cloud Cream Moisturizer': 'Kem Dưỡng Mây', 'Barrier Repair Cream': 'Kem Phục Hồi Da',
+    'Micellar Gentle Water': 'Nước Micellar', 'Cocoa Butter Cleansing Balm': 'Balm Tẩy Trang Bơ Cacao',
+    'Cotton Pads x30': 'Bông Tẩy Trang x30', 'Brush Shampoo': 'Dầu Gội Cọ',
+    'Brow Pencil - Soft Brown': 'Chì Mày - Nâu Nhẹ', 'Brow Pencil - Ash': 'Chì Mày - Xám', 'Brow Pomade - Ebony': 'Pomade Mày - Đen',
+    'Nudes Palette': 'Bảng Màu Nude', 'Rosé Palette': 'Bảng Màu Hồng', 'Sunset Palette': 'Bảng Màu Hoàng Hôn',
+    'Party Brights Palette': 'Bảng Màu Tiệc Bữa', 'Vintage Noir Palette': 'Bảng Màu Noir Cổ Điển',
+    'Champagne Shimmer Single': 'Single Nhũ Champagne', 'Peach Cream Single': 'Single Kem Đào',
+    'Dusty Rose Matte Single': 'Single Hồng Xám', 'Lavender Dream Single': 'Single Oải Hương',
+    'Teal Splash Single': 'Single Xanh Teal', 'Midnight Gold Single': 'Single Vàng Đêm',
+    'Liquid Liner - Black': 'Kẻ Mắt Nước - Đen', 'Pencil Liner - Brown': 'Kẻ Mắt Bút - Nâu',
+    'Gel Liner - Grape': 'Kẻ Gel - Tím', 'Gold Flake Liner': 'Kẻ Mắt Flake Vàng',
+    'Lengthen Mascara': 'Mascara Dài', 'Volume Mascara - Brown': 'Mascara Dày - Nâu', 'Sapphire Mascara': 'Mascara Sapphire',
+    'Natural Wispy Lashes': 'Mi Giả Tự Nhiên', 'Drama Queen Lashes': 'Mi Giả Dramatic',
+    'Blush - Peach Fizz': 'Phấn Má - Đào', 'Blush - Dusty Rose': 'Phấn Má - Hồng Xám', 'Blush - Coral Crush': 'Phấn Má - Coral',
+    'Blush - Mauve Mist': 'Phấn Má - Mauve', 'Blush - Berry Pop': 'Phấn Má - Dâu', 'Blush - Apricot Glow': 'Phấn Má - Mơ',
+    'Contour - Cool Taupe': 'Tạo Khối - Nâu Xám', 'Contour - Warm Beta': 'Tạo Khối - Nâu Ấm', 'Contour Duo Stick': 'Thỏi Tạo Khối Kép',
+    'Highlighter - Champagne': 'Bắt Sáng - Champagne', 'Highlighter - Rose Gold': 'Bắt Sáng - Hồng Vàng',
+    'Highlighter - Pearl Ice': 'Bắt Sáng - Ngọc Trai', 'Highlighter - Holo Lavender': 'Bắt Sáng - Oải Hương Holo',
+    'Classic Red Lipstick': 'Son Đỏ Cổ Điển', 'Rose Whisper Lipstick': 'Son Hồng Nhẹ Nhàng', 'Coral Pop Lipstick': 'Son Coral',
+    'Mauve Court Lipstick': 'Son Mauve', 'Berry Ink Lipstick': 'Son Dâu', 'Nude Peach Lipstick': 'Son Đào Nude',
+    'Plum Noir Lipstick': 'Son Mận Tím', 'Shimmer Pink Lipstick': 'Son Hồng Nhũ',
+    'Clear Gloss': 'Son Bóng Trong', 'Pink Sparkle': 'Son Bóng Nhũ Hồng', 'Peach Shine': 'Son Bóng Đào', 'Lavender Frost': 'Son Bóng Oải Hương',
+    'Cherry Stain': 'Tint Anh Đào', 'Berry Stain': 'Tint Dâu', 'Coral Stain': 'Tint Coral', 'Plum Stain': 'Tint Mận',
+    'Nude Liner': 'Kẻ Môi Nude', 'Rose Liner': 'Kẻ Môi Hồng', 'Red Brown Liner': 'Kẻ Môi Nâu Đỏ',
+    'Matte Fix Spray': 'Xịt Cố Định Mild', 'Dew Lock Spray': 'Xịt Khoá Ẩm',
+    'Foundation Brush': 'Cọ Kem Nền', 'Buffing Brush': 'Cọ Tròn Pha', 'Fluffy Blending Brush': 'Cọ Phồng Pha Màu',
+    'Detail Shader Brush': 'Cọ Chi Tiết Mắt', 'Angled Liner Brush': 'Cọ Chếch Kẻ Mắt',
+    'Latex-Free Sponge Pack x5': 'Mút Không Latex x5', 'Velvet Puffs x10': 'Bột Nhồi Nhung x10',
+    'Drawer Organizer': 'Ngăn Kéo Sắp Xếp', 'Bin Rack': 'Kệ Ngăn',
+  };
+  for (const p of P) {
+    if (VI_NAMES[p.name]) { p.vi = VI_NAMES[p.name]; continue; }
+    const parts = p.name.split(' ');
+    const shade = parts[parts.length - 1];
+    const line = parts.slice(0, -1).join(' ');
+    if (VI_SHADE[shade] && VI_LINE[line]) p.vi = VI_LINE[line] + ' ' + VI_SHADE[shade];
+  }
+
   PP.products = {
     CATS, SHADES,
     list: P,
@@ -190,6 +239,8 @@
     byCat: (cat) => P.filter(p => p.cat === cat),
     get: (id) => P.find(p => p.id === id),
     count: () => P.length,
+    // localized display name (VI when the game language is vi, else EN)
+    vi: (p) => (p && PP.i18n && PP.i18n.lang === 'vi' && p.vi) ? p.vi : (p ? p.name : ''),
   };
   // id assignment pass (ensure stable): use index-based ids
   PP.products.list.forEach((p, i) => { if (!p.id.startsWith('p')) p.id = 'p' + (i + 1); });

@@ -145,7 +145,7 @@
     const S = PP.G;
     const list = PP.steps.consumeList(stepId(), sc.session);
     for (const c of list) {
-      if ((S.inv[c.pid] || 0) < c.n) return PP.products.get(c.pid)?.name || c.pid;
+      if ((S.inv[c.pid] || 0) < c.n) return PP.products.get(c.pid) ? PP.products.vi(PP.products.get(c.pid)) : c.pid;
     }
     return null;
   }
@@ -521,7 +521,7 @@
     if (!cat) return;
     const p = selProduct(cat);
     if (!p) { toastMsg('Select a ' + cat + ' product!'); PP.audio.play('error'); return; }
-    if ((PP.G.inv[p.id] || 0) < 1) { toastMsg('Out of stock: ' + p.name); PP.audio.play('error'); return; }
+    if ((PP.G.inv[p.id] || 0) < 1) { toastMsg(PP.t('Out of stock: ') + PP.products.vi(p)); PP.audio.play('error'); return; }
     for (const z of g.prepZones) {
       if (g.inEllipse(f.x, f.y, z.sh) && !sc.prepZones[z.id]) {
         // apply product effect
@@ -1220,7 +1220,7 @@
         ctx.globalAlpha = owned ? 1 : 0.4;
         PP.props.productIcon(ctx, x + 2, ry - 1, p, 0.9);
         ctx.globalAlpha = 1;
-        PP.font.draw(ctx, p.name.slice(0, 18), x + 14, ry + 2, owned ? P.ink : d.shade(P.ink, 0.5));
+        PP.font.draw(ctx, PP.products.vi(p).slice(0, 18), x + 14, ry + 2, owned ? P.ink : d.shade(P.ink, 0.5));
         PP.font.draw(ctx, owned ? 'x' + S.inv[p.id] : 'NONE', x + w - 26, ry + 2, owned ? P.cocoaD : '#c9556b');
         if (p.shade) { d.rect(ctx, x + w - 16, ry + 4, 8, 7, p.color); d.rectO(ctx, x + w - 16, ry + 4, 8, 7, P.ink); }
         if (owned) {

@@ -53,7 +53,7 @@
     d.rect(ctx, x, y, w, 16, sel ? d.shade(P.panelBg2, -0.12) : P.panelBg);
     d.rectO(ctx, x, y, w, 16, sel ? P.goldD : d.rgba('#2b1d26', 0.35));
     PP.props.productIcon(ctx, x + 2, y, p, 1);
-    PP.font.draw(ctx, p.name.slice(0, 22), x + 16, y + 2, count > 0 ? P.ink : d.shade(P.ink, 0.45));
+    PP.font.draw(ctx, PP.products.vi(p).slice(0, 22), x + 16, y + 2, count > 0 ? P.ink : d.shade(P.ink, 0.45));
     qualityStars(ctx, x + 16, y + 9, p.q);
     if (opts.qty !== undefined) {
       // supplier cart row
@@ -64,7 +64,7 @@
     } else {
       PP.font.draw(ctx, 'x' + count, x + w - 46, y + 5, count > 2 ? P.cocoaD : P.textRed);
       if (opts.onSell) {
-        PP.ui.button(ctx, x + w - 30, y + 2, 26, 12, 'SELL', { small: true, disabled: count < 1 }, () => {
+        PP.ui.button(ctx, x + w - 30, y + 2, 26, 12, PP.t('SELL'), { small: true, disabled: count < 1 }, () => {
           const r = PP.econ.sellProduct(S, p.id);
           PP.audio.play(r.ok ? 'coin' : 'error');
           panels.view.msg = r.msg;
@@ -110,7 +110,7 @@
     if (panels.view.catPage === undefined) panels.view.catPage = 0;
     const catPages = Math.ceil(cats.length / catPerPage);
     cats.slice(panels.view.catPage * catPerPage, panels.view.catPage * catPerPage + catPerPage).forEach((c, i) => {
-      const label = c === 'ALL' ? 'ALL STOCK' : c === 'LOW' ? '! LOW STOCK' : (PP.products.CATS.find(x => x.id === c)?.name || c).toUpperCase();
+      const label = c === 'ALL' ? PP.t('ALL STOCK') : c === 'LOW' ? PP.t('! LOW STOCK') : PP.t(PP.products.CATS.find(x => x.id === c)?.name || c).toUpperCase();
       const sel = panels.view.cat === c;
       PP.ui.button(ctx, lx + 3, ly + 3 + i * 14, 78, 12, label, { small: true, selected: sel }, () => { panels.view.cat = c; panels.view.page = 0; });
     });
@@ -130,11 +130,11 @@
       const dy = f.y + f.h - 16;
       d.rect(ctx, f.x + 6, dy, f.w - 12, 12, P.panelBg2);
       d.rectO(ctx, f.x + 6, dy, f.w - 12, 12, d.rgba('#2b1d26', 0.35));
-      PP.font.draw(ctx, `${selP.name} - ${selP.desc || ''}`, f.x + 10, dy + 3, P.cocoa);
+      PP.font.draw(ctx, `${PP.products.vi(selP)} - ${selP.desc || ''}`, f.x + 10, dy + 3, P.cocoa);
     }
     if (panels.view.msg) { PP.font.draw(ctx, panels.view.msg, f.x + f.w - 8, f.y + 4, P.textGold, { align: 'r' }); panels.view.msg = null; }
     // capacity
-    PP.font.draw(ctx, `CAP ${PP.state.stockUnits(S)}/${PP.state.capacity(S)}   VALUE ${PP.inv.value(S)}c`, f.x + 8, f.y + f.h - 12, P.textTeal);
+    PP.font.draw(ctx, `${PP.t('CAP')} ${PP.state.stockUnits(S)}/${PP.state.capacity(S)}   ${PP.t('VALUE')} ${PP.inv.value(S)}c`, f.x + 8, f.y + f.h - 12, P.textTeal);
     PP.ui.button(ctx, f.x + f.w - 74, f.y + 3, 66, 12, PP.t('TIDY UP'), { small: true, tip: 'Shelf organization mini-game: earn XP' }, () => panels.open('organize'));
   }
 
@@ -212,7 +212,7 @@
       const q = panels.view.cart[pid];
       const lc = Math.round(PP.orders.lineCost(S, sup, pid, q));
       const xx = cx + (i % 2) * 150, yy = by + 38 + Math.floor(i / 2) * 11;
-      PP.font.draw(ctx, `${p.name.slice(0, 15)} x${q}=${lc}c`, xx, yy, P.ink);
+      PP.font.draw(ctx, `${PP.products.vi(p).slice(0, 15)} x${q}=${lc}c`, xx, yy, P.ink);
     });
     if (ownIds.length > 4) PP.font.draw(ctx, `+${ownIds.length - 4} more`, cx + 230, by + 38 + 11, P.textSub);
     PP.ui.button(ctx, f.x + f.w - 112, by + 34, 100, 14, PP.t('PLACE ORDER'), {
@@ -332,7 +332,7 @@
       const inBox = phys(it);
       const found = Math.min(v.counted[it.pid] || 0, inBox);
       PP.props.productIcon(ctx, f.x + 12, ry - 3, p, 1);
-      PP.font.draw(ctx, p.name.slice(0, 18), f.x + 26, ry + 2, P.ink);
+      PP.font.draw(ctx, PP.products.vi(p).slice(0, 18), f.x + 26, ry + 2, P.ink);
       PP.font.draw(ctx, 'x' + it.qty, f.x + 168, ry + 2, P.textSub);
       PP.font.draw(ctx, 'x' + inBox, f.x + 200, ry + 2, inBox < it.qty ? P.textRed : P.textSub);
       PP.ui.button(ctx, f.x + 232, ry, 11, 11, '-', { small: true }, () => { v.counted[it.pid] = Math.max(0, (v.counted[it.pid] || 0) - 1); });
@@ -467,7 +467,7 @@
     const entries = S.gallery.filter(g => panels.view.galFilter === 'ALL' || g.style === panels.view.galFilter);
     // filter cycle
     const filters = ['ALL', ...new Set(S.gallery.map(g => g.style))];
-    PP.ui.button(ctx, f.x + 8, f.y + 18, 70, 12, PP.t('FILTER:') + ' ' + panels.view.galFilter.slice(0, 8), { small: true }, () => {
+    PP.ui.button(ctx, f.x + 8, f.y + 18, 70, 12, PP.t('FILTER:') + ' ' + (panels.view.galFilter === 'ALL' ? PP.t('ALL STOCK') : (PP.styles.byId[panels.view.galFilter] ? PP.t(PP.styles.byId[panels.view.galFilter].name) : panels.view.galFilter)).slice(0, 12), { small: true }, () => {
       const i = filters.indexOf(panels.view.galFilter);
       panels.view.galFilter = filters[(i + 1) % filters.length];
       panels.view.galPage = 0;
@@ -759,7 +759,7 @@
       d.rectO(ctx, f.x + 12, ry, 96, 22, P.ink);
       PP.font.draw(ctx, PP.t(b.name), f.x + 16, ry + 2, P.ink);
       PP.font.draw(ctx, 'x' + (v.placed[b.id] || 0), f.x + 100, ry + 2, P.textSub, { align: 'r' });
-      PP.font.draw(ctx, b.cats.join('/').slice(0, 22), f.x + 16, ry + 11, d.shade(P.ink, 0.35));
+      PP.font.draw(ctx, b.cats.map(c => PP.t(c)).join('/').slice(0, 22), f.x + 16, ry + 11, d.shade(P.ink, 0.35));
       if (v.phase === 'play' && v.sel >= 0 && !done) {
         PP.ui.addHot({ x: f.x + 12, y: ry, w: 96, h: 22, cb: () => {
           const unit = v.round[v.sel];
@@ -796,8 +796,8 @@
         if (!used) {
           const p = PP.products.get(unit.pid);
           if (p) PP.props.productIcon(ctx, gx + 11, gy, p, 1);
-          PP.font.draw(ctx, (p ? p.name : unit.pid).slice(0, 9), gx + 16, gy + 20, P.textSub, { align: 'c' });
-          PP.ui.addHot({ x: gx - 2, y: gy - 2, w: 36, h: 42, cb: () => { v.sel = i; PP.audio.play('click'); }, tip: p ? p.name : '' });
+          PP.font.draw(ctx, (p ? PP.products.vi(p) : unit.pid).slice(0, 9), gx + 16, gy + 20, P.textSub, { align: 'c' });
+          PP.ui.addHot({ x: gx - 2, y: gy - 2, w: 36, h: 42, cb: () => { v.sel = i; PP.audio.play('click'); }, tip: p ? PP.products.vi(p) : '' });
         }
       });
     } else if (v.phase === 'done') {

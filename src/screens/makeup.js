@@ -520,7 +520,7 @@
     const cat = cats[sc.prepSub];
     if (!cat) return;
     const p = selProduct(cat);
-    if (!p) { toastMsg('Select a ' + cat + ' product!'); PP.audio.play('error'); return; }
+    if (!p) { toastMsg(PP.t('Select a ') + cat + PP.t(' product!')); PP.audio.play('error'); return; }
     if ((PP.G.inv[p.id] || 0) < 1) { toastMsg(PP.t('Out of stock: ') + PP.products.vi(p)); PP.audio.play('error'); return; }
     for (const z of g.prepZones) {
       if (g.inEllipse(f.x, f.y, z.sh) && !sc.prepZones[z.id]) {
@@ -557,24 +557,24 @@
     switch (id) {
       case 'cleanse': {
         const dirt = fa.coverage(sc.face.layers.dirt, 'head', sc.face).avg;
-        return dirt < 0.045 ? { ok: true, tech: 100 } : { ok: false, need: `Dirt left: ${Math.round(dirt * 100)}% - keep wiping (<4%)` };
+        return dirt < 0.045 ? { ok: true, tech: 100 } : { ok: false, need: `${PP.t('Dirt left: ')}${Math.round(dirt * 100)}%${PP.t(' - keep wiping (<4%)')}` };
       }
       case 'prep': {
         const n = Object.keys(sc.prepZones).length;
         const cats = ['toner', 'serum', 'moisturizer', 'primer'];
         if (n >= 4) {
-          if (sc.prepSub < 3) return { ok: false, need: 'Apply this product to all 4 zones, then next product.' };
+          if (sc.prepSub < 3) return { ok: false, need: PP.t('Apply this product to all 4 zones, then next product.') };
           const tech = 90 + (PP.state.hasUpgrade(PP.G, 'steamer') ? 10 : 0);
           return { ok: true, tech };
         }
-        return { ok: false, need: `Zones applied: ${n}/4 (${cats[sc.prepSub]})` };
+        return { ok: false, need: `${PP.t('Zones applied: ')}${n}/4 (${PP.t(cats[sc.prepSub])})` };
       }
       case 'foundation': {
         const p = selProduct('foundation');
-        if (!p) return { ok: false, need: 'Select a foundation product.' };
+        if (!p) return { ok: false, need: PP.t('Select a foundation product.') };
         const cov = fa.coverage(sc.face.layers.foundation, 'face', sc.face, 6);
-        if (cov.avg < 0.55) return { ok: false, need: `Coverage ${Math.round(cov.avg * 100)}% - paint more (need 55%).` };
-        if (cov.missed > 5) return { ok: false, need: `${cov.missed} missed patches - fill the gaps.` };
+        if (cov.avg < 0.55) return { ok: false, need: `${PP.t('Coverage ')}${Math.round(cov.avg * 100)}%${PP.t(' - paint more (need 55%).')}` };
+        if (cov.missed > 5) return { ok: false, need: `${cov.missed}${PP.t(' missed patches - fill the gaps.')}` };
         const diff = Math.abs((sc.session.shade ? sc.session.shade.tone : 3) - sc.session.cust.tone);
         const shadeScore = Math.max(0, 100 - diff * 22);
         const tech = cov.avg * 40 + cov.uniformity * 35 + shadeScore * 0.25;
@@ -582,11 +582,11 @@
       }
       case 'concealer': {
         const cov = fa.coverage(sc.face.layers.concealer, 'concealer', sc.face, 3);
-        if (cov.avg < 0.45) return { ok: false, need: `Concealer coverage ${Math.round(cov.avg * 100)}% (need 45%).` };
+        if (cov.avg < 0.45) return { ok: false, need: `${PP.t('Concealer coverage ')}${Math.round(cov.avg * 100)}%${PP.t(' (need 45%).')}` };
         return { ok: true, tech: 70 + cov.avg * 30 };
       }
       case 'powder': {
-        if (!selProduct('sponges')) return { ok: false, need: 'Select the powder puff first.' };
+        if (!selProduct('sponges')) return { ok: false, need: PP.t('Select the powder puff first.') };
         const g = PP.geo;
         let cakey = 0, done = 0;
         for (const z of g.powderZones) {
@@ -594,7 +594,7 @@
           if (v >= 0.65) done++;
           if (v > 1.15) cakey++;
         }
-        if (done < 4) return { ok: false, need: `Zones pressed: ${done}/4 (hold puff in each zone).` };
+        if (done < 4) return { ok: false, need: `${PP.t('Zones pressed: ')}${done}/4${PP.t(' (hold puff in each zone).')}` };
         const tech = 100 - cakey * 18;
         return { ok: true, tech, data: { cakey } };
       }
@@ -607,7 +607,7 @@
           accs[k] = g.pathAccuracy(pts, guides[k], 3.6);
         }
         const acc = (accs.browL + accs.browR) / 2;
-        if (acc < 0.5) return { ok: false, need: `Trace accuracy ${Math.round(acc * 100)}% - trace both brow guides (need 50%).` };
+        if (acc < 0.5) return { ok: false, need: `${PP.t('Trace accuracy ')}${Math.round(acc * 100)}%${PP.t(' - trace both brow guides (need 50%).')}` };
         const sym = 100 - Math.abs(accs.browL - accs.browR) * 100;
         return { ok: true, tech: acc * 85 + sym * 0.15, data: { symmetry: sym } };
       }
@@ -618,8 +618,8 @@
         const needColors = { light: 1, medium: 2, bold: 3, rich: 3 }[style.need.shadow] || 1;
         const colorsUsed = sc.session.extraShadowColors ? 1 + sc.session.extraShadowColors.length : 1;
         const avgCov = (L.avg + Rr.avg) / 2;
-        if (avgCov < 0.35) return { ok: false, need: `Lid coverage ${Math.round(avgCov * 100)}% (need 35%).` };
-        if (colorsUsed < needColors) return { ok: false, need: `Style needs ${needColors} shadow colors - pick another from the palette.` };
+        if (avgCov < 0.35) return { ok: false, need: `${PP.t('Lid coverage ')}${Math.round(avgCov * 100)}%${PP.t(' (need 35%).')}` };
+        if (colorsUsed < needColors) return { ok: false, need: `${PP.t('Style needs ')}${needColors}${PP.t(' shadow colors - pick another from the palette.')}` };
         const sym = PP.score.symmetryOf(L.avg, Rr.avg);
         const soft = blendSoftness(sc.face, ['shadowL', 'shadowR'], ['lidL', 'lidR']);
         const tech = avgCov * 100 * 0.5 + sym * 0.2 + soft * 0.3;
@@ -640,8 +640,8 @@
           wingAcc = Math.min(g.pathAccuracy(ptsL, g.wingL, 3.6), g.pathAccuracy(ptsR, g.wingR, 3.6));
         }
         const acc = (accs.linerL + accs.linerR) / 2;
-        if (acc < 0.45) return { ok: false, need: `Liner accuracy ${Math.round(acc * 100)}% - trace both lash lines (need 45%).` };
-        if (sc.wingOn && wingAcc < 0.35) return { ok: false, need: 'Wing not defined enough - trace the wing tips.' };
+        if (acc < 0.45) return { ok: false, need: `${PP.t('Liner accuracy ')}${Math.round(acc * 100)}%${PP.t(' - trace both lash lines (need 45%).')}` };
+        if (sc.wingOn && wingAcc < 0.35) return { ok: false, need: PP.t('Wing not defined enough - trace the wing tips.') };
         const sym = PP.score.symmetryOf(accs.linerL, accs.linerR);
         return { ok: true, tech: acc * 80 + sym * 0.1 + (sc.wingOn ? wingAcc * 10 : 5), data: { symmetry: sym, wing: sc.wingOn && wingAcc >= 0.35 } };
       }
@@ -651,8 +651,8 @@
         const need = style.need.lashes;
         const hasFalse = sc.face.lashes.falseL && sc.face.lashes.falseR;
         const lashLevel = hasFalse ? 2 : up >= 4 ? 2 : up >= 2.2 ? 1 : 0;
-        if (need >= 2 && !hasFalse && up < 4) return { ok: false, need: 'This style needs false lashes (attach) or fuller lashes.' };
-        if (need >= 1 && up < 2.2 && !hasFalse) return { ok: false, need: 'Wiggle the wand up-down over the lash line.' };
+        if (need >= 2 && !hasFalse && up < 4) return { ok: false, need: PP.t('This style needs false lashes (attach) or fuller lashes.') };
+        if (need >= 1 && up < 2.2 && !hasFalse) return { ok: false, need: PP.t('Wiggle the wand up-down over the lash line.') };
         const lo = (sc.face.lashes.L.lo + sc.face.lashes.R.lo) / 2;
         const tech = Math.min(100, up * 17 + lo * 6 + (hasFalse ? 15 : 0));
         return { ok: true, tech, data: { lashLevel, up } };
@@ -661,19 +661,19 @@
         const L = sc.metrics.L || PP.faceArt.coverage(sc.face.layers.blushL, 'blushL', sc.face);
         const R = sc.metrics.R || PP.faceArt.coverage(sc.face.layers.blushR, 'blushR', sc.face);
         const avgC = (L.avg + R.avg) / 2;
-        if (avgC < 0.3) return { ok: false, need: `Blush coverage ${Math.round(avgC * 100)}% (need 30%).` };
+        if (avgC < 0.3) return { ok: false, need: `${PP.t('Blush coverage ')}${Math.round(avgC * 100)}%${PP.t(' (need 30%).')}` };
         const sym = PP.score.symmetryOf(L.avg, R.avg);
         return { ok: true, tech: avgC * 100 * 0.6 + sym * 0.4, data: { symmetry: sym } };
       }
       case 'contour': {
         const cov = PP.faceArt.coverage(sc.face.layers.contour, 'contour', sc.face, 3);
-        if (cov.avg < 0.3) return { ok: false, need: `Contour coverage ${Math.round(cov.avg * 100)}% (need 30%).` };
+        if (cov.avg < 0.3) return { ok: false, need: `${PP.t('Contour coverage ')}${Math.round(cov.avg * 100)}%${PP.t(' (need 30%).')}` };
         const soft = blendSoftness(sc.face, ['contour'], ['contour']);
         return { ok: true, tech: cov.avg * 100 * 0.5 + soft * 0.5, data: { blend: soft } };
       }
       case 'highlight': {
         const cov = PP.faceArt.coverage(sc.face.layers.highlight, 'highlight', sc.face, 3);
-        if (cov.avg < 0.18) return { ok: false, need: `Highlight coverage ${Math.round(cov.avg * 100)}% (need 18%).` };
+        if (cov.avg < 0.18) return { ok: false, need: `${PP.t('Highlight coverage ')}${Math.round(cov.avg * 100)}%${PP.t(' (need 18%).')}` };
         let tech = 100;
         if (cov.avg > 0.85) tech = 60; // greasy
         else if (cov.avg > 0.7) tech = 85;
@@ -684,7 +684,7 @@
         if (sc.lipSub === 0) {
           const pts = sc.face.strokes.lip || [];
           const acc = g.pathAccuracy(pts, g.lipOutline, 3.6);
-          if (acc < 0.45) return { ok: false, need: `Lip liner accuracy ${Math.round(acc * 100)}% - trace the outline (need 45%).` };
+          if (acc < 0.45) return { ok: false, need: `${PP.t('Lip liner accuracy ')}${Math.round(acc * 100)}%${PP.t(' - trace the outline (need 45%).')}` };
           return { ok: true, tech: 70 + acc * 30, data: { linerAcc: acc } };
         }
         if (sc.lipSub === 2) {
@@ -692,8 +692,8 @@
           return { ok: true, tech: 80, data: { fill: cov.avg, spill: lipSpill(), gloss: !!sc.session.glossDone, linerAcc: sc.lipAcc || 0 } };
         }
         const cov = PP.faceArt.coverage(sc.face.layers.lip, 'lip', sc.face, 3);
-        if (!selProduct('lipcolor')) return { ok: false, need: 'Select a lipstick or tint.' };
-        if (cov.avg < 0.55) return { ok: false, need: `Lip fill ${Math.round(cov.avg * 100)}% (need 55%).` };
+        if (!selProduct('lipcolor')) return { ok: false, need: PP.t('Select a lipstick or tint.') };
+        if (cov.avg < 0.55) return { ok: false, need: `${PP.t('Lip fill ')}${Math.round(cov.avg * 100)}%${PP.t(' (need 55%).')}` };
         const spill = lipSpill();
         return { ok: true, tech: 80, data: { fill: cov.avg, spill, gloss: !!sc.session.glossDone, linerAcc: sc.lipAcc || 0 } };
       }
@@ -705,7 +705,7 @@
           if (v >= 0.9) done++;
           if (v > 1.9) damp++;
         }
-        if (done < 3) return { ok: false, need: `Zones sprayed: ${done}/3.` };
+        if (done < 3) return { ok: false, need: `${PP.t('Zones sprayed: ')}${done}/3.` };
         return { ok: true, tech: 100 - damp * 15, data: { damp } };
       }
       case 'inspect': {
@@ -1056,14 +1056,14 @@
     const id = stepId();
     let text = '';
     const m = sc.metrics;
-    if (id === 'cleanse') text = `DIRT LEFT: ${Math.round((m.dirt || 0) * 100)}%`;
-    else if (id === 'foundation') text = `COVERAGE ${Math.round((m.avg || 0) * 100)}%  UNIFORM ${Math.round((m.uniformity || 0) * 100)}%  MISSED ${m.missed || 0}`;
-    else if (id === 'concealer') text = `COVERAGE ${Math.round((m.avg || 0) * 100)}%`;
+    if (id === 'cleanse') text = `${PP.t('DIRT LEFT: ')}${Math.round((m.dirt || 0) * 100)}%`;
+    else if (id === 'foundation') text = `${PP.t('COVERAGE ')}${Math.round((m.avg || 0) * 100)}%${PP.t('  UNIFORM ')}${Math.round((m.uniformity || 0) * 100)}%${PP.t('  MISSED ')}${m.missed || 0}`;
+    else if (id === 'concealer') text = `${PP.t('COVERAGE ')}${Math.round((m.avg || 0) * 100)}%`;
     else if (id === 'eyeshadow') text = `L ${Math.round(((m.L || {}).avg || 0) * 100)}%  R ${Math.round(((m.R || {}).avg || 0) * 100)}%`;
     else if (id === 'blush') text = `L ${Math.round(((m.L || {}).avg || 0) * 100)}%  R ${Math.round(((m.R || {}).avg || 0) * 100)}%`;
-    else if (id === 'contour') text = `COVERAGE ${Math.round((m.avg || 0) * 100)}%`;
-    else if (id === 'highlight') text = `SHINE ${Math.round((m.avg || 0) * 100)}% (keep under 85%)`;
-    else if (id === 'lips') text = `LIP FILL ${Math.round(((m.lip || {}).avg || 0) * 100)}%`;
+    else if (id === 'contour') text = `${PP.t('COVERAGE ')}${Math.round((m.avg || 0) * 100)}%`;
+    else if (id === 'highlight') text = `${PP.t('SHINE ')}${Math.round((m.avg || 0) * 100)}%${PP.t(' (keep under 85%)')}`;
+    else if (id === 'lips') text = `${PP.t('LIP FILL ')}${Math.round(((m.lip || {}).avg || 0) * 100)}%`;
     else if (id === 'brows') {
       const g = PP.geo;
       const aL = g.pathAccuracy(sc.face.strokes.browL || [], browGuidePts('L'), 3.6);
@@ -1076,7 +1076,7 @@
       const aR = g.pathAccuracy(sc.face.strokes.linerR || [], n ? g.linerR.slice(0, n) : g.linerR, 3.4);
       text = `L ${Math.round(aL * 100)}%  R ${Math.round(aR * 100)}%`;
     } else if (id === 'mascara') {
-      text = `LASH FULLNESS ${Math.round((sc.face.lashes.L.up + sc.face.lashes.R.up))}/10`;
+      text = `${PP.t('LASH FULLNESS ')}${Math.round((sc.face.lashes.L.up + sc.face.lashes.R.up))}/10`;
     }
     if (text) {
       const w = PP.font.measure(text, 1) + 10;
@@ -1106,13 +1106,13 @@
     PP.font.draw(ctx, PP.t('CLIENT WANTS:'), x + 6, cy, P.tealL); cy += 8;
     // style palette swatches
     let sx = x + 6;
-    PP.font.draw(ctx, 'EYES', sx, cy, P.creamD); sx += 22;
+    PP.font.draw(ctx, PP.t('EYES'), sx, cy, P.creamD); sx += 22;
     for (const c of style.shadow.slice(0, 4)) { d.rect(ctx, sx, cy - 1, 7, 7, c); d.rectO(ctx, sx, cy - 1, 7, 7, P.ink); sx += 9; }
     sx = x + 6;
-    PP.font.draw(ctx, 'CHEEK', sx, cy + 9, P.creamD); sx += 26;
+    PP.font.draw(ctx, PP.t('CHEEK'), sx, cy + 9, P.creamD); sx += 26;
     for (const c of style.blush.slice(0, 3)) { d.rect(ctx, sx, cy + 8, 7, 7, c); d.rectO(ctx, sx, cy + 8, 7, 7, P.ink); sx += 9; }
     sx = x + 110;
-    PP.font.draw(ctx, 'LIPS', sx, cy + 9, P.creamD); sx += 22;
+    PP.font.draw(ctx, PP.t('LIPS'), sx, cy + 9, P.creamD); sx += 22;
     for (const c of style.lip.slice(0, 3)) { d.rect(ctx, sx, cy + 8, 7, 7, c); d.rectO(ctx, sx, cy + 8, 7, 7, P.ink); sx += 9; }
     cy += 20;
 
@@ -1153,16 +1153,16 @@
         const active = i === sc.prepSub;
         const doneSub = i < sc.prepSub;
         const p = selProduct(c);
-        PP.font.draw(ctx, (doneSub ? '+' : active ? '>' : ' ') + c.toUpperCase() + (p ? ': ' + p.name.slice(0, 14) : ': -'), x, y + i * 10, doneSub ? '#9fc97b' : active ? P.goldL : P.creamD);
+        PP.font.draw(ctx, (doneSub ? '+' : active ? '>' : ' ') + PP.t(c).toUpperCase() + (p ? ': ' + PP.products.vi(p).slice(0, 14) : ': -'), x, y + i * 10, doneSub ? '#9fc97b' : active ? P.goldL : P.creamD);
         if (active) {
           // show picker for this cat
           const items = prodList([c]).filter(pp2 => (S.inv[pp2.id] || 0) > 0).slice(0, 3);
           items.forEach((pp2, j) => {
-            const bx = x + 8 + j * 62;
-            d.rect(ctx, bx, y + 42, 58, 14, P.panelBg); d.rectO(ctx, bx, y + 42, 58, 14, P.ink);
-            PP.props.productIcon(ctx, bx + 1, y + 41, pp2, 0.9);
-            PP.font.draw(ctx, pp2.name.slice(0, 10), bx + 13, y + 45, P.ink);
-            PP.ui.addHot({ x: bx, y: y + 42, w: 58, h: 14, cb: () => { S.service.selected[c] = pp2.id; PP.audio.play('pop'); } });
+            const by = y + 42 + j * 16;
+            d.rect(ctx, x, by, 180, 14, P.panelBg); d.rectO(ctx, x, by, 180, 14, P.ink);
+            PP.props.productIcon(ctx, x + 1, by - 1, pp2, 0.9);
+            PP.font.draw(ctx, PP.products.vi(pp2).slice(0, 24), x + 13, by + 4, P.ink);
+            PP.ui.addHot({ x, y: by, w: 180, h: 14, cb: () => { S.service.selected[c] = pp2.id; PP.audio.play('pop'); } });
           });
         }
       });
@@ -1175,39 +1175,44 @@
         // tool/optional row: compact selector
         const items = prodList([c]).filter(pp2 => (S.inv[pp2.id] || 0) > 0);
         if (!items.length) continue;
-        PP.font.draw(ctx, c.toUpperCase() + ':', x, py, P.creamD);
-        py += 9;
-        items.slice(0, 4).forEach((pp2, j) => {
-          const bx = x + j * 48;
-          const sel = S.service.selected[c] === pp2.id;
-          d.rect(ctx, bx, py, 44, 15, sel ? d.shade(P.panelBg2, -0.1) : P.panelBg);
-          d.rectO(ctx, bx, py, 44, 15, sel ? P.goldD : P.ink);
-          PP.props.productIcon(ctx, bx + 1, py - 1, pp2, 0.85);
-          PP.font.draw(ctx, pp2.name.slice(0, 8), bx + 12, py + 4, P.ink);
-          PP.ui.addHot({ x: bx, y: py, w: 44, h: 15, cb: () => {
-            if (c === 'gloss') { applyGloss(); }
-            else if (c === 'lashes') { attachLashes(pp2); }
-            else {
-              S.service.selected[c] = pp2.id;
-              // tool exclusivity for foundation (brush XOR sponge)
-              if (id === 'foundation') {
-                if (c === 'brushes') delete S.service.selected['sponges'];
-                if (c === 'sponges') delete S.service.selected['brushes'];
-                if (pp2.shade) S.service.shade = pp2.shade;
-              }
-              PP.audio.play('pop');
+        // cycled selector row: full localized name, no truncated buttons
+        let idx = (sc.toolCycle && sc.toolCycle[c]) || 0;
+        const si = items.findIndex(pp2 => pp2.id === S.service.selected[c]);
+        if (si >= 0) idx = si;
+        idx = ((idx % items.length) + items.length) % items.length;
+        const pick = (n) => {
+          idx = ((n % items.length) + items.length) % items.length;
+          sc.toolCycle = sc.toolCycle || {};
+          sc.toolCycle[c] = idx;
+          const pp2 = items[idx];
+          if (c === 'gloss') { S.service.selected[c] = pp2.id; applyGloss(); }
+          else if (c === 'lashes') { attachLashes(pp2); }
+          else {
+            S.service.selected[c] = pp2.id;
+            // tool exclusivity for foundation (brush XOR sponge)
+            if (id === 'foundation') {
+              if (c === 'brushes') delete S.service.selected['sponges'];
+              if (c === 'sponges') delete S.service.selected['brushes'];
+              if (pp2.shade) S.service.shade = pp2.shade;
             }
-          } });
-        });
-        py += 18;
+            PP.audio.play('pop');
+          }
+        };
+        const cur = items[idx];
+        PP.font.draw(ctx, PP.t(c.toUpperCase() + ':'), x, py, P.creamD);
+        PP.font.draw(ctx, PP.products.vi(cur).slice(0, 20), x + 46, py, P.goldL);
+        PP.ui.addHot({ x: x + 46, y: py - 2, w: 118, h: 12, tip: PP.products.vi(cur) + ' - ' + (cur.desc || '') });
+        PP.ui.button(ctx, x + 166, py - 2, 11, 11, '<', { small: true }, () => pick(idx - 1));
+        PP.ui.button(ctx, x + 179, py - 2, 11, 11, '>', { small: true }, () => pick(idx + 1));
+        py += 13;
         continue;
       }
       // main product category: paged list
       const items = prodList([c]);
       if (!items.length) continue;
-      PP.font.draw(ctx, (st.cats[0] === c ? 'PRODUCT:' : c.toUpperCase() + ':'), x, py, P.creamD);
+      PP.font.draw(ctx, st.cats[0] === c ? PP.t('PRODUCT:') : PP.t(c.toUpperCase() + ':'), x, py, P.creamD);
       py += 9;
-      const perPage = 4;
+      const perPage = 3;
       const pages = Math.ceil(items.length / perPage);
       sc.prodPage = Math.min(sc.prodPage, pages - 1);
       const shown = items.slice(sc.prodPage * perPage, sc.prodPage * perPage + perPage);
@@ -1220,8 +1225,8 @@
         ctx.globalAlpha = owned ? 1 : 0.4;
         PP.props.productIcon(ctx, x + 2, ry - 1, p, 0.9);
         ctx.globalAlpha = 1;
-        PP.font.draw(ctx, PP.products.vi(p).slice(0, 18), x + 14, ry + 2, owned ? P.ink : d.shade(P.ink, 0.5));
-        PP.font.draw(ctx, owned ? 'x' + S.inv[p.id] : 'NONE', x + w - 26, ry + 2, owned ? P.cocoaD : '#c9556b');
+        PP.font.draw(ctx, PP.products.vi(p).slice(0, 20), x + 14, ry + 2, owned ? P.ink : d.shade(P.ink, 0.5));
+        PP.font.draw(ctx, owned ? 'x' + S.inv[p.id] : PP.t('NONE'), x + w - 30, ry + 2, owned ? P.cocoaD : '#c9556b');
         if (p.shade) { d.rect(ctx, x + w - 16, ry + 4, 8, 7, p.color); d.rectO(ctx, x + w - 16, ry + 4, 8, 7, P.ink); }
         if (owned) {
           PP.ui.addHot({ x, y: ry, w, h: 15, cb: () => {
@@ -1244,7 +1249,7 @@
         const p = selProduct('eyeshadow');
         if (p && p.colors && p.colors.length > 1) {
           py += 2;
-          PP.font.draw(ctx, 'COLOR:', x, py, P.creamD); py += 9;
+          PP.font.draw(ctx, PP.t('COLOR:'), x, py, P.creamD); py += 9;
           p.colors.forEach((cc, i) => {
             const bx = x + i * 12;
             d.rect(ctx, bx, py, 10, 9, cc); d.rectO(ctx, bx, py, 10, 9, P.ink);
@@ -1262,29 +1267,30 @@
       }
       py += 4;
     }
-    // step-specific toggles
+    // step-specific toggles (anchored after content so they never leave the panel)
+    let ty = py + 2;
     if (id === 'eyeliner') {
-      PP.ui.button(ctx, x, y + 150, 90, 13, 'WING: ' + (sc.wingOn ? 'ON' : 'OFF'), { small: true, selected: sc.wingOn }, () => { sc.wingOn = !sc.wingOn; });
+      PP.ui.button(ctx, x, ty, 90, 13, PP.t('WING: ') + PP.t(sc.wingOn ? 'ON' : 'OFF'), { small: true, selected: sc.wingOn }, () => { sc.wingOn = !sc.wingOn; });
     }
     if (id === 'brows') {
       ['soft', 'arched', 'strong'].forEach((sh, i) => {
-        PP.ui.button(ctx, x + i * 44, y + 150, 40, 13, sh.toUpperCase(), { small: true, selected: sc.browShape === sh }, () => { sc.browShape = sh; });
+        PP.ui.button(ctx, x + i * 44, ty, 40, 13, PP.t(sh).toUpperCase(), { small: true, selected: sc.browShape === sh }, () => { sc.browShape = sh; });
       });
     }
     if (id === 'mascara') {
       const canFalse = PP.products.list.some(p => p.cat === 'lashes' && (S.inv[p.id] || 0) > 0);
-      PP.ui.button(ctx, x, y + 150, 120, 13, 'ATTACH FALSE LASHES', { small: true, disabled: !canFalse || (sc.face.lashes.falseL && sc.face.lashes.falseR) }, () => attachLashes(null));
+      PP.ui.button(ctx, x, ty, 120, 13, PP.t('ATTACH FALSE LASHES'), { small: true, disabled: !canFalse || (sc.face.lashes.falseL && sc.face.lashes.falseR) }, () => attachLashes(null));
     }
     if (id === 'lips' && sc.lipSub >= 1 && !sc.session.glossDone) {
-      PP.ui.button(ctx, x, y + 150, 110, 13, 'APPLY GLOSS (OPT)', { small: true }, () => applyGloss());
+      PP.ui.button(ctx, x, ty, 110, 13, PP.t('APPLY GLOSS (OPT)'), { small: true }, () => applyGloss());
     }
     // shade hint for foundation (below whatever content was drawn)
     if (id === 'foundation') {
       const ct = sc.session.cust.tone;
       const shadeName = PP.products.SHADES[ct - 1].name;
-      const hy = Math.max(y + 120, py + 2);
-      PP.font.draw(ctx, `CLIENT TONE: ${ct} ${shadeName.toUpperCase()}`, x, hy, P.goldL);
-      PP.font.draw(ctx, 'Match the SKU shade!', x, hy + 9, P.creamD);
+      const hy = Math.min(Math.max(y + 120, py + 2), y + 196);
+      PP.font.draw(ctx, `${PP.t('CLIENT TONE: ')}${ct} ${PP.t(shadeName).toUpperCase()}`, x, hy, P.goldL);
+      PP.font.draw(ctx, PP.t('Match the SKU shade!'), x, hy + 9, P.creamD);
     }
   }
 
@@ -1292,7 +1298,7 @@
     const S = PP.G;
     if (sc.face.lashes.falseL) return;
     const lp = prod || PP.products.list.find(p => p.cat === 'lashes' && (S.inv[p.id] || 0) > 0);
-    if (!lp) { toastMsg('No false lashes in stock.'); PP.audio.play('error'); return; }
+    if (!lp) { toastMsg(PP.t('No false lashes in stock.')); PP.audio.play('error'); return; }
     sc.face.lashes.falseL = true;
     sc.face.lashes.falseR = true;
     sc.session.lashPid = lp.id;
@@ -1302,7 +1308,7 @@
   function applyGloss() {
     const S = PP.G;
     const p = selProduct('gloss') || PP.products.list.find(pp2 => pp2.cat === 'gloss' && (S.inv[pp2.id] || 0) > 0);
-    if (!p) { toastMsg('No gloss in stock (optional).'); return; }
+    if (!p) { toastMsg(PP.t('No gloss in stock (optional).')); return; }
     S.service.selected['gloss'] = p.id;
     sc.session.glossDone = true;
     // shine stamp + specular pixels
@@ -1331,12 +1337,12 @@
     ['paint', 'blend', 'erase'].forEach((mo, i) => {
       PP.ui.button(ctx, 202 + i * 34, y + 2, 32, 11, PP.t(mo.toUpperCase()), { small: true, selected: sc.brush.mode === mo }, () => { sc.brush.mode = mo; });
     });
-    PP.ui.button(ctx, 202, y + 15, 32, 11, PP.t('UNDO'), { small: true }, () => { PP.faceArt.popUndo(sc.face); });
+    PP.ui.button(ctx, 202, y + 15, 38, 11, PP.t('UNDO'), { small: true }, () => { PP.faceArt.popUndo(sc.face); });
     // color preview
     const col = activeColor();
-    d.rect(ctx, 240, y + 4, 12, 12, col); d.rectO(ctx, 240, y + 4, 12, 12, P.ink);
+    d.rect(ctx, 244, y + 16, 12, 12, col); d.rectO(ctx, 244, y + 16, 12, 12, P.ink);
     // hygiene chip
-    PP.font.draw(ctx, PP.G.hygiene.toolsClean ? PP.t('TOOLS CLEAN') : PP.t('TOOLS DIRTY'), 258, y + 6, PP.G.hygiene.toolsClean ? '#9fc97b' : '#e8735f');
+    PP.font.draw(ctx, PP.G.hygiene.toolsClean ? PP.t('TOOLS CLEAN') : PP.t('TOOLS DIRTY'), 260, y + 18, PP.G.hygiene.toolsClean ? '#9fc97b' : '#e8735f');
     // done button
     const r = sc.state === 'work' ? stepReady() : { ok: false };
     const ready = r.ok;
@@ -1348,9 +1354,9 @@
     } else {
       let label = PP.t('DONE STEP');
       if (stepId() === 'lips') label = sc.lipSub === 0 ? PP.t('SET LINER') : sc.lipSub === 1 ? PP.t('FILL OK?') : PP.t('FINISH LIPS');
-      PP.ui.button(ctx, 350, y + 4, 122, 18, label, { style: ready ? 'primary' : undefined, disabled: !ready, tip: ready ? 'Complete this step' : r.need }, () => onDoneStep());
+      PP.ui.button(ctx, 350, y + 4, 122, 18, label, { style: ready ? 'primary' : undefined, disabled: !ready, tip: ready ? PP.t('Complete this step') : r.need }, () => onDoneStep());
     }
-    PP.font.draw(ctx, sc.state === 'work' && !ready && r.need ? r.need.slice(0, 44) : '', 8, y + 26, d.rgba('#f6e7d3', 0.6));
+    PP.font.draw(ctx, sc.state === 'work' && !ready && r.need ? PP.t(r.need).slice(0, 46) : '', 8, y + 26, d.rgba('#f6e7d3', 0.8));
   }
 
   // ---------- inspect state ----------

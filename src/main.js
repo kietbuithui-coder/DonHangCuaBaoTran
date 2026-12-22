@@ -1,0 +1,227 @@
+// Wires the headless Game to rendering, audio, HUD, input and saving.
+import { Game, createRun } from './systems/game.js';
+import { createSaveStore } from './core/save.js';
+import { Input } from './core/input.js';
+import { STRINGS } from './data/strings.js';
+import { OBJECTS, liftSlotPos } from './data/room.js';
+import { Renderer } from './render/renderer.js';
+import { Audio } from './audio/audio.js';
+import { Hud } from './ui/hud.js';
+import * as menus from './ui/menus.js';
+
+const store = createSaveStore();
+const settings = store.loadSettings();
+const meta = store.loadMeta();
+const audio = new Audio();
+const canvasEl = document.getElementById('stage');
+const renderer = new Renderer(canvasEl);
+const T = () => STRINGS[settings.lang] ?? STRINGS.vi;
+
+let game;
+let saveClock = 0;
+
+const hud = new Hud({
+  t: T,
+  onUse: (i) => game.useSlot(i),
+  onDrop: (i) => game.dropSlot(i),
+  onSettings: () => toggleSettings(),
+});
+
+function applySettings() {
+  document.body.classList.toggle('large', settings.largeText);
+  document.documentElement.lang = settings.lang;
+  audio.setVolume(settings);
+}
+
+const save = () => {
+  if (game && !game.state.dead) store.saveRun(game.state);
+};
+
+function onEvent(type, data) {
+  const msg = T().msg;
+  switch (type) {
+    case 'message':
+      hud.toast(msg[data]);
+      audio.play(data === 'sick' ? 'sick' : data === 'faint' || data === 'cured' ? 'ui' : 'deny');
+      break;
+    case 'found': hud.toast(msg.found, data); audio.play('pickup'); break;
+    case 'pickup': audio.play('pickup'); save(); break;
+    case 'drop': audio.play('drop'); break;
+    case 'actionStart': if (data !== 'grab' && data !== 'faint' && data !== 'listen') audio.play(data); break;
+    case 'consumed': save(); break;
+    case 'bell': hud.toast(msg.bell); audio.play('bell'); break;
+    case 'liftArriving': case 'liftDocked': case 'liftLeaving': audio.play(type); break;
+    case 'hint': hud.say(T().hints[data]); audio.play('ui'); break;
+    case 'listen': {
+      audio.play('door');
+      audio.play('voice');
+      hud.say(T().voices[data.line]);
+      // Time to the next cage, told through the sound you hear.
+      if (data.hours > 0) hud.toast(`${T().object.lift}: ~${Math.ceil(data.hours)}h`);
+      break;
+    }
+    case 'death':
+      meta.bestDays = Math.max(meta.bestDays, data.days);
+      meta.runs += 1;
+      store.saveMeta(meta);
+      store.clearRun();
+      audio.play('death');
+      hud.prompts(null);
+      menus.openDeath({ T: T(), state: game.state, meta, onNewRun: newRun });
+      break;
+  }
+}
+
+function start(state) {
+  game = new Game(state);
+  game.on(onEvent);
+  hud.reset();
+  menus.closeMenu();
+  if (state.dead) menus.openDeath({ T: T(), state, meta, onNewRun: newRun });
+}
+
+function newRun(options) {
+  store.clearRun();
+  start(createRun({ ...options, difficulty: settings.difficulty }));
+  save();
+}
+
+function toggleSettings() {
+  if (game.state.dead) return;
+  if (menus.isOpen()) return menus.closeMenu();
+  save();
+  menus.openSettings({
+    T: T(), settings, state: game.state, persistent: store.persistent,
+    onChange: (key, value) => {
+      settings[key] = value;
+      store.saveSettings(settings);
+      applySettings();
+      if (key === 'lang') {
+        hud.reset();
+        menus.closeMenu();
+        toggleSettings();
+      }
+    },
+    onNewRun: newRun,
+    onResume: menus.closeMenu,
+  });
+}
+
+// The thing the player is standing next to, if any.
+function nearby() {
+  const { player, lift } = game.state;
+  if (lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
+    let best = null;
+    lift.cargo.forEach((item, i) => {
+      const d = Math.abs(liftSlotPos(i).x - player.x);
+      if (item && (!best || d < best.d)) best = { kind: 'cargo', slot: i, d };
+    });
+    if (best) return best;
+  }
+  for (const [id, o] of Object.entries(OBJECTS)) {
+    if (Math.hypot(player.x - o.stand.x, (player.y - o.stand.y) * 1.3) < 62) return { kind: 'object', id };
+  }
+  return null;
+}
+
+function actionsFor(target) {
+  if (!target) return null;
+  const t = T();
+  if (target.kind === 'cargo') {
+    const item = game.state.lift.cargo[target.slot];
+    if (!item) return null;
+    const p = liftSlotPos(target.slot);
+    return { key: `c${target.slot}${item.id}${settings.lang}`, at: { x: p.x, y: 250 }, actions: [{ label: `${t.action.grab} · ${t.item[item.id]}`, run: () => game.interact('lift', target.slot) }] };
+  }
+  const o = OBJECTS[target.id];
+  return {
+    key: `o${target.id}${settings.lang}`,
+    at: { x: o.hit.x + o.hit.w / 2, y: o.hit.y - 8 },
+    actions: o.actions.map((a) => ({ label: t.action[a], run: () => game.interact(target.id, a) })),
+  };
+}
+
+renderer.labelFor = (hover) => {
+  if (!hover) return null;
+  // The action buttons already mark the object you are standing at.
+  const near = !game.busy && !game.state.player.moving && nearby();
+  if (near && near.kind === hover.kind && near.id === hover.id && near.slot === hover.slot) return null;
+  if (hover.kind === 'object') return T().object[hover.id];
+  if (hover.kind === 'cargo') {
+    const item = game.state.lift.cargo[hover.slot];
+    return item && (item.fresh === 0 ? `${T().item[item.id]} (${T().spoiled})` : T().item[item.id]);
+  }
+  return null;
+};
+
+const input = new Input(canvasEl, {
+  unlock: () => audio.unlock(),
+  blocked: () => menus.isOpen(),
+  hover: (x, y) => {
+    renderer.hover = x === null ? null : renderer.pick(game.state, renderer.toWorld(x, y));
+    canvasEl.style.cursor = renderer.hover ? 'pointer' : 'default';
+  },
+  point: (x, y) => {
+    if (game.state.sleeping) return game.wake();
+    const p = renderer.toWorld(x, y);
+    const hit = renderer.pick(game.state, p);
+    if (hit?.kind === 'cargo') return game.interact('lift', hit.slot);
+    if (hit?.kind === 'object') {
+      const o = OBJECTS[hit.id];
+      // Single-action things are used directly; otherwise walk there and choose.
+      return o.actions.length === 1 ? game.interact(hit.id, o.actions[0]) : game.goTo(o.stand);
+    }
+    game.goTo(hit?.kind === 'lift' ? { x: p.x, y: 470 } : p);
+  },
+  key: (code) => {
+    if (code === 'Escape') return toggleSettings();
+    if (menus.isOpen()) return;
+    if (game.state.sleeping) return game.wake();
+    if (code === 'KeyE' || code === 'KeyQ') actionsFor(nearby())?.actions[code === 'KeyE' ? 0 : 1]?.run();
+    else if (/^Digit[1-8]$/.test(code)) hud.select(Number(code.slice(5)) - 1, game.state);
+    else if (code === 'KeyF' && hud.selected !== null) game.useSlot(hud.selected);
+    else if (code === 'KeyG' && hud.selected !== null) game.dropSlot(hud.selected);
+  },
+});
+
+function mood() {
+  const s = game.state;
+  if (Math.min(s.body.hunger, s.body.thirst, s.body.health) < 25) return 'tense';
+  if (s.lift.phase !== 'away') return 'cage';
+  return s.clock.hour >= 21 || s.clock.hour < 6 ? 'night' : 'calm';
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+  last = now;
+  const paused = menus.isOpen();
+  const state = game.state;
+  if (!paused) {
+    game.update(dt, input.vector());
+    saveClock += dt;
+    if (saveClock > 4) {
+      saveClock = 0;
+      save();
+    }
+  }
+  renderer.draw(state, paused ? 0 : dt, settings);
+  hud.update(state);
+  const prompt = !paused && !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
+  hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
+  audio.setMood(mood());
+  audio.update(dt, { moving: !paused && state.player.moving, running: state.player.running, wet: Math.hypot(state.player.x - 1085, state.player.y - 540) < 70 });
+  requestAnimationFrame(frame);
+}
+
+addEventListener('resize', () => renderer.resize());
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => document.hidden && save());
+
+applySettings();
+const saved = store.loadRun();
+start(saved ?? createRun({ difficulty: settings.difficulty }));
+requestAnimationFrame(frame);
+
+// Read-only handle for automated browser tests.
+globalThis.__horong = { get game() { return game; }, renderer };

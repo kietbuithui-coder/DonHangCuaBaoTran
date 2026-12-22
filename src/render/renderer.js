@@ -1,0 +1,236 @@
+import { WORLD, OBJECTS, LIFT_HIT, liftSlotPos } from '../data/room.js';
+import { TIME } from '../data/config.js';
+import { DRIP_HOURS } from '../systems/game.js';
+import { hoursUntilLift } from '../systems/supply.js';
+import { weakness } from '../systems/survival.js';
+import { canvas, glow, ellipse, rrect } from './util.js';
+import { drawItem } from './items.js';
+import { drawCharacter } from './character.js';
+import * as room from './room.js';
+
+export class Renderer {
+  constructor(el) {
+    this.el = el;
+    this.ctx = el.getContext('2d');
+    this.dark = canvas(WORLD.w / 2, WORLD.h / 2);
+    this.cam = { x: WORLD.w / 2, y: WORLD.h / 2, scale: 1 };
+    this.shell = null;
+    this.t = 0;
+    this.hover = null;
+    this.particles = Array.from({ length: 60 }, (_, i) => ({ x: (i * 271) % WORLD.w, y: (i * 137) % 800, s: 0.6 + ((i * 7) % 10) / 8 }));
+    this.resize();
+  }
+
+  resize() {
+    const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+    this.el.width = Math.round(this.el.clientWidth * dpr);
+    this.el.height = Math.round(this.el.clientHeight * dpr);
+    this.dpr = dpr;
+  }
+
+  // Fill the window, but never show less than 760 world units across (narrow phones).
+  updateCamera(dt, player) {
+    const { width: w, height: h } = this.el;
+    let scale = Math.max(w / WORLD.w, h / WORLD.h);
+    if (w / scale < 760) scale = w / 760;
+    const vw = w / scale;
+    const vh = h / scale;
+    const fit = (target, view, size) => (view >= size ? size / 2 : Math.max(view / 2, Math.min(size - view / 2, target)));
+    const k = Math.min(1, dt * 4);
+    const tx = fit(player.x, vw, WORLD.w);
+    const ty = fit(player.y - 110, vh, WORLD.h);
+    const snap = this.cam.scale !== scale;
+    this.cam.x += (tx - this.cam.x) * (snap ? 1 : k);
+    this.cam.y += (ty - this.cam.y) * (snap ? 1 : k);
+    this.cam.scale = scale;
+  }
+
+  toScreen(x, y) {
+    return {
+      x: (this.el.width / 2 + (x - this.cam.x) * this.cam.scale) / this.dpr,
+      y: (this.el.height / 2 + (y - this.cam.y) * this.cam.scale) / this.dpr,
+    };
+  }
+
+  toWorld(clientX, clientY) {
+    const r = this.el.getBoundingClientRect();
+    return {
+      x: ((clientX - r.left) * this.dpr - this.el.width / 2) / this.cam.scale + this.cam.x,
+      y: ((clientY - r.top) * this.dpr - this.el.height / 2) / this.cam.scale + this.cam.y,
+    };
+  }
+
+  // What is under a world point: a cage item, an object, or nothing.
+  pick(state, p) {
+    if (state.lift.phase === 'docked') {
+      let best = null;
+      state.lift.cargo.forEach((item, i) => {
+        const q = liftSlotPos(i);
+        const d = Math.hypot(p.x - q.x, p.y - q.y);
+        if (item && d < 34 && (!best || d < best.d)) best = { kind: 'cargo', slot: i, d };
+      });
+      if (best) return best;
+    }
+    for (const [id, o] of Object.entries(OBJECTS)) {
+      const { x, y, w, h } = o.hit;
+      if (p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h) return { kind: 'object', id };
+    }
+    const l = LIFT_HIT;
+    if (p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) return { kind: 'lift' };
+    return null;
+  }
+
+  lampLevel(state) {
+    const t = this.t;
+    const flicker = Math.sin(t * 37) > 0.96 || (Math.sin(t * 0.9) > 0.985 && Math.sin(t * 60) > 0) ? 0.45 : 1;
+    const night = state.clock.hour < 6 || state.clock.hour >= 22;
+    return (night ? 0.3 : 1) * flicker;
+  }
+
+  draw(state, dt, settings) {
+    this.t += dt;
+    const t = this.t;
+    const { ctx } = this;
+    const { lift, player, body } = state;
+    if (!this.shell || this.shellFloor !== state.floor) {
+      this.shell = room.bakeShell(state.floor);
+      this.shellFloor = state.floor;
+    }
+    this.updateCamera(dt, player);
+    const { cam } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#070d0f';
+    ctx.fillRect(0, 0, this.el.width, this.el.height);
+    ctx.setTransform(cam.scale, 0, 0, cam.scale, this.el.width / 2 - cam.x * cam.scale, this.el.height / 2 - cam.y * cam.scale);
+
+    const travel = TIME.liftTravelSeconds;
+    room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel));
+    const offset = room.liftOffset(lift, travel);
+    if (offset !== null) {
+      room.drawCage(ctx, offset, () => {
+        lift.cargo.forEach((item, i) => {
+          if (!item) return;
+          const q = liftSlotPos(i);
+          ellipse(ctx, q.x, q.y + 20, 25, 7, 'rgba(0,0,0,0.3)');
+          const hot = this.hover?.kind === 'cargo' && this.hover.slot === i;
+          if (hot) glow(ctx, q.x, q.y, 50, '255,235,160', 0.65);
+          drawItem(ctx, item.id, q.x, q.y - (hot ? 5 : 0), 54, item.fresh);
+        });
+      });
+    }
+    ctx.drawImage(this.shell, 0, 0);
+    const hoursLeft = hoursUntilLift(lift, state.clock);
+    room.drawOpeningFrame(ctx, t, lift, lift.phase === 'away' && hoursLeft <= TIME.liftWarningHours, hoursLeft);
+    room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, hintSeen: state.hintIndex > 0 });
+    room.drawVent(ctx, !state.stashes.vent.length);
+    const lamp = this.lampLevel(state);
+    room.drawLamp(ctx, lamp);
+
+    const action = state.action;
+    const weak = weakness(body);
+    const depthScale = 1.02 + ((player.y - 430) / 470) * 0.2;
+    const person = () => {
+      if (state.sleeping) return;
+      if (action?.type === 'faint' || state.dead) {
+        ctx.save();
+        ctx.translate(player.x, player.y);
+        ctx.rotate(Math.PI / 2 - 0.08);
+        drawCharacter(ctx, 0, 70, state.character, { pose: 'idle', face: 'down', t: 0, weak: 1, scale: depthScale });
+        ctx.restore();
+        return;
+      }
+      const pose = action ? action.type : player.moving ? (player.running ? 'run' : 'walk') : 'idle';
+      drawCharacter(ctx, player.x, player.y, state.character, {
+        pose, face: player.face, t, weak, scale: depthScale,
+        held: action?.item && (action.type === 'eat' || action.type === 'drink') ? action.item : null, drawHeld: drawItem,
+      });
+    };
+    const sleeper = state.sleeping
+      ? () => {
+          const c = state.character;
+          ctx.save();
+          ctx.translate(262, 548);
+          ellipse(ctx, 0, 40, 36, 52, c.shirt, '#10171a', 3);
+          ellipse(ctx, 0, -14, 27, 27, c.skin, '#10171a', 3);
+          if (c.hairStyle !== 'bald') ellipse(ctx, -5, -27, 29, 17, c.hairColor, '#10171a', 3);
+          ellipse(ctx, 3, -10, 5, 1.6, '#10171a');
+          ellipse(ctx, 17, -10, 4, 1.6, '#10171a');
+          ctx.restore();
+        }
+      : null;
+
+    // Painter's order by depth (the y where each thing touches the floor).
+    const layers = [
+      [690, () => room.drawCot(ctx, sleeper)],
+      [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],
+      [838, () => room.drawCrate(ctx, !state.stashes.crate.length)],
+      [player.y, person],
+    ];
+    layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
+
+    if (action && action.type !== 'faint') {
+      const w = 80;
+      rrect(ctx, player.x - w / 2, player.y - 262, w, 10, 5, 'rgba(8,14,16,0.85)');
+      rrect(ctx, player.x - w / 2 + 2, player.y - 260, Math.max(4, (w - 4) * Math.min(1, action.t / action.duration)), 6, 3, '#e6d69a', null);
+    }
+
+    if (settings.effects) {
+      for (const p of this.particles) {
+        p.x = (p.x + Math.sin(t * 0.3 + p.s * 9) * 0.12 + WORLD.w) % WORLD.w;
+        p.y = (p.y + p.s * 0.09) % 840;
+        ellipse(ctx, p.x, p.y, p.s * 1.5, p.s * 1.5, 'rgba(230,230,200,0.16)');
+      }
+    }
+
+    this.drawLight(state, lamp);
+    room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
+
+    // Item / object name under the pointer (name only; the picture is the thing itself).
+    const label = this.labelFor?.(this.hover);
+    if (label) {
+      ctx.font = '600 22px system-ui, sans-serif';
+      const q = this.hover.kind === 'cargo' ? liftSlotPos(this.hover.slot) : null;
+      const at = q ? { x: q.x, y: q.y - 46 } : { x: OBJECTS[this.hover.id].hit.x + OBJECTS[this.hover.id].hit.w / 2, y: OBJECTS[this.hover.id].hit.y - 14 };
+      const tw = ctx.measureText(label).width + 24;
+      const lx = Math.min(WORLD.w - tw / 2 - 8, Math.max(tw / 2 + 8, at.x));
+      rrect(ctx, lx - tw / 2, at.y - 18, tw, 34, 8, 'rgba(9,18,21,0.92)', '#8a8c70', 2);
+      ctx.fillStyle = '#f1ead0';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, lx, at.y + 7);
+    }
+
+    // Screen-space mood: vignette, and a slow red pulse when the body is failing.
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const { width: w, height: h } = this.el;
+    const need = Math.min(body.hunger, body.thirst, body.health);
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, need < 20 ? `rgba(95,12,8,${0.6 + Math.sin(t * 3) * 0.18})` : 'rgba(0,4,6,0.62)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    if (state.sleeping || action?.type === 'faint') {
+      ctx.fillStyle = `rgba(2,6,10,${state.sleeping ? 0.55 : 0.75})`;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
+
+  drawLight(state, lamp) {
+    const d = this.dark.getContext('2d');
+    d.setTransform(0.5, 0, 0, 0.5, 0, 0);
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, WORLD.w, WORLD.h);
+    d.fillStyle = `rgba(3,12,18,${0.64 - lamp * 0.22})`;
+    d.fillRect(0, 0, WORLD.w, WORLD.h);
+    d.globalCompositeOperation = 'destination-out';
+    glow(d, 800, 250, 640, '0,0,0', 0.85 * lamp);
+    glow(d, 800, 640, 540, '0,0,0', 0.7 * lamp);
+    glow(d, state.player.x, state.player.y - 90, 230, '0,0,0', 0.5);
+    if (state.lift.phase !== 'away') glow(d, 800, 300, 330, '0,0,0', 0.8);
+    if (state.action?.type === 'cook') glow(d, 1372, 570, 260, '0,0,0', 0.8);
+    this.ctx.drawImage(this.dark, 0, 0, WORLD.w, WORLD.h);
+    this.ctx.globalCompositeOperation = 'lighter';
+    glow(this.ctx, 800, 70, 430, '150,135,85', 0.2 * lamp);
+    if (state.lift.phase === 'docked') glow(this.ctx, 800, 330, 260, '70,90,70', 0.2);
+    this.ctx.globalCompositeOperation = 'source-over';
+  }
+}

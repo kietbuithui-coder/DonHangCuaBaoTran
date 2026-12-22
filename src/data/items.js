@@ -1,0 +1,34 @@
+// Item catalogue. Every entry has a real use; art lives in render/items.js under the same id.
+// hunger/thirst: restored on consume. risk: chance of food sickness. spoilHours: fresh -> spoiled.
+const food = (hunger, extra = {}) => ({ kind: 'food', hunger, thirst: 0, weight: 0.4, risk: 0, spoilHours: 72, ...extra });
+
+export const ITEMS = {
+  bread: food(22, { spoilHours: 60 }),
+  rice: food(28, { spoilHours: 40 }),
+  porridge: food(20, { thirst: 8, weight: 0.5, spoilHours: 30 }),
+  soup: food(18, { thirst: 15, weight: 0.6, spoilHours: 30 }),
+  beans: food(20, { spoilHours: 48 }),
+  potato: food(8, { risk: 0.3, spoilHours: 200, cooksInto: 'potatoCooked', weight: 0.3 }),
+  potatoCooked: food(22, { spoilHours: 48, weight: 0.3 }),
+  apple: food(10, { thirst: 8, weight: 0.2, spoilHours: 96 }),
+  carrot: food(8, { thirst: 5, weight: 0.2, spoilHours: 110 }),
+  meat: food(14, { risk: 0.5, spoilHours: 24, cooksInto: 'meatCooked', weight: 0.5 }),
+  meatCooked: food(34, { spoilHours: 48, weight: 0.4 }),
+  fish: food(12, { risk: 0.5, spoilHours: 20, cooksInto: 'fishCooked', weight: 0.5 }),
+  fishCooked: food(28, { spoilHours: 36, weight: 0.4 }),
+  egg: food(10, { risk: 0.2, spoilHours: 120, cooksInto: 'eggCooked', weight: 0.1 }),
+  eggCooked: food(14, { spoilHours: 72, weight: 0.1 }),
+  jerky: food(18, { thirst: -6, spoilHours: 600, weight: 0.2 }),
+  can: food(28, { spoilHours: 2000, weight: 0.7 }),
+  biscuit: food(12, { thirst: -3, spoilHours: 600, weight: 0.2 }),
+  ration: food(30, { spoilHours: 900, weight: 0.5 }),
+  mystery: food(16, { risk: 0.45, spoilHours: 30 }),
+
+  water: { kind: 'water', hunger: 0, thirst: 34, weight: 0.8, risk: 0, leaves: 'bottle' },
+  dirtyWater: { kind: 'water', hunger: 0, thirst: 28, weight: 0.8, risk: 0.45, cooksInto: 'water', leaves: 'bottle' },
+  bottle: { kind: 'container', weight: 0.15 },
+  medicine: { kind: 'medicine', weight: 0.1, heal: 18 },
+};
+
+export const isFood = (id) => ITEMS[id]?.kind === 'food';
+export const isConsumable = (id) => ['food', 'water', 'medicine'].includes(ITEMS[id]?.kind);

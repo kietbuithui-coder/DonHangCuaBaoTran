@@ -1,0 +1,79 @@
+// Versioned, checksummed saves with a one-step backup. Storage is injectable for tests.
+import { hashSeed } from './rng.js';
+
+export const SAVE_VERSION = 1;
+const RUN = 'horong.run';
+const BACKUP = 'horong.run.bak';
+const META = 'horong.meta';
+const SETTINGS = 'horong.settings';
+
+// Add an entry here whenever SAVE_VERSION increases: MIGRATIONS[n] upgrades n -> n+1.
+const MIGRATIONS = {};
+
+const memory = () => {
+  const m = new Map();
+  return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k) };
+};
+
+function defaultStorage() {
+  try {
+    const s = globalThis.localStorage;
+    s.setItem('horong.probe', '1');
+    s.removeItem('horong.probe');
+    return { storage: s, persistent: true };
+  } catch {
+    return { storage: memory(), persistent: false };
+  }
+}
+
+function encode(data) {
+  const body = JSON.stringify(data);
+  return JSON.stringify({ v: SAVE_VERSION, sum: hashSeed(body), body });
+}
+
+function decode(raw) {
+  if (!raw) return null;
+  try {
+    const { v, sum, body } = JSON.parse(raw);
+    if (sum !== hashSeed(body) || v > SAVE_VERSION) return null;
+    let data = JSON.parse(body);
+    for (let n = v; n < SAVE_VERSION; n++) data = MIGRATIONS[n](data);
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+export function createSaveStore(storage) {
+  const resolved = storage ? { storage, persistent: true } : defaultStorage();
+  const s = resolved.storage;
+  const write = (key, value) => {
+    try {
+      s.setItem(key, value);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return {
+    persistent: resolved.persistent,
+    saveRun(state) {
+      const prev = s.getItem(RUN);
+      if (decode(prev)) write(BACKUP, prev);
+      // In-flight actions hold callbacks, so they are not saved: the item is only spent on completion.
+      return write(RUN, encode({ ...state, action: null }));
+    },
+    loadRun: () => decode(s.getItem(RUN)) ?? decode(s.getItem(BACKUP)),
+    clearRun() {
+      s.removeItem(RUN);
+      s.removeItem(BACKUP);
+    },
+    loadMeta: () => decode(s.getItem(META)) ?? { runs: 0, bestDays: 0, discovered: [] },
+    saveMeta: (meta) => write(META, encode(meta)),
+    loadSettings: () => ({
+      master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard',
+      ...decode(s.getItem(SETTINGS)),
+    }),
+    saveSettings: (settings) => write(SETTINGS, encode(settings)),
+  };
+}

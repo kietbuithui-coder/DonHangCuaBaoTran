@@ -358,6 +358,40 @@ export function drawCrate(ctx, empty) {
   if (empty) poly(ctx, [[438, 776], [492, 836], [480, 846], [430, 792]], PAL.woodLight, INK, 3);
 }
 
+// The rat hole in the back wall, with whatever traps are waiting by it.
+export function drawRatRun(ctx, traps, ready, hot) {
+  ctx.fillStyle = '#05080a';
+  ctx.beginPath();
+  ctx.ellipse(540, 432, 30, 26, 0, Math.PI, 0);
+  ctx.fill();
+  ctx.strokeStyle = hot ? '#e8c977' : '#2a3438';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  for (let i = 0; i < traps; i++) {
+    const x = 488 + i * 36;
+    ctx.fillStyle = '#8a6a46';
+    ctx.fillRect(x, 436, 28, 10);
+    ctx.strokeStyle = '#c3cdce';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x + 5, i < ready ? 436 : 424, 18, i < ready ? 4 : 12);
+  }
+}
+
+// A flagstone that sits a little proud of the others.
+export function drawHideout(ctx, hot) {
+  ctx.fillStyle = hot ? '#3d4a4c' : '#222d30';
+  ctx.strokeStyle = hot ? '#e8c977' : '#0a1012';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(604, 724);
+  ctx.lineTo(684, 720);
+  ctx.lineTo(690, 764);
+  ctx.lineTo(596, 768);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+}
+
 // The storage chest: steel, strapped, with a lid that lifts while you use it.
 export function drawChest(ctx, open, hot) {
   ellipse(ctx, 522, 668, 84, 16, 'rgba(0,0,0,0.38)');

@@ -8,7 +8,7 @@ export const createInventory = () => Array(INVENTORY.slots).fill(null);
 export const totalWeight = (inv) => inv.reduce((w, s) => w + (s ? ITEMS[s.id].weight * s.qty : 0), 0);
 
 const stackable = (slot, id, fresh) =>
-  slot && slot.id === id && slot.qty < INVENTORY.maxStack && ITEMS[id].kind !== 'weapon' && (slot.fresh === null || (slot.fresh > 0) === (fresh > 0));
+  slot && slot.id === id && slot.qty < INVENTORY.maxStack && !ITEMS[id].durability && (slot.fresh === null || (slot.fresh > 0) === (fresh > 0));
 
 export function canAdd(inv, id, fresh = null) {
   if (totalWeight(inv) + ITEMS[id].weight > INVENTORY.maxWeight + 1e-9) return false;

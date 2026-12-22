@@ -3,6 +3,8 @@
 import { createRng } from '../core/rng.js';
 import { PROPS, ROOM_TYPES, VARIANTS, WALL_X, FLOOR_SPOTS, DOORS_OPEN, HAZARD_SPOTS, HAZARDS } from '../data/rooms.js';
 import { CELL_ROOM } from '../data/room.js';
+import { famine } from '../data/floors.js';
+import { isFood } from '../data/items.js';
 import { PUZZLE_KINDS } from './puzzle.js';
 
 export const depthOf = (floor, size = 100) => Math.max(1, Math.min(100, Math.ceil((floor * 100) / size)));
@@ -153,8 +155,16 @@ export const isLocked = (s, id) => {
   if (o.power) return !s.power[s.floor];
   return !!o.locked && !s.opened[objectKey(s, id)];
 };
+// Deep down the bolts have rusted shut: the schedule frees them, but you still have to pick them.
+export const JAM_DEPTH = 40;
+export const GRATE_DEPTH = 65;
+export const cellJammed = (s) => depthOf(s.floor, s.size) > JAM_DEPTH && s.picked?.[s.floor] !== s.clock.day;
+export const ladderBarred = (s, id) => depthOf(s.floor, s.size) > GRATE_DEPTH && !s.opened[objectKey(s, id)];
+
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
+  if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock', 'listen'];
+  if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.
   if (o.kind === 'ladder' && s.floor <= 1) return ['exit'];
@@ -175,7 +185,9 @@ export function lootOf(s, id) {
   if (room.vault) n += 1;
   if (room.variant === 'ransacked') n -= 1;
   if (depth > 55 && rng.chance(depth > 85 ? 0.5 : 0.25)) n -= 1;
-  return Array.from({ length: Math.max(0, n) }, () => rng.weighted(def.table));
+  const found = Array.from({ length: Math.max(0, n) }, () => rng.weighted(def.table));
+  const lack = famine(depth);
+  return lack ? found.filter((id) => !isFood(id) || !rng.chance(0.85 * lack)) : found;
 }
 
 // What is going on on this floor today. The first day is always quiet.

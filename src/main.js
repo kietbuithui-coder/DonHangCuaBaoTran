@@ -15,6 +15,9 @@ import { foe } from './systems/combat.js';
 import { socialActions } from './systems/social.js';
 import { alive } from './systems/cellmate.js';
 import { endingsAt } from './systems/story.js';
+import { RECIPES } from './data/recipes.js';
+import { ENCOUNTER_TEXT } from './data/encounters.js';
+import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices } from './systems/schemes.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -41,6 +44,7 @@ const hud = new Hud({
   onCraft: () => game.craftShiv(),
   onSettings: () => toggleSettings(),
   onMap: () => toggleMap(),
+  onCraftMenu: () => toggleCraft(),
 });
 
 function applySettings() {
@@ -91,6 +95,17 @@ function onEvent(type, data) {
       hud.prompts(null);
       menus.openEnding({ T: T(), lang: settings.lang, state: game.state, onNewRun: newRun });
       break;
+    case 'lockOpen': showLock(data); break;
+    case 'click': audio.play('pickup'); break;
+    case 'hideOpen': hideSelected = null; showHides(); break;
+    case 'inspection': audio.play('slam'); save(); break;
+    case 'encounter': audio.play('voice'); save(); break;
+    case 'newDay': {
+      const day = nextInspection(game.state);
+      if (day === data) hud.toast(msg.inspectDay);
+      else if (day === data + 1) hud.toast(msg.inspectTomorrow);
+      break;
+    }
     case 'unlocked': hud.toast(msg.unlocked); audio.play('door'); save(); break;
     case 'shock': hud.toast(msg.shock); audio.play('slam'); save(); break;
     case 'say': {
@@ -185,6 +200,7 @@ function newRun(options) {
 
 function toggleSettings() {
   if (game.state.dead || game.state.ended) return;
+  if ((game.state.inspection || game.state.encounter) && menus.isOpen()) return;
   if (menus.isOpen()) return menus.closeMenu();
   save();
   menus.openSettings({
@@ -220,8 +236,82 @@ function showPuzzle(id, note = '') {
   });
 }
 
+function showLock(target, note = '') {
+  menus.openLock({
+    T: T(), note, lock: lockState(game.state, target),
+    onPin: (pin) => {
+      const result = game.pushPin(target, pin);
+      if (result === 'open' || result === 'broke' || result === null) return menus.closeMenu();
+      showLock(target, result === 'slip' ? T().lock.slip : '');
+    },
+    onClose: menus.closeMenu,
+  });
+}
+
+let hideSelected = null;
+function showHides() {
+  const s = game.state;
+  menus.openHides({
+    T: T(), bag: s.inventory, hides: hidesHere(s), selected: hideSelected,
+    risk: (spot) => findChance(s, spot), next: nextInspection(s),
+    onSelect: (i) => {
+      if (s.inventory[i].id === 'panel') game.moveHidden(['bag', i]);
+      else hideSelected = i === hideSelected ? null : i;
+      showHides();
+    },
+    onMove: (from, spot) => {
+      game.moveHidden(from, spot);
+      hideSelected = null;
+      showHides();
+    },
+    onClose: menus.closeMenu,
+  });
+}
+
+function toggleCraft() {
+  if (game.state.inspection || game.state.encounter) return;
+  if (menus.isOpen()) return menus.closeMenu();
+  if (game.state.dead || game.state.ended || game.busy) return;
+  const show = () => menus.openCraft({
+    T: T(), recipes: RECIPES, count: (id) => countOf(game.state, id),
+    onMake: (gives) => { game.craft(gives); if (!game.state.dead) show(); },
+    onClose: menus.closeMenu,
+  });
+  show();
+}
+
+// Someone at the door, or something that wants an answer: it stays until you give one.
+function showPending() {
+  const s = game.state;
+  if (s.dead || s.ended || menus.isOpen()) return;
+  const t = T();
+  if (s.inspection) {
+    menus.openInspection({
+      T: t, choices: inspectionChoices(s),
+      onChoose: (choice) => {
+        const r = game.resolveInspection(choice);
+        save();
+        menus.openResult({ T: t, title: t.inspect.title, text: t.inspect.result[r.outcome], label: t.inspect.lost, items: r.taken, onClose: menus.closeMenu });
+      },
+    });
+  } else if (s.encounter) {
+    const text = ENCOUNTER_TEXT[settings.lang] ?? ENCOUNTER_TEXT.vi;
+    const id = s.encounter;
+    menus.openEncounter({
+      T: t, text: text[id], choices: encounterChoices(s),
+      onChoose: (choice) => {
+        const r = game.resolveEncounter(choice);
+        save();
+        const tip = r.tip ? ` ${t.encounter.tip(r.tip)}` : '';
+        menus.openResult({ T: t, title: text[id].title, text: text.result[r.key] + tip, label: t.encounter.got, items: r.got, onClose: menus.closeMenu });
+      },
+    });
+  }
+}
+
 function toggleMap() {
   const s = game.state;
+  if (s.inspection || s.encounter) return;
   if (menus.isOpen()) return menus.closeMenu();
   if (s.dead || s.ended || inCell(s)) return;
   menus.openMap({ T: T(), state: s, rooms: floorPlan(s.seed, s.floor, s.size), onClose: menus.closeMenu });
@@ -395,6 +485,7 @@ const input = new Input(canvasEl, {
   },
   key: (code) => {
     if (code === 'KeyM') return toggleMap();
+    if (code === 'KeyC') return toggleCraft();
     if (code === 'Escape') {
       if (hud.chestOpen) return (hud.chestOpen = false);
       return toggleSettings();
@@ -425,6 +516,7 @@ let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
+  showPending();
   const paused = menus.isOpen();
   const state = game.state;
   if (!paused) {

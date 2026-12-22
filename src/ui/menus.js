@@ -1,3 +1,4 @@
+import { itemIcon } from '../render/items.js';
 import { STORY, ENDING_IDS, FRAGMENTS } from '../data/story.js';
 import { holderOf, standing } from '../systems/factions.js';
 // Settings (pauses the game) and the death screen. Everything wordy lives here, not in the HUD.
@@ -143,6 +144,67 @@ export function openEnding({ T, lang, state, onNewRun }) {
     <div class="row"><button type="button" id="new-run">${T.ui.newRun}</button></div>`;
   overlay().hidden = false;
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
+}
+
+const picture = (T, id, extra = '') => `<img class="thing" alt="${T.item[id]}" title="${T.item[id]}" src="${itemIcon(id)}">${extra}`;
+
+function open(html, handlers) {
+  panel().innerHTML = html;
+  overlay().hidden = false;
+  for (const [selector, fn] of Object.entries(handlers)) for (const el of panel().querySelectorAll(selector)) el.addEventListener('click', () => fn(el.dataset));
+}
+
+export function openLock({ T, lock, note, onPin, onClose }) {
+  const u = T.lock;
+  open(`<h1>${u.title}</h1><p>${u.help}</p>
+    <div class="pins">${Array.from({ length: lock.pins }, (_, i) => `<button type="button" data-pin="${i}" class="${lock.set.includes(i) ? 'on' : ''}" ${lock.set.includes(i) ? 'disabled' : ''}>${u.pin} ${i + 1}</button>`).join('')}</div>
+    <p>${u.pick}: ${'▮'.repeat(lock.pick)} · ×${lock.picks}</p>
+    ${note ? `<p class="alarm" role="alert">${note}</p>` : ''}
+    <div class="row"><button type="button" id="leave">${u.leave}</button></div>`,
+  { '[data-pin]': (d) => onPin(Number(d.pin)), '#leave': onClose });
+}
+
+export function openCraft({ T, recipes, count, onMake, onClose }) {
+  const u = T.craft;
+  open(`<h1>${u.title}</h1><p>${u.help}</p>
+    <ul class="recipes">${recipes.map((r) => `<li>${picture(T, r.gives)}<span><b>${T.item[r.gives]}</b><small>${u.uses[r.gives]}</small><small>${Object.entries(r.needs).map(([id, n]) => `${T.item[id]} ${count(id)}/${n}`).join(' · ')}</small></span><button type="button" data-make="${r.gives}" ${Object.entries(r.needs).every(([id, n]) => count(id) >= n) ? '' : 'disabled'}>${u.make}</button></li>`).join('')}</ul>
+    <div class="row"><button type="button" id="leave">${u.close}</button></div>`,
+  { '[data-make]': (d) => onMake(d.make), '#leave': onClose });
+}
+
+export function openHides({ T, bag, hides, risk, next, selected, onSelect, onMove, onClose }) {
+  const u = T.hides;
+  const cell = (item, data, on = '') => `<button type="button" class="slot${on}" ${item ? data : 'disabled'}>${item ? picture(T, item.id, item.qty > 1 ? `<i>×${item.qty}</i>` : '') : ''}</button>`;
+  open(`<h1>${u.title}</h1><p>${u.help}</p><p>${u.next(next)}${hides.panel ? ` ${u.panel}.` : ''}</p>
+    ${Object.entries(hides.spots).map(([spot, slots]) => `<div class="spot"><button type="button" data-spot="${spot}">${u[spot]}<small>${u.risk} ${Math.round(risk(spot) * 100)}%</small></button>${slots.map((it, i) => cell(it, `data-take="${spot}" data-i="${i}"`)).join('')}</div>`).join('')}
+    <p>${u.bag}</p><div class="spot">${bag.map((it, i) => cell(it, `data-bag="${i}"`, i === selected ? ' selected' : '')).join('')}</div>
+    <div class="row"><button type="button" id="leave">${u.close}</button></div>`,
+  {
+    '[data-bag]': (d) => onSelect(Number(d.bag)),
+    '[data-spot]': (d) => selected !== null && onMove(['bag', selected], d.spot),
+    '[data-take]': (d) => onMove([d.take, Number(d.i)]),
+    '#leave': onClose,
+  });
+}
+
+// A search and a strange happening cannot be dismissed: you have to answer.
+export function openInspection({ T, choices, onChoose }) {
+  const u = T.inspect;
+  open(`<h1>${u.title}</h1><p>${u.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c}">${u[c]}</button>`).join('')}</div>`,
+    { '[data-choice]': (d) => onChoose(d.choice) });
+}
+
+export function openEncounter({ T, text, choices, onChoose }) {
+  const u = T.encounter;
+  open(`<h1>${text.title}</h1><p class="scrap">${text.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c.id}" ${c.open ? '' : 'disabled'}>${text[c.id]}${c.cost ? `<small>${u.cost[typeof c.cost === 'number' ? 'stamina' : c.cost]}</small>` : ''}</button>`).join('')}</div>`,
+    { '[data-choice]': (d) => onChoose(d.choice) });
+}
+
+export function openResult({ T, title, text, label, items, onClose }) {
+  const tally = items.reduce((m, id) => ({ ...m, [id]: (m[id] ?? 0) + 1 }), {});
+  open(`<h1>${title}</h1><p>${text}</p>${items.length ? `<p>${label}</p><p>${Object.entries(tally).map(([id, n]) => picture(T, id, n > 1 ? `×${n}` : '')).join(' ')}</p>` : ''}
+    <div class="row"><button type="button" id="leave">${T.encounter.ok}</button></div>`,
+  { '#leave': onClose });
 }
 
 // Only what you have seen: rooms you stood in, and the doors leading out of them.

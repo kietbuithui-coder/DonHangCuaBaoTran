@@ -5,6 +5,7 @@ import { hoursUntilLift } from '../systems/supply.js';
 import { weakness } from '../systems/survival.js';
 import { canvas, glow, ellipse, rrect } from './util.js';
 import { drawItem } from './items.js';
+import { trapsHere, trapReady } from '../systems/schemes.js';
 import { equippedWeapon } from '../systems/inventory.js';
 import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
@@ -173,6 +174,9 @@ export class Renderer {
       room.drawOpeningFrame(ctx, t, lift, lift.phase === 'away' && hoursLeft <= TIME.liftWarningHours, hoursLeft);
       room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, hintSeen: state.hintIndex > 0 });
       room.drawVent(ctx, !state.stashes.vent.length);
+      const at = (id) => this.hover?.kind === 'object' && this.hover.id === id;
+      room.drawRatRun(ctx, trapsHere(state).length, trapsHere(state).filter((t) => trapReady(state, t)).length, at('ratrun'));
+      room.drawHideout(ctx, at('hideout'));
     } else {
       for (const [id, o] of props) {
         if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id) });

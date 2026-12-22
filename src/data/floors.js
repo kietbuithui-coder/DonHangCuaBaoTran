@@ -26,4 +26,7 @@ export const TIERS = [
   },
 ];
 
+// Near the bottom the food all but stops: 0 above depth 60, 1 from depth 95 down.
+export const famine = (depth) => Math.max(0, Math.min(1, (depth - 60) / 35));
+
 export const tierForFloor = (floor) => TIERS.find((t) => floor <= t.maxFloor) ?? TIERS[TIERS.length - 1];

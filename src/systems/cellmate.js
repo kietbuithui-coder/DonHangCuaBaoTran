@@ -65,7 +65,7 @@ export function worth(id, body) {
   const def = ITEMS[id];
   if (def.kind === 'medicine') return body.sick > 0 ? 60 : 25;
   if (def.kind === 'weapon') return 30 * def.damage;
-  if (def.kind === 'container' || def.kind === 'scrap') return 4;
+  if (['container', 'scrap', 'tool'].includes(def.kind)) return 4;
   if (def.kind === 'cloth') return body.injuries.bleed > 0 ? 60 : 10;
   const hungerNeed = 0.4 + (100 - body.hunger) / 100;
   const thirstNeed = 0.4 + (100 - body.thirst) / 100;

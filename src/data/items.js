@@ -24,6 +24,9 @@ export const ITEMS = {
   ration: food(30, { spoilHours: 900, weight: 0.5 }),
   mystery: food(16, { risk: 0.45, spoilHours: 30 }),
 
+  ratMeat: food(9, { risk: 0.55, spoilHours: 24, cooksInto: 'ratCooked', weight: 0.3 }),
+  ratCooked: food(20, { spoilHours: 40, weight: 0.25 }),
+
   water: { kind: 'water', hunger: 0, thirst: 34, weight: 0.8, risk: 0, leaves: 'bottle' },
   dirtyWater: { kind: 'water', hunger: 0, thirst: 28, weight: 0.8, risk: 0.45, cooksInto: 'water', leaves: 'bottle' },
   bottle: { kind: 'container', weight: 0.15 },
@@ -33,6 +36,13 @@ export const ITEMS = {
   stick: { kind: 'weapon', weight: 0.9, durability: 14, damage: 1.5, bleed: 0, limb: 0.3 },
   pipe: { kind: 'weapon', weight: 1.6, durability: 24, damage: 1.9, bleed: 0.05, limb: 0.45 },
   shiv: { kind: 'weapon', weight: 0.2, durability: 8, damage: 1.6, bleed: 0.6, limb: 0.05 },
+
+  club: { kind: 'weapon', weight: 1.1, durability: 18, damage: 2.1, bleed: 0.25, limb: 0.35 },
+
+  wire: { kind: 'scrap', weight: 0.05 }, // pulled from a bed frame
+  pick: { kind: 'tool', weight: 0.05, durability: 4 }, // survives this many wrong pins
+  trap: { kind: 'tool', weight: 0.4 }, // set by the rat hole in a cell
+  panel: { kind: 'tool', weight: 0.3 }, // a false bottom for the hiding places
 
   cloth: { kind: 'cloth', weight: 0.1 }, // bandage, or grip for a shiv
   tin: { kind: 'scrap', weight: 0.05 }, // sharp lid left over from a can

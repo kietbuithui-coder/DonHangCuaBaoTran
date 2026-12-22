@@ -1,7 +1,7 @@
 // The supply cage: what it carries on a given floor/day, and its movement cycle.
 import { createRng } from '../core/rng.js';
-import { tierForFloor } from '../data/floors.js';
-import { ITEMS } from '../data/items.js';
+import { tierForFloor, famine } from '../data/floors.js';
+import { ITEMS, isFood } from '../data/items.js';
 import { TIME, DIFFICULTY } from '../data/config.js';
 
 export const LIFT_SLOTS = 12;
@@ -24,6 +24,13 @@ export function rollCargo(seed, floor, day, difficulty = 'standard', occupants =
     const slot = slots.splice(rng.int(0, slots.length - 1), 1)[0];
     const [lo, hi] = tier.freshness;
     cargo[slot] = { id, fresh: ITEMS[id].spoilHours ? lo + rng() * (hi - lo) : null };
+  }
+  // The bottom is starved: often nothing comes, and what does has little to eat in it.
+  const lack = famine(depth);
+  if (lack && day > 1) {
+    const cut = createRng(seed, 'famine', floor, day);
+    if (cut.chance(0.7 * lack)) return cargo.fill(null);
+    cargo.forEach((c, i) => c && isFood(c.id) && cut.chance(0.8 * lack) && (cargo[i] = null));
   }
   return cargo;
 }

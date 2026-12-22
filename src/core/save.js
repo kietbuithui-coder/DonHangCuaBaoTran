@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -36,6 +36,8 @@ const MIGRATIONS = {
   6: (data) => (data.clock ? { ...data, notes: [], noteSpots: {}, ended: null } : data),
   // Floors gained back rooms, power, traps and a map.
   7: (data) => (data.clock ? { ...data, time: 0, keys: {}, fuses: {}, power: {}, visited: {}, burnt: null, raided: [] } : data),
+  // Lockpicks, traps, hiding places, searches and strange happenings.
+  8: (data) => (data.clock ? { ...data, picked: {}, pins: {}, traps: {}, hides: {}, wireDay: 0, suspicion: 0, inspected: data.clock.day, inspection: false, encounter: null, encounterDay: data.clock.day } : data),
 };
 
 const memory = () => {

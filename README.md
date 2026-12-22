@@ -1,6 +1,6 @@
 # Hố Rỗng: Cơn Đói
 
-2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–4** — your cell, the floor around it, the supply cage, a cellmate with a will of their own, fights, and a shaft to other floors.
+2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–6, deeper floors and scarcity** — your cell, the floor around it, the supply cage, a cellmate with a will of their own, fights, and a shaft to other floors.
 
 ```bash
 npm start      # http://localhost:5173  (no dependencies, no build step; Node 18+)
@@ -37,6 +37,18 @@ Steam vents burst on a rhythm; live plates shock only while the power is on. Som
 
 People pace their rooms and react: to theft, a drawn weapon, food on the floor, wounds, news of a killing. You can run from them through a door.
 A hungry cellmate eats what you leave on the floor, and raids your chest if they do not trust you.
+
+## The deep floors
+
+Floors are measured as depth (1–100, whatever the prison size).
+
+- **Food runs out.** Above depth 60 nothing changes; from there the cage, lockers, traders and starting stashes hold less, and at 95+ there is next to none. Water still comes.
+- **Cell bolts jam** below depth 40: in open hours you pick the lock (3–5 pins, find the order; a mistake wears the pick). Below depth 65 the ladder up is grated too.
+- **Wire** comes loose from the bed frame (2 a day). **Craft** (C, or the hammer button): lockpick, rat trap, shiv, spiked club, false bottom.
+- **Rat traps** by the hole in the back wall catch raw rat after 8 hours. At the bottom this is what keeps you alive.
+- **Searches** every 2–4 days take weapons, tools, wire and food beyond 4 portions. Comply, bribe, hide it on you, blame your cellmate or block the door.
+- **Hiding places** (the loose stone): three spots, safer ones hold less.
+- **Strange things** turn up on some days and ask you to choose.
 
 ## Coded locks
 

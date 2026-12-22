@@ -24,7 +24,7 @@ const INJURY = {
 const GEAR = svg('<path d="M10 2h4l.5 3 2 1 2.800-1.500 2 3.500-2.300 2v3l2.300 2-2 3.500-2.800-1.500-2 1-.5 3h-4l-.5-3-2-1-2.800 1.500-2-3.500 2.300-2v-3l-2.300-2 2-3.500 2.800 1.500 2-1zm2 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>', '#e9e3c9');
 
 export class Hud {
-  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings, onMove, onThrow, onMap }) {
+  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings, onMove, onThrow, onMap, onCraftMenu }) {
     Object.assign(this, { t, onUse, onDrop, onEquip, onBandage, onCraft, onMove, onThrow });
     this.chestOpen = false;
     this.dragged = false;
@@ -34,6 +34,8 @@ export class Hud {
     $('gear').innerHTML = GEAR;
     $('map').innerHTML = svg('<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm7 0v13l4 1.3V6.300z"/>', '#e9e3c9');
     $('map').addEventListener('click', onMap);
+    $('craft').innerHTML = svg('<path d="M14 3l7 7-3 3-2-2-9 10-4-4 10-9-2-2z"/>', '#e9e3c9');
+    $('craft').addEventListener('click', onCraftMenu);
     $('gear').addEventListener('click', onSettings);
     this.cache = {};
     this.queue = [];
@@ -74,6 +76,7 @@ export class Hud {
     const m = Math.floor((clock.hour - h) * 6) * 10;
     const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     const event = eventOn(state);
+    $('craft').setAttribute('aria-label', T.action.craft_menu);
     $('map').hidden = inCell(state);
     $('map').setAttribute('aria-label', T.action.map);
     this.once('clock', `${event}${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {

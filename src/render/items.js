@@ -207,6 +207,43 @@ const DRAW = {
     poly(ctx, [[72, 30], [92, 14], [82, 42]], '#c3cdce', INK, 3);
     line(ctx, [[36, 44], [48, 37]], '#eef4f4', 4);
   },
+  ratMeat(ctx) {
+    ellipse(ctx, 52, 58, 30, 18, '#b86a66', INK, 4);
+    ellipse(ctx, 26, 52, 12, 10, '#c4807a', INK, 4);
+    line(ctx, [[80, 62], [92, 74], [84, 84]], '#d29a94', 4);
+  },
+  ratCooked(ctx) {
+    line(ctx, [[10, 82], [90, 30]], '#8a6a46', 6);
+    ellipse(ctx, 50, 56, 28, 17, '#7a4626', INK, 4);
+    line(ctx, [[40, 66], [56, 46]], '#3d1f10', 5);
+  },
+  wire(ctx) {
+    const loop = Array.from({ length: 25 }, (_, i) => [50 + 30 * Math.cos(i / 3.82), 52 + 26 * Math.sin(i / 3.82)]);
+    line(ctx, loop, INK, 9);
+    line(ctx, loop, '#b9c2c4', 4);
+    line(ctx, [[72, 34], [90, 20]], '#b9c2c4', 5);
+  },
+  pick(ctx) {
+    rrect(ctx, 14, 62, 34, 16, 6, '#6a3b30', INK, 4);
+    line(ctx, [[46, 68], [80, 34], [80, 24]], INK, 10);
+    line(ctx, [[46, 68], [80, 34], [80, 24]], '#d0d8da', 4);
+  },
+  trap(ctx) {
+    rrect(ctx, 14, 52, 72, 30, 4, '#8a6a46', INK, 4);
+    line(ctx, [[24, 56], [24, 30], [70, 30], [70, 56]], '#c3cdce', 6);
+    ellipse(ctx, 56, 66, 8, 6, '#d8b04a', INK, 3);
+  },
+  panel(ctx) {
+    poly(ctx, [[14, 40], [70, 24], [88, 58], [32, 76]], '#77837f', INK, 4);
+    dots(ctx, [[26, 45], [66, 34], [76, 56], [36, 67]], INK, 4);
+  },
+  club(ctx) {
+    line(ctx, [[20, 84], [72, 30]], INK, 18);
+    line(ctx, [[20, 84], [72, 30]], '#8a6a46', 11);
+    line(ctx, [[58, 28], [68, 44]], '#c3cdce', 5);
+    line(ctx, [[74, 18], [70, 34]], '#c3cdce', 5);
+    line(ctx, [[82, 44], [66, 40]], '#c3cdce', 5);
+  },
   medicine(ctx) {
     rrect(ctx, 26, 30, 48, 62, 8, '#d9d4c2');
     rrect(ctx, 30, 12, 40, 18, 4, '#8e2f2a');

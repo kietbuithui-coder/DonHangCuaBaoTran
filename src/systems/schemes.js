@@ -1,0 +1,351 @@
+// Staying alive by your wits: crafting, lockpicking, rat traps, hiding places,
+// cell searches and the strange things that happen. No DOM here.
+import { createRng } from '../core/rng.js';
+import { ITEMS, isFood } from '../data/items.js';
+import { RECIPES, CRAFT_HOURS, HIDES, TRAPS, INSPECT } from '../data/recipes.js';
+import { ENCOUNTERS } from '../data/encounters.js';
+import { addItem, removeAt, canAdd } from './inventory.js';
+import { depthOf, inCell, objectKey, actionsOf } from './floorgen.js';
+import { alive } from './cellmate.js';
+import { adjustRep } from './factions.js';
+
+const depth = (s) => depthOf(s.floor, s.size);
+const hourNow = (s) => (s.clock.day - 1) * 24 + s.clock.hour;
+const find = (slots, id) => slots.findIndex((i) => i?.id === id);
+export const countOf = (s, id) => s.inventory.reduce((n, i) => n + (i?.id === id ? i.qty : 0), 0);
+
+// --- Crafting ------------------------------------------------------------------
+
+export const canCraft = (s, recipe) => Object.entries(recipe.needs).every(([id, n]) => countOf(s, id) >= n);
+
+export function craft(game, gives) {
+  const s = game.state;
+  const recipe = RECIPES.find((r) => r.gives === gives);
+  if (!recipe || game.busy || !canCraft(s, recipe)) return false;
+  const before = s.inventory.map((i) => i && { ...i });
+  for (const [id, n] of Object.entries(recipe.needs)) for (let k = 0; k < n; k++) removeAt(s.inventory, find(s.inventory, id));
+  if (!addItem(s.inventory, gives)) {
+    s.inventory.splice(0, s.inventory.length, ...before);
+    game.emit('message', 'full');
+    return false;
+  }
+  game.emit('pickup', gives);
+  game.passTime(CRAFT_HOURS, false);
+  return true;
+}
+
+// Two lengths a day can be worked loose from the bed frame.
+export function pullWire(game) {
+  const s = game.state;
+  if (s.wireDay === s.clock.day) return game.emit('message', 'empty');
+  if (!canAdd(s.inventory, 'wire')) return game.emit('message', 'full');
+  if (!game.spend(8)) return;
+  game.startAction('pry', 2.5, () => {
+    const got = [];
+    for (let i = 0; i < 2; i++) if (addItem(s.inventory, 'wire')) got.push('wire');
+    s.wireDay = s.clock.day;
+    game.emit('found', got);
+  });
+}
+
+// --- Lockpicking ---------------------------------------------------------------
+
+export const pinCount = (s) => (depth(s) > 80 ? 5 : depth(s) > 65 ? 4 : 3);
+
+// The order the pins bind in. The cell bolt settles differently every day.
+export function pinOrder(s, target) {
+  const rng = createRng(s.seed, 'pins', s.floor, target, inCell(s) ? s.clock.day : 0);
+  const left = [...Array(pinCount(s)).keys()];
+  return Array.from({ length: left.length }, () => left.splice(rng.int(0, left.length - 1), 1)[0]);
+}
+
+export function lockState(s, target) {
+  const key = objectKey(s, target);
+  const day = inCell(s) ? s.clock.day : 0;
+  const saved = s.pins[key]?.day === day ? s.pins[key].set : [];
+  const pick = s.inventory.find((i) => i?.id === 'pick');
+  return { pins: pinCount(s), set: saved, pick: pick?.dur ?? 0, picks: countOf(s, 'pick') };
+}
+
+export function startPick(game, target) {
+  const s = game.state;
+  if (find(s.inventory, 'pick') < 0) return game.emit('message', 'needPick');
+  // The bolt is still on the timer: picking only helps once the schedule has let it go.
+  if (inCell(s) && !(s.clock.hour >= 13 && s.clock.hour < 22)) return game.emit('message', 'locked');
+  game.emit('lockOpen', target);
+}
+
+export function pushPin(game, target, pin) {
+  const s = game.state;
+  const at = find(s.inventory, 'pick');
+  if (game.busy || at < 0 || !actionsOf(s, target).includes('picklock')) return null;
+  if (inCell(s) && !(s.clock.hour >= 13 && s.clock.hour < 22)) return null;
+  const { set, pins } = lockState(s, target);
+  if (!(pin >= 0 && pin < pins) || set.includes(pin)) return null;
+  const key = objectKey(s, target);
+  const day = inCell(s) ? s.clock.day : 0;
+  if (pinOrder(s, target)[set.length] === pin) {
+    const next = [...set, pin];
+    if (next.length < pins) {
+      s.pins[key] = { day, set: next };
+      game.emit('click');
+      return 'set';
+    }
+    delete s.pins[key];
+    if (inCell(s)) s.picked[s.floor] = s.clock.day;
+    else s.opened[key] = true;
+    game.emit('unlocked');
+    return 'open';
+  }
+  s.pins[key] = { day, set: [] };
+  s.suspicion = Math.min(1, s.suspicion + 0.04);
+  const pick = s.inventory[at];
+  if (--pick.dur <= 0) {
+    s.inventory[at] = null;
+    game.emit('broke', 'pick');
+    return 'broke';
+  }
+  game.emit('shock');
+  return 'slip';
+}
+
+// --- Rat traps -----------------------------------------------------------------
+
+export const trapsHere = (s) => s.traps[s.floor] ?? [];
+export const trapReady = (s, t) => hourNow(s) - t.at >= TRAPS.hours;
+
+export function setTrap(game) {
+  const s = game.state;
+  const list = (s.traps[s.floor] ??= []);
+  if (list.length >= TRAPS.max) return game.emit('message', 'trapsFull');
+  const at = find(s.inventory, 'trap');
+  if (at < 0) return game.emit('message', 'needTrap');
+  removeAt(s.inventory, at);
+  list.push({ at: hourNow(s) });
+  game.emit('message', 'trapSet');
+}
+
+// Sprung traps are emptied and armed again where they stand.
+export function checkTrap(game) {
+  const s = game.state;
+  const ready = trapsHere(s).filter((t) => trapReady(s, t));
+  if (!ready.length) return game.emit('message', trapsHere(s).length ? 'trapWait' : 'needTrap');
+  game.startAction('search', 1.5, () => {
+    const got = [];
+    for (const t of ready) {
+      const caught = createRng(s.seed, 'trap', s.floor, t.at, trapsHere(s).indexOf(t))() < TRAPS.chance;
+      if (caught && !addItem(s.inventory, 'ratMeat')) return game.emit('message', 'full');
+      if (caught) got.push('ratMeat');
+      t.at = hourNow(s);
+    }
+    if (got.length) game.emit('found', got);
+    else game.emit('message', 'trapEmpty');
+  });
+}
+
+// --- Hiding places -------------------------------------------------------------
+
+export function hidesHere(s) {
+  return (s.hides[s.floor] ??= { panel: false, spots: Object.fromEntries(Object.entries(HIDES).map(([id, h]) => [id, Array(h.slots).fill(null)])) });
+}
+
+export const findChance = (s, spot) => Math.min(0.95, HIDES[spot].find * (s.hides[s.floor]?.panel ? 0.5 : 1) * (1 + s.suspicion));
+
+const nearHideout = (s) => inCell(s) && Math.hypot(s.player.x - 725, s.player.y - 745) < 90;
+
+// from: ['bag', slot] hides one of that item in `spot`; [spot, slot] takes it back.
+export function moveHidden(game, [where, index], spot) {
+  const s = game.state;
+  if (game.busy || !nearHideout(s)) return false;
+  const hides = hidesHere(s);
+  if (where === 'bag') {
+    const item = s.inventory[index];
+    if (!item) return false;
+    if (item.id === 'panel') {
+      if (hides.panel) return false;
+      removeAt(s.inventory, index);
+      hides.panel = true;
+      game.emit('moved');
+      return true;
+    }
+    const slots = hides.spots[spot];
+    const free = slots?.findIndex((x) => !x) ?? -1;
+    if (free < 0) return false;
+    slots[free] = { ...removeAt(s.inventory, index), qty: 1 };
+  } else {
+    const item = hides.spots[where]?.[index];
+    if (!item || !addItem(s.inventory, item.id, item.fresh, item.dur)) return false;
+    hides.spots[where][index] = null;
+  }
+  game.emit('moved');
+  return true;
+}
+
+// --- Searches ------------------------------------------------------------------
+
+export const inspectEvery = (s) => (depth(s) > 80 ? 2 : depth(s) > 40 ? 3 : 4);
+export const inspectionDay = (s, day = s.clock.day) => day >= INSPECT.first && (day - INSPECT.first) % inspectEvery(s) === 0;
+export function nextInspection(s) {
+  let day = s.clock.day;
+  while (!inspectionDay(s, day) || day <= s.inspected) day++;
+  return day;
+}
+
+export const contraband = (id) => ['weapon', 'tool'].includes(ITEMS[id].kind) || id === 'wire';
+
+export function inspectionChoices(s) {
+  return ['comply', s.inventory.some((i) => i && isFood(i.id)) && 'bribe', 'pocket', alive(s.mate) && 'blame', 'resist'].filter(Boolean);
+}
+
+// Takes forbidden things, and any food beyond what a prisoner is allowed to sit on.
+function confiscate(slots, taken, allowance) {
+  slots.forEach((it, i) => {
+    if (!it) return;
+    let n = contraband(it.id) ? it.qty : 0;
+    if (isFood(it.id)) {
+      const keep = Math.min(it.qty, allowance.food);
+      allowance.food -= keep;
+      n = it.qty - keep;
+    }
+    for (let k = 0; k < n; k++) taken.push(it.id);
+    it.qty -= n;
+    if (!it.qty) slots[i] = null;
+  });
+}
+
+export function resolveInspection(game, choice) {
+  const s = game.state;
+  if (!s.inspection || !inspectionChoices(s).includes(choice)) return null;
+  const rng = createRng(s.seed, 'search', s.floor, s.clock.day, choice);
+  const taken = [];
+  let outcome = 'searched';
+  let searchBag = true;
+  let searchCell = true;
+  let harm = 0;
+  let thorough = 1;
+  if (choice === 'bribe') {
+    const at = s.inventory.findIndex((i) => i && isFood(i.id));
+    removeAt(s.inventory, at);
+    if (rng() < (depth(s) > 60 ? 0.6 : 0.8)) {
+      outcome = 'bought';
+      searchBag = searchCell = false;
+    } else thorough = 1.6;
+  } else if (choice === 'pocket') {
+    if (rng() < 0.6 - s.suspicion * 0.3) {
+      outcome = 'slipped';
+      searchBag = false;
+    } else {
+      outcome = 'caught';
+      harm = 18;
+      thorough = 1.6;
+    }
+  } else if (choice === 'blame') {
+    outcome = 'blamed';
+    searchBag = searchCell = false;
+    s.mate.trust = Math.max(0, s.mate.trust - 35);
+    s.mate.body.health = Math.max(5, s.mate.body.health - 20);
+  } else if (choice === 'resist') {
+    if (rng() < 0.3) {
+      outcome = 'droveOff';
+      searchBag = searchCell = false;
+      s.suspicion = Math.min(1, s.suspicion + 0.4);
+    } else {
+      outcome = 'beaten';
+      harm = 30;
+      thorough = 2;
+    }
+  }
+  const allowance = { food: INSPECT.foodLimit };
+  if (searchBag) confiscate(s.inventory, taken, allowance);
+  if (searchCell) {
+    confiscate(s.chest, taken, allowance);
+    const lying = s.ground[`${s.floor}:cell`];
+    if (lying) {
+      confiscate(lying, taken, allowance);
+      s.ground[`${s.floor}:cell`] = lying.filter(Boolean);
+    }
+    // Traps sit down in the rat hole; only now and then is one noticed.
+    const traps = s.traps[s.floor] ?? [];
+    for (let i = traps.length - 1; i >= 0; i--) {
+      if (rng() >= TRAPS.found * thorough) continue;
+      traps.splice(i, 1);
+      taken.push('trap');
+    }
+    const hides = s.hides[s.floor];
+    for (const spot of Object.keys(hides?.spots ?? {})) {
+      if (!hides.spots[spot].some(Boolean) || rng() >= findChance(s, spot) * thorough) continue;
+      confiscate(hides.spots[spot], taken, { food: 0 });
+    }
+  }
+  if (harm) {
+    s.body.health = Math.max(1, s.body.health - harm);
+    game.emit('slam');
+  }
+  s.inspection = false;
+  s.inspected = s.clock.day;
+  return { outcome, taken };
+}
+
+// --- Strange things ------------------------------------------------------------
+
+export function encounterChoices(s) {
+  if (!s.encounter) return [];
+  return Object.entries(ENCOUNTERS[s.encounter]).filter(([, c]) => !c.mate || alive(s.mate)).map(([id, c]) => {
+    const open = c.cost === 'food' ? s.inventory.some((i) => i && isFood(i.id))
+      : c.cost === 'water' ? find(s.inventory, 'water') >= 0
+      : !c.cost || s.body.stamina >= c.cost;
+    return { id, cost: c.cost, open };
+  });
+}
+
+export function resolveEncounter(game, choice) {
+  const s = game.state;
+  if (!encounterChoices(s).some((c) => c.id === choice && c.open)) return null;
+  const { cost, outcomes } = ENCOUNTERS[s.encounter][choice];
+  if (cost === 'food') removeAt(s.inventory, s.inventory.findIndex((i) => i && isFood(i.id)));
+  else if (cost === 'water') removeAt(s.inventory, find(s.inventory, 'water'));
+  else if (cost) s.body.stamina -= cost;
+  let at = createRng(s.seed, 'encounter', s.floor, s.clock.day, choice)() * outcomes.reduce((n, o) => n + o[0], 0);
+  const [, key, fx] = outcomes.find((o) => (at -= o[0]) < 0) ?? outcomes.at(-1);
+  const got = [];
+  for (const id of fx.give ?? []) {
+    if (addItem(s.inventory, id)) got.push(id);
+    else dropAtFeet(s, id);
+  }
+  if (fx.health) s.body.health = Math.max(1, s.body.health + fx.health);
+  if (fx.sick) s.body.sick = Math.min(36, s.body.sick + fx.sick);
+  if (fx.bleed) s.body.injuries.bleed = Math.max(s.body.injuries.bleed, fx.bleed);
+  if (fx.suspicion) s.suspicion = Math.max(0, Math.min(1, s.suspicion + fx.suspicion));
+  if (fx.rep) adjustRep(s, ...fx.rep);
+  if (fx.trust) s.mate.trust = Math.max(0, s.mate.trust + fx.trust);
+  if (fx.pins) {
+    for (const target of ['door']) s.pins[`${s.floor}:${s.room}:${target}`] = { day: s.clock.day, set: [pinOrder(s, target)[0]] };
+  }
+  s.encounter = null;
+  return { key, got, tip: fx.tip ? nextInspection(s) : null };
+}
+
+function dropAtFeet(s, id) {
+  (s.ground[`${s.floor}:${s.room}`] ??= []).push({ id, qty: 1, fresh: ITEMS[id].spoilHours ? 1 : null, x: s.player.x, y: s.player.y });
+}
+
+// Called as time passes: knocks on the door, and whatever else turns up.
+export function tickSchemes(game) {
+  const s = game.state;
+  if (!inCell(s) || s.fight || s.dead || s.inspection || s.encounter) return;
+  const { day, hour } = s.clock;
+  if (inspectionDay(s) && s.inspected < day && hour >= INSPECT.hour && hour < 22) {
+    s.inspection = true;
+    if (s.sleeping) game.wake();
+    game.cancelPath();
+    return game.emit('inspection');
+  }
+  if (day < 2 || s.encounterDay >= day || s.sleeping) return;
+  const rng = createRng(s.seed, 'strange', s.floor, day);
+  if (hour < 8 + rng() * 12) return;
+  s.encounterDay = day;
+  if (!rng.chance(0.55)) return;
+  s.encounter = rng.pick(Object.keys(ENCOUNTERS));
+  game.cancelPath();
+  game.emit('encounter');
+}

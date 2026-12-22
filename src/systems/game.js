@@ -2,7 +2,7 @@
 // reads `state` and listens to events; input arrives as plain intents.
 import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
-import { PRISON_SIZES, tierForFloor } from '../data/floors.js';
+import { PRISON_SIZES, tierForFloor, famine } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
@@ -15,9 +15,10 @@ import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
-import { eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
+import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
+import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
@@ -29,6 +30,8 @@ function rollStashes(seed, floor, size, key = 'stash') {
   const rng = createRng(seed, key);
   const deep = tierForFloor(depthOf(floor, size)).id;
   const scarce = deep === 'lower' || deep === 'abyss';
+  // Nobody at the bottom left anything to eat behind.
+  if (famine(depthOf(floor, size)) > 0.5) return { locker: ['bottle', 'water'], crate: ['stick', 'bottle'], vent: ['medicine', 'pipe'] };
   return {
     locker: ['bottle', 'biscuit', ...(rng.chance(0.5) ? ['water'] : ['bread'])],
     crate: [rng.pick(['can', 'jerky']), 'potato', 'stick', ...(scarce ? ['can'] : [])],
@@ -66,6 +69,16 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     visited: {}, // rooms you have stood in, for the map
     burnt: null, // the last burst that caught you
     raided: [], // taken from your chest while you were out
+    picked: {}, // the day a floor's cell bolt was last picked
+    pins: {}, // lock pins you have set, by floor:object
+    traps: {}, // rat traps set, by floor
+    hides: {}, // hiding places, by floor
+    wireDay: 0,
+    suspicion: 0, // 0..1: how closely the searchers look
+    inspected: 0, // day of the last search
+    inspection: false, // someone is at the door now
+    encounter: null, // something is happening and waits for your answer
+    encounterDay: 0,
     notes: [], // story scraps read this run
     noteSpots: {}, // which note said what
     ended: null,
@@ -384,9 +397,53 @@ export class Game {
     return !this.state.fight;
   }
 
+  do_picklock(target) {
+    startPick(this, target);
+  }
+
+  pushPin(target, pin) {
+    return pushPin(this, target, pin);
+  }
+
+  do_hide() {
+    this.emit('hideOpen');
+  }
+
+  do_setTrap() {
+    setTrap(this);
+  }
+
+  do_checkTrap() {
+    checkTrap(this);
+  }
+
+  do_pull() {
+    pullWire(this);
+  }
+
+  craft(gives) {
+    return craft(this, gives);
+  }
+
+  hidesHere() {
+    return hidesHere(this.state);
+  }
+
+  moveHidden(from, spot) {
+    return moveHidden(this, from, spot);
+  }
+
+  resolveInspection(choice) {
+    return resolveInspection(this, choice);
+  }
+
+  resolveEncounter(choice) {
+    return resolveEncounter(this, choice);
+  }
+
   do_leave() {
     const s = this.state;
-    if (!doorsOpen(s.clock)) return this.emit('message', 'locked');
+    if (!doorsOpen(s.clock) || cellJammed(s)) return this.emit('message', 'locked');
     if (alive(s.mate)) {
       // Walking out on a demand is a refusal, and they may not let you.
       if (s.mate.demand > 0) refuseDemand(this);
@@ -751,6 +808,7 @@ export class Game {
       s.clock.day += 1;
       this.emit('newDay', s.clock.day);
       newDay(this);
+      s.suspicion = Math.max(0, s.suspicion - 0.15);
       const event = eventOn(s);
       if (event) this.emit('floorEvent', event);
     }
@@ -760,7 +818,8 @@ export class Game {
       s.body.lastHarm = 'gas';
     }
     spoil(s.inventory, hours);
-    for (const slots of [s.chest, ...Object.values(s.ground), ...Object.values(s.floors).map((f) => f.chest ?? [])]) spoil(slots, hours);
+    tickSchemes(this);
+    for (const slots of [...Object.values(s.hides).flatMap((h) => Object.values(h.spots)), s.chest, ...Object.values(s.ground), ...Object.values(s.floors).map((f) => f.chest ?? [])]) spoil(slots, hours);
     s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
     if (s.body.health <= 0 && !s.dead) {
       s.dead = { cause: s.body.lastHarm || 'exhaust', days: s.clock.day };

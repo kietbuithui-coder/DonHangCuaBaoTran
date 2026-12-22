@@ -128,3 +128,18 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
   #clock span { font-size: 10px; }
   .chip { padding: 6px 9px; }
 }
+
+/* Locks, crafting, hiding places and the choices you are asked to make. */
+#panel .pins { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+#panel .pins button { min-width: 62px; height: 76px; }
+#panel .pins button.on { background: #5a5126; border-color: var(--lamp); color: var(--lamp); opacity: 1; }
+#panel .thing { width: 40px; height: 40px; vertical-align: middle; }
+#panel .recipes { list-style: none; display: grid; gap: 8px; }
+#panel .recipes li { display: grid; grid-template-columns: 44px 1fr auto; gap: 8px; align-items: center; }
+#panel .recipes small, #panel .spot small, #panel .choices small { display: block; color: var(--muted); font-size: 11px; }
+#panel .spot { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+#panel .spot [data-spot] { width: 118px; }
+#panel .spot .slot { width: 48px; height: 48px; min-width: 0; padding: 2px; position: relative; opacity: 1; }
+#panel .spot .slot.selected { border-color: var(--lamp); }
+#panel .spot .slot i { position: absolute; right: 2px; bottom: 0; font: 700 11px system-ui; }
+#panel .choices { display: grid; gap: 6px; }

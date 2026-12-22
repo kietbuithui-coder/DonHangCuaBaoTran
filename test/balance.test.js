@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ITEMS, isFood } from '../src/data/items.js';
 import { canAdd } from '../src/systems/inventory.js';
+import { countOf, trapsHere, trapReady } from '../src/systems/schemes.js';
 import { createRun, Game, DRIP_HOURS } from '../src/systems/game.js';
 
 const value = (id) => ({ water: 60, dirtyWater: 45, medicine: 40, bottle: 5 })[id] ?? ITEMS[id].hunger ?? 0;
@@ -38,7 +39,7 @@ function act(game) {
   const spoiled = find((i) => i.fresh === 0);
   if (spoiled >= 0 && s.body.hunger > 15) return game.dropSlot(spoiled);
   // The bot never fights or crafts: weapons and scrap would only fill the bag.
-  const junk = find((i) => ['weapon', 'scrap', 'cloth'].includes(ITEMS[i.id].kind));
+  const junk = find((i) => ['weapon', 'scrap', 'cloth'].includes(ITEMS[i.id].kind) && i.id !== 'wire');
   if (junk >= 0) return game.dropSlot(junk);
   if (s.lift.phase === 'docked') {
     const best = s.lift.cargo
@@ -55,16 +56,34 @@ function act(game) {
   if (s.lift.phase === 'away' && (s.clock.hour >= 22 || s.clock.hour < 5)) return game.interact('bed', 'sleep');
 }
 
-function play(seed, floor, days, difficulty = 'standard') {
+// The same bot, also living off the rat hole.
+function hunt(game) {
+  const s = game.state;
+  if (s.inspection) return game.resolveInspection('comply');
+  s.encounter = null;
+  if (s.fight || game.busy || game.pending) return act(game);
+  const traps = trapsHere(s);
+  if (countOf(s, 'ratCooked') && s.body.hunger < 70) return game.useSlot(s.inventory.findIndex((i) => i?.id === 'ratCooked'));
+  if (countOf(s, 'ratMeat')) return game.interact('stove', 'cook');
+  if (countOf(s, 'trap') && traps.length < 3) return game.interact('ratrun', 'setTrap');
+  if (traps.length + countOf(s, 'trap') < 3) {
+    if (countOf(s, 'wire') >= 2) return game.craft('trap');
+    if (s.wireDay !== s.clock.day) return game.interact('bed', 'pull');
+  }
+  if (traps.some((t) => trapReady(s, t))) return game.interact('ratrun', 'checkTrap');
+  act(game);
+}
+
+function play(seed, floor, days, difficulty = 'standard', bot = act) {
   const game = new Game(createRun({ seed, floor, difficulty }));
   for (let i = 0; i < 200000 && !game.state.dead && game.state.clock.day <= days; i++) {
-    act(game);
+    bot(game);
     game.update(0.1);
   }
   return game.state.dead ? game.state.dead.days : days;
 }
 
-const results = (floor, days, difficulty) => Array.from({ length: 12 }, (_, i) => play(`bot${i}`, floor, days, difficulty));
+const results = (floor, days, difficulty, bot) => Array.from({ length: 12 }, (_, i) => play(`bot${i}`, floor, days, difficulty, bot));
 const survivors = (list, days) => list.filter((d) => d >= days).length;
 
 for (const [floor, days, min] of [[10, 30, 11], [40, 30, 11], [70, 20, 10], [95, 10, 7]]) {
@@ -74,6 +93,15 @@ for (const [floor, days, min] of [[10, 30, 11], [40, 30, 11], [70, 20, 10], [95,
     assert.ok(survivors(list, days) >= min, list.join(','));
   });
 }
+
+test('rat traps are what keeps you alive near the bottom', (t) => {
+  const idle = results(99, 30);
+  const hunting = results(99, 30, 'standard', hunt);
+  t.diagnostic(`floor 99 without traps: ${idle.join(', ')}`);
+  t.diagnostic(`floor 99 with traps: ${hunting.join(', ')}`);
+  assert.ok(survivors(idle, 30) <= 2, idle.join(','));
+  assert.ok(survivors(hunting, 30) >= 8, hunting.join(','));
+});
 
 test('the abyss cannot be outlasted forever', (t) => {
   const list = results(99, 60);

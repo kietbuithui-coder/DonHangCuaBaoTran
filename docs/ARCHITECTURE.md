@@ -11,6 +11,7 @@ src/
              reactions (patrols, witnesses, bribes, chasing, the cellmate's foraging)
              story (notes read, open endings)
              puzzle (coded locks: generated from seed, door and failures)
+             schemes (crafting, lockpicking, traps, hiding, searches, strange happenings)
              factions (reputation, turf, people in the rooms, tolls, barter)
   render/    renderer (camera, depth sort, lighting) · room · props (furniture, doors, decor) · character rig · item art
   audio/     synthesised SFX, ambience and mood music

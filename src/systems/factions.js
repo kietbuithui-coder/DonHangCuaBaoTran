@@ -2,6 +2,7 @@
 import { FACTIONS, FACTION_IDS } from '../data/factions.js';
 import { ITEMS, isConsumable, isFood } from '../data/items.js';
 import { createRng } from '../core/rng.js';
+import { famine } from '../data/floors.js';
 import { walkable } from '../data/room.js';
 import { createBody, regenStamina } from './survival.js';
 import { createCharacter } from './character.js';
@@ -32,10 +33,12 @@ export const skimOf = (s) => (standing(s, holderOf(s)) === 'friendly' ? 0 : FACT
 
 function stock(s, faction, key) {
   const rng = createRng(s.seed, 'stock', key);
-  return Array.from({ length: rng.int(2, 4) }, () => {
+  const lack = famine(depthOf(s.floor, s.size));
+  const goods = Array.from({ length: rng.int(2, 4) }, () => {
     const id = rng.weighted(FACTIONS[faction].goods);
     return { id, fresh: ITEMS[id].spoilHours ? 0.5 + rng() * 0.5 : null };
   });
+  return lack ? goods.filter((g) => !isFood(g.id) || !rng.chance(0.7 * lack)) : goods;
 }
 
 function createPerson(s, faction, role, room, n) {

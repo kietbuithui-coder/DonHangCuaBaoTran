@@ -15,7 +15,7 @@ export const OBSTACLES = [
 
 // stand: where the character stands to use it. hit: clickable rectangle on screen.
 export const OBJECTS = {
-  bed: { stand: { x: 378, y: 610 }, face: 'left', hit: { x: 150, y: 470, w: 200, h: 235 }, actions: ['nap', 'sleep', 'tear'] },
+  bed: { stand: { x: 378, y: 610 }, face: 'left', hit: { x: 150, y: 470, w: 200, h: 235 }, actions: ['nap', 'sleep', 'tear', 'pull'] },
   locker: { stand: { x: 300, y: 470 }, face: 'up', hit: { x: 250, y: 175, w: 105, h: 265 }, actions: ['search'] },
   scratches: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 190, w: 170, h: 150 }, actions: ['read'] },
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },
@@ -24,6 +24,8 @@ export const OBJECTS = {
   bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },
   crate: { stand: { x: 480, y: 805 }, face: 'left', hit: { x: 290, y: 715, w: 150, h: 125 }, actions: ['search'] },
   chest: { stand: { x: 625, y: 655 }, face: 'left', hit: { x: 452, y: 576, w: 136, h: 92 }, actions: ['stash'] },
+  hideout: { stand: { x: 725, y: 745 }, face: 'left', hit: { x: 590, y: 715, w: 105, h: 55 }, actions: ['hide'] },
+  ratrun: { stand: { x: 540, y: 500 }, face: 'up', hit: { x: 490, y: 396, w: 100, h: 48 }, actions: ['setTrap', 'checkTrap'] },
   vent: { stand: { x: 1462, y: 775 }, face: 'right', hit: { x: 1490, y: 620, w: 75, h: 150 }, actions: ['search'] },
 };
 

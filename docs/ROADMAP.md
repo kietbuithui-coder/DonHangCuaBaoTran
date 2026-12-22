@@ -33,6 +33,8 @@ Saved with migration.
 - **Phase 7:** endless mode and polish.
 
 ## Known gaps
+- Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
+- Searches are a choice screen, not a person who walks in. Six strange happenings, which will repeat in a long run.
 - Faction people walk in straight lines inside one room and ignore traps; only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Faction people never take from your chest; NPCs still do not deal with each other.
@@ -46,7 +48,7 @@ Saved with migration.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count and best day count.
-- No tools yet. Fights are one against one; only the slat, pipe and shiv exist.
+- Fights are one against one.
 - Fleeing a cellmate means keeping your distance inside the cell.
 - Fight tuning comes from simulated players only; it has not been felt by a human.
 - No NPC-to-NPC relationships. No personal goals or deception in dialogue.

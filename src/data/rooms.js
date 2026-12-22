@@ -24,6 +24,11 @@ export const PROPS = {
   debris: { w: 170, h: 70, action: 'search', loot: [0, 2], table: { tin: 3, cloth: 3, stick: 2, bottle: 3, mystery: 1 } },
   gurney: { w: 200, h: 100, action: 'nap' },
   hatch: { w: 160, h: 60, action: 'climbDown' },
+  breaker: { wall: true, w: 150, h: 190, action: 'power' },
+  cabinet: { wall: true, w: 130, h: 200, action: 'search', loot: [1, 2], table: { cloth: 2, stick: 2, pipe: 1, can: 2, medicine: 1 } },
+  files: { wall: true, w: 180, h: 220, action: 'search', loot: [1, 2], table: { medicine: 3, ration: 3, cloth: 2, can: 2 } },
+  bunk: { w: 200, h: 130, action: 'search', loot: [0, 2], table: { cloth: 4, biscuit: 2, bread: 2, tin: 1, medicine: 1 } },
+  counter: { w: 200, h: 100, action: 'search', loot: [1, 3], table: { rice: 3, beans: 3, potato: 3, meat: 2, fish: 1, egg: 2, tin: 1 } },
 };
 
 export const ROOM_TYPES = {
@@ -35,6 +40,19 @@ export const ROOM_TYPES = {
   workshop: { wall: ['toolrack', 'lockers'], floor: ['table', 'debris'] },
   technical: { wall: ['ladder', 'toolrack'], floor: ['hatch', 'barrels'] },
   secret: { wall: ['shelf'], floor: ['crates', 'gurney'] },
+  gallery: { wall: [], floor: ['debris'] },
+  generator: { wall: ['breaker'], floor: ['barrels'] },
+  guardpost: { wall: ['cabinet'], floor: ['table'] },
+  archive: { wall: ['files', 'files'], floor: ['crates', 'table'] },
+  dormitory: { wall: ['lockers'], floor: ['bunk', 'bunk', 'debris'] },
+  kitchen: { wall: ['shelf', 'sink'], floor: ['counter', 'barrels'] },
 };
 
 export const VARIANTS = ['dark', 'flooded', 'foul', 'ransacked', 'cache'];
+
+// Where a burst can come up through the floor, well clear of the doorways.
+export const HAZARD_SPOTS = [{ x: 640, y: 640 }, { x: 960, y: 700 }, { x: 800, y: 790 }];
+export const HAZARDS = {
+  steam: { period: 3.6, warn: 0.8, burst: 1.3, damage: 7 }, // on a rhythm: watch, then go
+  shock: { period: 2.6, warn: 0.6, burst: 1.0, damage: 9 }, // only while the floor has power
+};

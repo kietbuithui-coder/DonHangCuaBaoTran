@@ -4,7 +4,7 @@ import { createSaveStore } from './core/save.js';
 import { Input } from './core/input.js';
 import { STRINGS } from './data/strings.js';
 import { liftSlotPos } from './data/room.js';
-import { roomOf, inCell, actionsOf, doorsOpen } from './systems/floorgen.js';
+import { roomOf, inCell, actionsOf, doorsOpen, floorPlan } from './systems/floorgen.js';
 import { Renderer } from './render/renderer.js';
 import { Audio } from './audio/audio.js';
 import { Hud } from './ui/hud.js';
@@ -40,6 +40,7 @@ const hud = new Hud({
   onBandage: (i) => game.bandage(i),
   onCraft: () => game.craftShiv(),
   onSettings: () => toggleSettings(),
+  onMap: () => toggleMap(),
 });
 
 function applySettings() {
@@ -64,6 +65,9 @@ function onEvent(type, data) {
     case 'drop': audio.play('drop'); save(); break;
     case 'moved': audio.play('pickup'); save(); break;
     case 'chestOpen': hud.chestOpen = true; hud.selected = null; audio.play('door'); break;
+    case 'burn': hud.toast(msg[`burn_${data}`]); audio.play('slam'); break;
+    case 'floorEvent': hud.toast(msg[data]); audio.play('bell'); break;
+    case 'taken': audio.play('pickup'); break;
     case 'puzzle': showPuzzle(data); break;
     case 'note':
       audio.play('ui');
@@ -216,6 +220,13 @@ function showPuzzle(id, note = '') {
   });
 }
 
+function toggleMap() {
+  const s = game.state;
+  if (menus.isOpen()) return menus.closeMenu();
+  if (s.dead || s.ended || inCell(s)) return;
+  menus.openMap({ T: T(), state: s, rooms: floorPlan(s.seed, s.floor, s.size), onClose: menus.closeMenu });
+}
+
 // The thing the player is standing next to, if any.
 function nearby() {
   const { player, lift, mate } = game.state;
@@ -361,7 +372,10 @@ const input = new Input(canvasEl, {
     const hit = renderer.pick(game.state, p);
     if (game.state.fight) {
       // Click them to strike; click the floor to move.
-      return hit?.kind === 'mate' || hit?.kind === 'person' ? game.fightMove('light') : game.goToInFight(p);
+      if (hit?.kind === 'mate' || hit?.kind === 'person') return game.fightMove('light');
+      // A door is a way out of a fight with a stranger.
+      if (hit?.kind === 'object' && game.flee(hit.id)) return;
+      return game.goToInFight(p);
     }
     if (hit?.kind === 'cargo') return game.interact('lift', hit.slot);
     if (hit?.kind === 'mate') {
@@ -380,6 +394,7 @@ const input = new Input(canvasEl, {
     game.goTo(hit?.kind === 'lift' ? { x: p.x, y: 470 } : p);
   },
   key: (code) => {
+    if (code === 'KeyM') return toggleMap();
     if (code === 'Escape') {
       if (hud.chestOpen) return (hud.chestOpen = false);
       return toggleSettings();

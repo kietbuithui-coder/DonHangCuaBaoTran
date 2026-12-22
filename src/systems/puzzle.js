@@ -66,7 +66,39 @@ function lights(rng, depth) {
   return { kind: 'lights', start, limit: presses + 3, answer };
 }
 
-const KINDS = { code, sequence, lights };
+// Put the marks in order from what is said about them; the clues leave exactly one arrangement.
+export const MARKS = ['●', '▲', '■', '★', '◆'];
+const permutations = (items) => (items.length < 2 ? [items.join('')] : items.flatMap((x, i) => permutations(items.filter((_, j) => j !== i)).map((rest) => x + rest)));
+export const holds = (order, { type, a, b, at }) =>
+  type === 'before' ? order.indexOf(a) < order.indexOf(b) : type === 'beside' ? Math.abs(order.indexOf(a) - order.indexOf(b)) === 1 : order[at] !== a;
+export const arrangements = (marks, clues) => permutations(marks).filter((o) => clues.every((c) => holds(o, c)));
+
+function order(rng, depth) {
+  const marks = MARKS.slice(0, depth > 50 ? 5 : 4);
+  const all = permutations(marks);
+  const answer = rng.pick(all);
+  let left = all;
+  const clues = [];
+  while (left.length > 1) {
+    const type = rng.pick(['before', 'beside', 'not']);
+    const a = rng.pick(marks);
+    const b = rng.pick(marks.filter((m) => m !== a));
+    const clue = type === 'not' ? { type, a, at: rng.int(0, marks.length - 1) } : { type, a, b };
+    if (!holds(answer, clue)) continue;
+    const next = left.filter((o) => holds(o, clue));
+    if (next.length === left.length) continue;
+    clues.push(clue);
+    left = next;
+  }
+  // Drop whatever turned out to be redundant, so every line left matters.
+  for (let i = clues.length - 1; i >= 0; i--) {
+    const rest = clues.filter((_, j) => j !== i);
+    if (arrangements(marks, rest).length === 1) clues.splice(i, 1);
+  }
+  return { kind: 'order', marks, clues, answer };
+}
+
+const KINDS = { code, sequence, lights, order };
 export const PUZZLE_KINDS = Object.keys(KINDS);
 
 export const makePuzzle = (kind, seed, key, round, depth) => KINDS[kind](createRng(seed, 'puzzle', key, round), depth);

@@ -59,6 +59,13 @@ export function openDeath({ T, state, meta, onNewRun }) {
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
 }
 
+// Drawn rather than typed: not every device has these shapes in its font.
+const SHAPES = {
+  '●': '<circle cx="12" cy="12" r="9"/>', '▲': '<path d="M12 3l10 18H2z"/>', '■': '<rect x="4" y="4" width="16" height="16"/>',
+  '★': '<path d="M12 2l3 7h7l-5.500 4.500L18.500 21 12 16.500 5.500 21l2-7.500L2 9h7z"/>', '◆': '<path d="M12 2l9 10-9 10-9-10z"/>',
+};
+const shape = (m) => `<svg class="glyph" viewBox="0 0 24 24" role="img" aria-label="${m}">${SHAPES[m]}</svg>`;
+
 // A coded lock. The game is paused while you think.
 export function openPuzzle({ T, puzzle, note, onAnswer, onPress, onClose }) {
   const u = T.puzzle;
@@ -70,19 +77,31 @@ export function openPuzzle({ T, puzzle, note, onAnswer, onPress, onClose }) {
     code: () => `<ul class="clues">${puzzle.clues.map(clue).join('')}</ul>`,
     sequence: () => `<div class="big">${puzzle.terms.join(', ')}, ?</div>`,
     lights: () => `<div class="breakers">${puzzle.lights.map((on, i) => `<button type="button" data-cell="${i}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '●' : '○'}</button>`).join('')}</div>`,
+    order: () => `<ul class="clues">${puzzle.clues.map((c) => `<li><span>${c.type === 'not' ? u.not(shape(c.a), c.at + 1) : u[c.type](shape(c.a), shape(c.b))}</span></li>`).join('')}</ul>
+      <output id="picked">${Array(puzzle.marks.length).fill('·').join(' ')}</output>
+      <div class="marks">${puzzle.marks.map((m) => `<button type="button" data-mark="${m}">${shape(m)}</button>`).join('')}<button type="button" data-mark="">${u.clear}</button></div>`,
   }[puzzle.kind]();
-  const typed = puzzle.kind !== 'lights';
+  const typed = puzzle.kind === 'code' || puzzle.kind === 'sequence';
   panel().innerHTML = `
     <h1>${u[puzzle.kind]}</h1>
     <p>${u[`${puzzle.kind}Help`]}</p>
     ${body}
-    ${typed ? `<input id="answer" inputmode="numeric" autocomplete="off" maxlength="${puzzle.length ?? 8}" aria-label="${u[puzzle.kind]}">` : `<p>${u.presses}: ${puzzle.limit - puzzle.used}</p>`}
+    ${typed ? `<input id="answer" inputmode="numeric" autocomplete="off" maxlength="${puzzle.length ?? 8}" aria-label="${u[puzzle.kind]}">` : puzzle.kind === 'lights' ? `<p>${u.presses}: ${puzzle.limit - puzzle.used}</p>` : ''}
     ${note ? `<p class="alarm" role="alert">${note}</p>` : ''}
     <p>${u.tries}: ${puzzle.left} · ${u.warn}</p>
     <div class="row"><button type="button" id="leave">${u.leave}</button>${typed ? `<button type="button" id="submit">${u.submit}</button>` : ''}</div>`;
   overlay().hidden = false;
   panel().querySelector('#leave').addEventListener('click', onClose);
   for (const b of panel().querySelectorAll('[data-cell]')) b.addEventListener('click', () => onPress(Number(b.dataset.cell)));
+  let picked = '';
+  for (const b of panel().querySelectorAll('[data-mark]')) {
+    b.addEventListener('click', () => {
+      const mark = b.dataset.mark;
+      picked = mark ? (picked.includes(mark) ? picked : picked + mark) : '';
+      panel().querySelector('#picked').innerHTML = puzzle.marks.map((_, i) => (picked[i] ? shape(picked[i]) : '·')).join(' ');
+      if (picked.length === puzzle.marks.length) onAnswer(picked);
+    });
+  }
   if (!typed) return;
   const input = panel().querySelector('#answer');
   const send = () => input.value.trim() && onAnswer(input.value);
@@ -124,4 +143,50 @@ export function openEnding({ T, lang, state, onNewRun }) {
     <div class="row"><button type="button" id="new-run">${T.ui.newRun}</button></div>`;
   overlay().hidden = false;
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
+}
+
+// Only what you have seen: rooms you stood in, and the doors leading out of them.
+export function openMap({ T, state, rooms, onClose }) {
+  const u = T.map;
+  const seen = (id) => id === 'corridor' || state.visited[`${state.floor}:${id}`];
+  const lockOf = (from, id, o) => {
+    if (o.cellDoor) return '';
+    if (o.power) return state.power[state.floor] ? '' : u.locks.power;
+    if (!o.locked || state.opened[`${state.floor}:${from}:${id}`]) return '';
+    return u.locks[o.puzzle ? 'puzzle' : o.card ? 'card' : 'locked'];
+  };
+  // A room is on the map if you have been in it, or it lies on the way to one you have.
+  const parent = { corridor: null };
+  const queue = ['corridor'];
+  for (const id of queue) {
+    for (const o of Object.values(rooms[id].objects)) {
+      if (o.kind !== 'door' || !rooms[o.to] || o.to in parent) continue;
+      parent[o.to] = id;
+      queue.push(o.to);
+    }
+  }
+  const known = new Set();
+  for (const id of Object.keys(rooms)) if (seen(id)) for (let at = id; at; at = parent[at]) known.add(at);
+  const done = new Set(['cell']);
+  const branch = (id) => {
+    done.add(id);
+    const here = state.room === id ? ` <em>◀ ${u.here}</em>` : '';
+    const children = Object.entries(rooms[id].objects)
+      .filter(([, o]) => o.kind === 'door' && !done.has(o.to))
+      .map(([door, o]) => {
+        const lock = lockOf(id, door, o);
+        const tag = lock ? ` <small>🔒 ${lock}</small>` : '';
+        return known.has(o.to) ? `<li>${branch(o.to)}${tag}</li>` : `<li><span class="dim">${T.room[o.to]} · ${u.unknown}</span>${tag}</li>`;
+      });
+    return `<b>${T.room[id]}</b>${here}${children.length ? `<ul>${children.join('')}</ul>` : ''}`;
+  };
+  const have = ['card', 'fuse'].filter((k) => state.keys[`${state.floor}:${k}`]).map((k) => u[k]);
+  if (state.power[state.floor]) have.push(u.power);
+  panel().innerHTML = `
+    <h1>${u.title} · ${state.floor}</h1>
+    <div class="map">${branch('corridor')}</div>
+    <p>${have.join(' · ')}</p>
+    <div class="row"><button type="button" id="resume">${T.ui.resume}</button></div>`;
+  overlay().hidden = false;
+  panel().querySelector('#resume').addEventListener('click', onClose);
 }

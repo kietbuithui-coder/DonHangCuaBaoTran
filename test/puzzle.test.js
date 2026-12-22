@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
-import { makePuzzle, judge, codes, pressCell, PUZZLE_KINDS } from '../src/systems/puzzle.js';
+import { makePuzzle, judge, codes, pressCell, arrangements, PUZZLE_KINDS } from '../src/systems/puzzle.js';
 import { generateFloor, actionsOf } from '../src/systems/floorgen.js';
 
 test('every code lock has exactly one answer that fits all its clues', () => {
@@ -25,11 +25,18 @@ test('number locks are whole numbers and breaker boards can be solved within the
   }
 });
 
-test('coded locks guard the shaft, a far room and a near room', () => {
+test('every mark lock has exactly one arrangement', () => {
+  for (let n = 0; n < 200; n++) {
+    const p = makePuzzle('order', 's', `k${n}`, 0, n % 100);
+    assert.deepEqual(arrangements(p.marks, p.clues), [p.answer]);
+  }
+});
+
+test('coded locks guard the shaft, the power, a far room and a near room', () => {
   for (let n = 0; n < 100; n++) {
     const plan = generateFloor(`g${n}`, 1 + n, 100);
     const locked = Object.values(plan).flatMap((r) => Object.values(r.objects).filter((o) => o.puzzle));
-    assert.equal(locked.length, 3);
+    assert.equal(locked.length, 4);
     assert.deepEqual(locked.map((o) => o.puzzle).sort(), [...PUZZLE_KINDS].sort());
     assert.ok(locked.some((o) => o.to === 'technical'));
     assert.equal(locked.filter((o) => plan[o.to].vault).length, 2);
@@ -41,7 +48,8 @@ function atLock(kind) {
   for (let n = 0; ; n++) {
     const game = new Game(createRun({ seed: `lock${n}`, floor: 30 }));
     const s = game.state;
-    for (const room of ['corridor', 'common']) {
+    s.kills = 0;
+    for (const room of ['corridor', 'common', 'gallery']) {
       s.room = room;
       const found = Object.entries(generateFloor(s.seed, 30, 100)[room].objects).find(([, o]) => o.puzzle === kind);
       if (!found) continue;

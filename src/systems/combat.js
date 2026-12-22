@@ -46,6 +46,7 @@ export function startFight(game, by, person = null) {
 }
 
 export function endFight(game, how) {
+  // (also used when you get out of the room)
   if (!game.state.fight) return;
   game.state.fight = null;
   game.emit('fightEnd', how);

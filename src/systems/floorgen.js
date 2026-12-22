@@ -1,7 +1,7 @@
 // Seeded floor layout: cell -> corridor -> rooms. The layout is never stored; it is rebuilt
 // from (seed, floor, size). Only what you change (loot taken, locks forced) goes in the save.
 import { createRng } from '../core/rng.js';
-import { PROPS, ROOM_TYPES, VARIANTS, WALL_X, FLOOR_SPOTS, DOORS_OPEN } from '../data/rooms.js';
+import { PROPS, ROOM_TYPES, VARIANTS, WALL_X, FLOOR_SPOTS, DOORS_OPEN, HAZARD_SPOTS, HAZARDS } from '../data/rooms.js';
 import { CELL_ROOM } from '../data/room.js';
 import { PUZZLE_KINDS } from './puzzle.js';
 
@@ -74,11 +74,49 @@ export function generateFloor(seed, floor, size = 100) {
   host.objects.door1 = wallDoor(1, 'secret', { locked: true, grate: true });
   make('secret', 'secret').objects.door0 = wallDoor(3, host.id);
 
+  // Beyond a near room runs a back gallery: the power, the guard post and what the power keeps shut.
+  // The deeper the floor, the further the gallery goes.
+  const level = depth > 66 ? 3 : depth > 33 ? 2 : 1;
+  const link = (from, slot, to, extra) => {
+    rooms[from].objects[`door${slot}`] = wallDoor(slot, to, extra);
+  };
+  const vaultAt = createRng(seed, 'locks', floor, size).pick(near);
+  const gate = near.find((t) => t !== vaultAt);
+  make('gallery', 'gallery').objects.door0 = wallDoor(0, gate);
+  // In the leftmost slot of the near room; that room's own door back is at the right.
+  rooms[gate].objects.door2 = wallDoor(0, 'gallery');
+  const branch = (parent, slot, id, extra) => {
+    make(id, id).objects.door0 = wallDoor(3, parent);
+    link(parent, slot, id, extra);
+  };
+  branch('gallery', 1, 'generator', { locked: true, puzzle: 'order' });
+  branch('gallery', 2, 'guardpost', { locked: true, card: true });
+  branch('gallery', 3, 'archive', { power: true });
+  if (level >= 2) branch('guardpost', 1, 'dormitory');
+  if (level >= 3) branch('dormitory', 1, 'kitchen');
+
   for (const room of Object.values(rooms)) addProps(room, rng);
+
+  // The guard's card is hidden somewhere you can already reach; the fuse sits in the guard post.
+  const spots = ['common', ...near, far].flatMap((id) => Object.values(rooms[id].objects).filter((o) => o.actions[0] === 'search'));
+  createRng(seed, 'card', floor, size).pick(spots).holds = 'card';
+  Object.values(rooms.guardpost.objects).find((o) => o.kind === 'cabinet').holds = 'fuse';
+
+  for (const room of Object.values(rooms)) room.hazards = [];
+  const traps = createRng(seed, 'traps', floor, size);
+  const trap = (id, type, at) => rooms[id]?.hazards.push({ type, ...HAZARD_SPOTS[at], offset: traps() * HAZARDS[type].period });
+  trap('generator', 'steam', 0);
+  trap('gallery', 'shock', 1);
+  if (level >= 2) trap('gallery', 'steam', 0);
+  if (level >= 3) {
+    trap('dormitory', 'steam', 1);
+    trap('kitchen', 'steam', 2);
+    trap('gallery', 'shock', 2);
+  }
 
   // The rooms worth having sit behind coded locks. Its own stream, so layouts stay as they were.
   const locks = createRng(seed, 'locks', floor, size);
-  const kinds = [...PUZZLE_KINDS];
+  const kinds = PUZZLE_KINDS.filter((k) => k !== 'order');
   kinds.sort(() => locks() - 0.5);
   const vault = locks.pick(near);
   [['common', 'technical'], ['common', far], ['corridor', vault]].forEach(([from, to], i) => {
@@ -86,6 +124,7 @@ export function generateFloor(seed, floor, size = 100) {
     Object.assign(door, { locked: true, puzzle: kinds[i] });
     if (to !== 'technical') rooms[to].vault = true; // and hold more
   });
+  rooms.archive.vault = true;
   // A scrap of paper lies wherever it took effort to get in.
   for (const room of Object.values(rooms)) {
     if (!room.vault && room.id !== 'secret') continue;
@@ -111,11 +150,12 @@ export const isLocked = (s, id) => {
   const o = roomOf(s).objects[id];
   if (!o) return false;
   if (o.cellDoor) return !doorsOpen(s.clock);
+  if (o.power) return !s.power[s.floor];
   return !!o.locked && !s.opened[objectKey(s, id)];
 };
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
-  if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : 'pry'] : ['enter'];
+  if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.
   if (o.kind === 'ladder' && s.floor <= 1) return ['exit'];
   if (o.kind === 'hatch' && s.floor >= s.size) return ['delve'];
@@ -136,4 +176,20 @@ export function lootOf(s, id) {
   if (room.variant === 'ransacked') n -= 1;
   if (depth > 55 && rng.chance(depth > 85 ? 0.5 : 0.25)) n -= 1;
   return Array.from({ length: Math.max(0, n) }, () => rng.weighted(def.table));
+}
+
+// What is going on on this floor today. The first day is always quiet.
+export function eventOn(s) {
+  if (s.clock.day < 2) return null;
+  const rng = createRng(s.seed, 'event', s.floor, s.clock.day);
+  return rng.chance(0.45) ? rng.pick(['blackout', 'tension', 'truce']) : null;
+}
+export const isDark = (s) => !inCell(s) && (roomOf(s).variant === 'dark' || eventOn(s) === 'blackout');
+
+// A trap's state this instant: null (quiet), 'warn' or 'burst'.
+export function hazardState(s, h) {
+  if (h.type === 'shock' && !s.power[s.floor]) return null;
+  const { period, warn, burst } = HAZARDS[h.type];
+  const at = (s.time + h.offset) % period;
+  return at < warn ? 'warn' : at < warn + burst ? 'burst' : null;
 }

@@ -20,7 +20,7 @@ test('both languages tell the whole story and every ending', () => {
 test('notes lie behind locks, can be reached, and tell the story in order', () => {
   for (let n = 0; n < 100; n++) {
     const rooms = Object.values(generateFloor(`n${n}`, 1 + n, 100)).filter((r) => r.objects.note);
-    assert.equal(rooms.length, 3);
+    assert.equal(rooms.length, 4);
     for (const r of rooms) assert.ok(walkable(r.objects.note.stand.x, r.objects.note.stand.y, r), `n${n} ${r.id}`);
   }
   const s = createRun({ seed: 'n' });

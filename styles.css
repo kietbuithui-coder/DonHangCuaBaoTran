@@ -112,3 +112,19 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 #panel details p { margin-top: 8px; }
 #panel details .scrap { font-size: 14px; }
 #panel button:disabled { opacity: .5; cursor: default; font-size: 13px; }
+#panel .map ul { list-style: none; margin-left: 8px; padding-left: 12px; border-left: 1px solid var(--line); display: grid; gap: 4px; margin-top: 4px; }
+#panel .map em { color: var(--lamp); font-style: normal; font-size: 12px; }
+#panel .map small, #panel .map .dim { color: var(--muted); font-size: 12px; }
+#panel .marks { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+#panel .marks button { min-width: 52px; height: 52px; font-size: 24px; }
+#panel .marks button[data-mark=""] { font-size: 13px; }
+#panel #picked { display: block; text-align: center; font-size: 30px; letter-spacing: .15em; }
+#clock span.event { display: block; color: #e8a070; }
+#panel .glyph { width: 1.25em; height: 1.25em; fill: var(--lamp); vertical-align: middle; }
+#panel .marks .glyph { width: 28px; height: 28px; }
+#panel .clues li span { font-size: 14px; color: var(--text); }
+@media (max-width: 640px) {
+  #clock { max-width: calc(100vw - 265px); padding: 5px 8px; }
+  #clock span { font-size: 10px; }
+  .chip { padding: 6px 9px; }
+}

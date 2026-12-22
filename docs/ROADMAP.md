@@ -25,17 +25,23 @@ Saved with migration from Phase 5.
 Phase 6 (basic version): ten story scraps, an exit on floor 1 and a way into the bottom, seven endings, journal, endings
 remembered across runs. Saved with migration.
 
+Expansion (see EXPANSION_PROMPT.md): back gallery with generator, guard post, archive, dormitory and kitchen; card/fuse/power
+chain; a fourth puzzle; steam and shock traps; daily floor events; map; people who pace and react; fleeing fights.
+Saved with migration.
+
 ## Next
 - **Phase 7:** endless mode and polish.
 
 ## Known gaps
-- Nobody else touches your chest or things on the floor: the cellmate never steals from them yet.
+- Faction people walk in straight lines inside one room and ignore traps; only one of them can chase you, one room at a time.
+- The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
+- Faction people never take from your chest; NPCs still do not deal with each other.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
 - No riot or event rooms.
-- Faction people stand in place: they do not patrol, follow you, or deal with each other. There are no quests or joining a faction.
+- Faction people do not deal with each other. There are no quests or joining a faction.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- You cannot leave the room during a fight with a faction member; end it by winning, talking it down or surrendering.
+- Fleeing a faction fight is by clicking an open door; there is no keyboard shortcut for it.
 - The cellmate never leaves the cell.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.

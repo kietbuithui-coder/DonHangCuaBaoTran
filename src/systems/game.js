@@ -6,6 +6,8 @@ import { PRISON_SIZES, tierForFloor } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
+import { HAZARDS } from '../data/rooms.js';
+import { witness, forage, flee } from './reactions.js';
 import { readNote, endingsAt } from './story.js';
 import { makePuzzle, pressCell, TRIES_PER_CODE } from './puzzle.js';
 import { createBody, tickBody, regenStamina, moveFactor, actionFactor } from './survival.js';
@@ -13,7 +15,7 @@ import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
-import { roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
+import { eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickFight, fightMove } from './combat.js';
@@ -57,6 +59,13 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     chest: createChest(), // this cell's storage
     ground: {}, // things left lying, by floor:room
     puzzles: {}, // coded locks you have tried, by floor:room:door
+    time: 0, // seconds played, for anything on a rhythm
+    keys: {}, // cards and fuses found, by floor:name
+    fuses: {}, // floors whose breaker has its fuse
+    power: {}, // floors with the lights of the back rooms on
+    visited: {}, // rooms you have stood in, for the map
+    burnt: null, // the last burst that caught you
+    raided: [], // taken from your chest while you were out
     notes: [], // story scraps read this run
     noteSpots: {}, // which note said what
     ended: null,
@@ -289,9 +298,11 @@ export class Game {
     const own = inCell(s);
     const stash = own ? s.stashes[target] : lootOf(s, target);
     if (!own) s.loot[objectKey(s, target)] = stash; // opened, even if there is nothing in it
-    if (!stash.length) return this.emit('message', 'empty');
+    const holds = own ? null : roomOf(s).objects[target].holds;
+    const prize = holds && !s.keys[`${s.floor}:${holds}`] ? holds : null;
+    if (!stash.length && !prize) return this.emit('message', 'empty');
     if (!this.spend(target === 'vent' ? 30 : 10)) return;
-    const slow = roomOf(s).variant === 'dark' ? 1.7 : 1;
+    const slow = isDark(s) ? 1.7 : 1;
     this.startAction(target === 'vent' ? 'pry' : 'search', (target === 'vent' ? 3.5 : 1.8) * slow, () => {
       const found = [];
       // What does not fit stays hidden for later.
@@ -301,6 +312,50 @@ export class Game {
       }
       if (found.length) this.emit('found', found);
       if (stash.length) this.emit('message', 'full');
+      if (prize) {
+        s.keys[`${s.floor}:${prize}`] = true;
+        this.emit('message', `got_${prize}`);
+      }
+      if (!own) witness(this);
+    });
+  }
+
+  do_swipe(target) {
+    const s = this.state;
+    if (!s.keys[`${s.floor}:card`]) return this.emit('message', 'needCard');
+    s.opened[objectKey(s, target)] = true;
+    this.emit('unlocked');
+  }
+
+  do_check() {
+    this.emit('message', 'needPower');
+  }
+
+  // The breaker: it wants a fuse once, then it can be thrown both ways.
+  do_power() {
+    const s = this.state;
+    if (!s.fuses[s.floor]) {
+      if (!s.keys[`${s.floor}:fuse`]) return this.emit('message', 'needFuse');
+      s.fuses[s.floor] = true;
+    }
+    s.power[s.floor] = !s.power[s.floor];
+    this.emit('message', s.power[s.floor] ? 'powerOn' : 'powerOff');
+    this.emit('unlocked');
+  }
+
+  // Standing on a trap when it goes off.
+  checkHazards() {
+    const s = this.state;
+    if (inCell(s)) return;
+    const p = s.player;
+    roomOf(s).hazards.forEach((h, i) => {
+      if (hazardState(s, h) !== 'burst' || Math.abs(p.x - h.x) > 58 || Math.abs(p.y - h.y) > 32) return;
+      const burst = `${s.floor}:${s.room}:${i}:${Math.floor((s.time + h.offset) / HAZARDS[h.type].period)}`;
+      if (s.burnt === burst) return;
+      s.burnt = burst;
+      s.body.health = Math.max(0, s.body.health - HAZARDS[h.type].damage);
+      s.body.lastHarm = h.type;
+      this.emit('burn', h.type);
     });
   }
 
@@ -310,15 +365,18 @@ export class Game {
     const s = this.state;
     const from = s.room;
     s.room = to;
+    if (to !== 'cell') s.visited[`${s.floor}:${to}`] = true;
     const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
     this.cancelPath();
     this.emit('enterRoom', to);
     if (to !== 'cell') greet(this);
+    else for (const id of s.raided.splice(0)) this.emit('stolen', id);
   }
 
   // Walking away from someone collecting a toll is a refusal. False if they stop you.
   walkOut() {
+    if (this.state.fight?.npc) flee(this);
     for (const p of peopleHere(this.state)) {
       p.offer = null;
       if (p.demand > 0) refuseToll(this, p);
@@ -336,6 +394,16 @@ export class Game {
       if (s.fight) return;
     }
     this.goRoom('corridor');
+  }
+
+  // Make for a door while someone is swinging at you.
+  flee(target) {
+    const s = this.state;
+    const door = roomOf(s).objects[target];
+    if (!s.fight?.npc || s.dead || door?.kind !== 'door' || door.cellDoor || actionsOf(s, target)[0] !== 'enter') return false;
+    this.path = findPath(s.player, door.stand, roomOf(s));
+    this.pending = () => s.fight && this.do_enter(target);
+    return true;
   }
 
   do_enter(target) {
@@ -400,6 +468,7 @@ export class Game {
     const [door] = Object.entries(plan.common.objects).find(([, o]) => o.to === 'technical');
     s.opened[`${floor}:common:${door}`] = true;
     s.room = 'technical';
+    s.visited[`${floor}:technical`] = true;
     const landing = Object.values(plan.technical.objects).find((o) => o.kind === (down ? 'ladder' : 'hatch'));
     Object.assign(s.player, { x: landing.stand.x, y: landing.stand.y + 6, face: 'down', moving: false });
     this.cancelPath();
@@ -674,12 +743,16 @@ export class Game {
   // Advance game-time effects shared by waking and sleeping.
   passTime(hours, asleep) {
     const s = this.state;
+    const hourBefore = Math.floor(s.clock.hour);
     s.clock.hour += hours;
+    if (Math.floor(s.clock.hour) !== hourBefore) forage(this);
     while (s.clock.hour >= 24) {
       s.clock.hour -= 24;
       s.clock.day += 1;
       this.emit('newDay', s.clock.day);
       newDay(this);
+      const event = eventOn(s);
+      if (event) this.emit('floorEvent', event);
     }
     tickBody(s.body, hours, { asleep, drain: DIFFICULTY[s.difficulty].drain });
     if (roomOf(s).variant === 'foul') {
@@ -704,6 +777,8 @@ export class Game {
   update(seconds, input = { dx: 0, dy: 0, run: false }) {
     const s = this.state;
     if (s.dead || s.ended) return;
+    s.time += seconds;
+    this.checkHazards();
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {

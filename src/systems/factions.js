@@ -8,8 +8,9 @@ import { createCharacter } from './character.js';
 import { PERSONALITIES } from '../data/cellmates.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
 import { worth } from './cellmate.js';
-import { floorPlan, depthOf, inCell } from './floorgen.js';
+import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
+import { behave, chasers, hearNews } from './reactions.js';
 
 export const TOLL_SECONDS = 10;
 const clamp = (v) => Math.max(-100, Math.min(100, v));
@@ -255,11 +256,16 @@ export function greet(game) {
     if (p.state !== 'idle') continue;
     const mood = standing(s, p.faction);
     p.offer = null;
-    if (mood === 'hostile' && p.traits.aggression > 0.4) {
+    const truce = eventOn(s) === 'truce';
+    if (!truce && hearNews(game, p)) {
+      if (s.fight) return;
+      continue;
+    }
+    if (!truce && mood === 'hostile' && p.traits.aggression > 0.4) {
       speak(game, p, 'hostile');
       return startFight(game, 'mate', p);
     }
-    if (p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
+    if (!truce && p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
       p.demand = TOLL_SECONDS;
       speak(game, p, 'demand');
     } else if (mood === 'friendly' && p.giftDay < s.clock.day) {
@@ -277,6 +283,7 @@ export function greet(game) {
 // Every frame: stamina, pending demands, facing you.
 export function tickPeople(game, seconds) {
   const s = game.state;
+  chasers(game, seconds);
   for (const p of peopleHere(s)) {
     if (p.state === 'dead') continue;
     const fighting = s.fight?.npc === p.id;
@@ -286,9 +293,7 @@ export function tickPeople(game, seconds) {
       if (p.yieldFor <= 0) p.state = 'idle';
     }
     if (fighting) continue;
-    p.moving = false;
-    if (Math.abs(s.player.x - p.x) > 30) p.face = s.player.x < p.x ? 'left' : 'right';
-    else p.face = s.player.y < p.y ? 'up' : 'down';
+    behave(game, p, seconds);
     if (p.demand > 0 && !s.fight) {
       p.demand -= seconds;
       if (p.demand <= 0) refuseToll(game, p);

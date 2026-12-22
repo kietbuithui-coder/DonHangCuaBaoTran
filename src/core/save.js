@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -34,6 +34,8 @@ const MIGRATIONS = {
   5: (data) => (data.clock ? { ...data, chest: createChest(), ground: {}, puzzles: {} } : data),
   // Phase 6 adds the story.
   6: (data) => (data.clock ? { ...data, notes: [], noteSpots: {}, ended: null } : data),
+  // Floors gained back rooms, power, traps and a map.
+  7: (data) => (data.clock ? { ...data, time: 0, keys: {}, fuses: {}, power: {}, visited: {}, burnt: null, raided: [] } : data),
 };
 
 const memory = () => {

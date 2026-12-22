@@ -74,6 +74,8 @@ export const FACTION_LINES = {
     any: {
       meet: ['Mặt mới à.'], idle: ['Sống được tới giờ là giỏi.'], demand: ['Đi qua thì phải nộp.'], paid: ['Được. Đi đi.'], refused: ['Nhớ mặt mày rồi.'],
       hostile: ['Mày không được chào đón.'], thanks: ['Ghi nhận.'], offer: ['Cái này, đổi cái kia.'], deal: ['Xong.'], noDeal: ['Chừng đó không đủ.'], yield: ['Thôi! Tao chịu.'], gift: ['Cầm lấy. Người nhà cả.'],
+      caught: ['Ê. Đồ đó có chủ.'], thief: ['Ăn cắp trước mặt tao?'], weapon: ['Cất cái đó đi.'], grateful: ['…Cái này của tao nhé. Cảm ơn.'], heal: ['Đứng yên, để tao buộc lại.'],
+      afraid: ['Tao nghe rồi… đừng giết tao. Cầm đi.'], avenge: ['Mày là đứa giết người. Lại đây.'], heard: ['Người ta đang đồn về mày.'], chase: ['Chạy đi đâu!'],
     },
     gatherers: { meet: ['Cái gì trong túi đó?'], idle: ['Ai nhanh thì no.', 'Mâm trên mang xuống, tao nhặt trước.'], demand: ['Hành lang của bọn tao. Nộp đồ ăn.'] },
     council: { meet: ['Tên, tầng, khẩu phần.'], idle: ['Chia đều thì còn sống. Chia đều theo sổ của bọn tao.'], demand: ['Đóng góp khẩu phần. Theo lệ.'] },
@@ -85,6 +87,8 @@ export const FACTION_LINES = {
     any: {
       meet: ['A new face.'], idle: ['Still breathing. Good for you.'], demand: ['You pass, you pay.'], paid: ['Fine. Go.'], refused: ['I’ll remember your face.'],
       hostile: ['You’re not welcome.'], thanks: ['Noted.'], offer: ['This for that.'], deal: ['Done.'], noDeal: ['Not for that much.'], yield: ['Enough! I’m done.'], gift: ['Take it. You’re one of ours.'],
+      caught: ['Hey. That has an owner.'], thief: ['Stealing right in front of me?'], weapon: ['Put that away.'], grateful: ['…Mine now. Thanks.'], heal: ['Hold still, let me tie that.'],
+      afraid: ['I heard… don’t kill me. Take it.'], avenge: ['You killer. Come here.'], heard: ['People are talking about you.'], chase: ['Where are you running!'],
     },
     gatherers: { meet: ['What’s in the bag?'], idle: ['Fast ones eat.', 'Whatever comes down, I get first.'], demand: ['Our corridor. Hand over food.'] },
     council: { meet: ['Name, floor, ration.'], idle: ['Fair shares keep us alive. Fair by our ledger.'], demand: ['Your ration due. It’s the rule.'] },

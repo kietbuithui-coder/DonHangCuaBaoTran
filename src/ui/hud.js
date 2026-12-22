@@ -1,6 +1,7 @@
 // DOM HUD: four bars, clock, bag grid, one item card, contextual action buttons.
 import { ITEMS, isConsumable } from '../data/items.js';
 import { INVENTORY } from '../data/config.js';
+import { eventOn, inCell } from '../systems/floorgen.js';
 import { totalWeight } from '../systems/inventory.js';
 import { staminaCap } from '../systems/survival.js';
 import { itemIcon } from '../render/items.js';
@@ -23,7 +24,7 @@ const INJURY = {
 const GEAR = svg('<path d="M10 2h4l.5 3 2 1 2.800-1.500 2 3.500-2.300 2v3l2.300 2-2 3.500-2.800-1.500-2 1-.5 3h-4l-.5-3-2-1-2.800 1.500-2-3.500 2.300-2v-3l-2.300-2 2-3.500 2.800 1.500 2-1zm2 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>', '#e9e3c9');
 
 export class Hud {
-  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings, onMove, onThrow }) {
+  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings, onMove, onThrow, onMap }) {
     Object.assign(this, { t, onUse, onDrop, onEquip, onBandage, onCraft, onMove, onThrow });
     this.chestOpen = false;
     this.dragged = false;
@@ -31,6 +32,8 @@ export class Hud {
     $('vitals').innerHTML = VITALS.map(([k, color, icon]) =>
       `<div class="vital" data-k="${k}">${svg(icon, color)}<div class="track"><div class="fill" style="background:${color}"></div></div></div>`).join('');
     $('gear').innerHTML = GEAR;
+    $('map').innerHTML = svg('<path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm7 0v13l4 1.3V6.300z"/>', '#e9e3c9');
+    $('map').addEventListener('click', onMap);
     $('gear').addEventListener('click', onSettings);
     this.cache = {};
     this.queue = [];
@@ -70,8 +73,11 @@ export class Hud {
     const h = Math.floor(clock.hour);
     const m = Math.floor((clock.hour - h) * 6) * 10;
     const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    this.once('clock', `${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
-      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>`;
+    const event = eventOn(state);
+    $('map').hidden = inCell(state);
+    $('map').setAttribute('aria-label', T.action.map);
+    this.once('clock', `${event}${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
+      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>${event ? `<span class="event">${T.msg[event]}</span>` : ''}`;
       $('gear').setAttribute('aria-label', T.ui.settings);
     });
 

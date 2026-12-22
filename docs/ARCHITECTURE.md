@@ -8,6 +8,7 @@ src/
              cellmate (needs, autonomy, memory) · social (your actions toward them)
              combat (real-time fight, injuries, parley; headless)
              floorgen (seeded floor plan, locks, loot; only changes are saved)
+             reactions (patrols, witnesses, bribes, chasing, the cellmate's foraging)
              story (notes read, open endings)
              puzzle (coded locks: generated from seed, door and failures)
              factions (reputation, turf, people in the rooms, tolls, barter)

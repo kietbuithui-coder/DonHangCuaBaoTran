@@ -38,6 +38,12 @@ const SIGNS = {
   washroom(ctx) { poly(ctx, [[0, -16], [11, 3], [7, 12], [0, 15], [-7, 12], [-11, 3]], '#d8d0a6'); },
   medical(ctx) { rrect(ctx, -5, -15, 10, 30, 1, '#c0564a', null); rrect(ctx, -15, -5, 30, 10, 1, '#c0564a', null); },
   workshop(ctx) { line(ctx, [[-12, 12], [6, -6]], '#d8d0a6', 7); ellipse(ctx, 8, -8, 8, 8, '#d8d0a6'); ellipse(ctx, 12, -12, 5, 5, '#26363a'); },
+  gallery(ctx) { for (const x of [-12, 4]) line(ctx, [[x, -11], [x + 11, 0], [x, 11]], '#d8d0a6', 6); },
+  generator(ctx) { ellipse(ctx, 0, 0, 13, 13, 'rgba(0,0,0,0)', '#e0bd58', 5); line(ctx, [[0, -17], [0, -3]], '#e0bd58', 5); },
+  guardpost(ctx) { poly(ctx, [[-13, -14], [13, -14], [11, 4], [0, 16], [-11, 4]], '#d8d0a6'); },
+  archive(ctx) { for (const y of [-12, -2, 8]) rrect(ctx, -14, y, 28, 7, 1, '#d8d0a6', null); },
+  dormitory(ctx) { rrect(ctx, -16, -2, 32, 9, 2, '#d8d0a6', null); rrect(ctx, -16, -12, 9, 9, 3, '#d8d0a6', null); for (const x of [-15, 11]) rrect(ctx, x, 6, 4, 8, 1, '#d8d0a6', null); },
+  kitchen(ctx) { ellipse(ctx, -5, 4, 11, 9, '#d8d0a6'); line(ctx, [[4, 0], [16, -10]], '#d8d0a6', 5); },
   technical(ctx) { poly(ctx, [[3, -16], [-11, 3], [-2, 3], [-4, 16], [11, -4], [2, -4]], '#e0bd58'); },
 };
 
@@ -61,7 +67,9 @@ export function drawDoor(ctx, obj, { locked, hot }) {
   // status lamp: red while locked
   ellipse(ctx, x + w - 28, y + 156, 6, 6, locked ? '#e0503e' : '#8fd18a', INK, 3);
   if (locked) glow(ctx, x + w - 28, y + 156, 24, '224,80,62', 0.5);
-  if (locked && !obj.cellDoor) {
+  if (obj.card) rrect(ctx, x + w - 46, y + 100, 24, 36, 3, locked ? '#c9b35a' : '#8fd18a', INK, 3);
+  if (obj.power) for (const dy of [96, 118]) rrect(ctx, x + 18, y + dy, w - 36, 10, 2, locked ? '#3a4446' : '#e0bd58', INK, 2);
+  if (locked && !obj.cellDoor && !obj.card && !obj.power) {
     bar(ctx, x + 14, y + 178, x + w - 14, y + 196, PAL.rust, 12);
     ellipse(ctx, cx, y + 187, 11, 11, PAL.steel, INK, 3);
   }
@@ -73,6 +81,39 @@ export function drawDoor(ctx, obj, { locked, hot }) {
 }
 
 const PROP_ART = {
+  breaker(ctx, x, y, w, h, empty, t, on) {
+    rrect(ctx, x, y, w, h, 8, '#5d6a6e');
+    rrect(ctx, x + 14, y + 14, w - 28, h - 70, 4, '#222c2f', INK, 2);
+    bar(ctx, x + w / 2, y + h * 0.36, x + w / 2 + (on ? 0 : 6), y + (on ? 28 : h * 0.55), PAL.rustLight, 14);
+    for (let i = 0; i < 3; i++) ellipse(ctx, x + 36 + i * 38, y + h - 30, 9, 9, on ? '#8fd18a' : '#4a2a26', INK, 3);
+  },
+  cabinet(ctx, x, y, w, h, empty) {
+    rrect(ctx, x, y, w, h, 6, '#4c5f4f');
+    rrect(ctx, x + 10, y + 12, w - 20, h - 24, 3, empty ? '#1c2420' : '#60735f', INK, 2);
+    ellipse(ctx, x + w - 26, y + h / 2, 7, 7, '#d8c57a', INK, 3);
+  },
+  files(ctx, x, y, w, h, empty) {
+    rrect(ctx, x, y, w, h, 4, '#6b5f4a');
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 2; c++) {
+      const dx = x + 10 + c * ((w - 20) / 2);
+      const dy = y + 10 + r * ((h - 20) / 4);
+      rrect(ctx, dx + 3, dy + 3, (w - 20) / 2 - 6, (h - 20) / 4 - 6, 2, empty && r % 2 === c ? '#241f17' : '#8a7c60', INK, 2);
+      rrect(ctx, dx + 24, dy + 18, 30, 7, 2, '#d8d0a6', null);
+    }
+  },
+  bunk(ctx, x, y, w, h, empty) {
+    for (const px of [x + 6, x + w - 16]) rrect(ctx, px, y, 10, h, 2, PAL.steel);
+    for (const by of [y + 36, y + h - 34]) {
+      rrect(ctx, x, by, w, 18, 4, PAL.steelLight);
+      rrect(ctx, x + 14, by - 14, w - 28, 16, 6, PAL.cloth);
+      if (!empty) rrect(ctx, x + 18, by - 22, 46, 14, 6, '#c9c2a4');
+    }
+  },
+  counter(ctx, x, y, w, h, empty) {
+    rrect(ctx, x, y + 28, w, h - 28, 4, '#7b8285');
+    rrect(ctx, x - 6, y + 18, w + 12, 16, 4, '#a7adab');
+    if (!empty) { tin(ctx, x + 40, y + 18); tin(ctx, x + 70, y + 18); sack(ctx, x + 140, y + 18, 56, 30); }
+  },
   note(ctx, x, y, w, h, empty, t) {
     glow(ctx, x + w / 2, y + h / 2, 46, '255,240,180', 0.3 + Math.sin(t * 2.5) * 0.12);
     poly(ctx, [[x + 14, y + 16], [x + 62, y + 10], [x + 68, y + 40], [x + 20, y + 46]], '#e4dcb8', INK, 3);
@@ -186,11 +227,11 @@ const PROP_ART = {
   },
 };
 
-export function drawProp(ctx, obj, { empty, hot, t }) {
+export function drawProp(ctx, obj, { empty, hot, t, on }) {
   const { x, y, w, h } = obj.hit;
   if (obj.at) ellipse(ctx, obj.at.x, obj.at.y + 6, w * 0.55, 22, 'rgba(0,0,0,0.35)');
   if (hot) glow(ctx, x + w / 2, y + h / 2, Math.max(w, h) * 0.8, '255,235,160', 0.25);
-  PROP_ART[obj.kind](ctx, x, y, w, h, empty, t);
+  PROP_ART[obj.kind](ctx, x, y, w, h, empty, t, on);
 }
 
 const floorShape = [[FLOOR.backLeft, FLOOR.backY], [FLOOR.backRight, FLOOR.backY], [FLOOR.frontRight, FLOOR.frontY], [FLOOR.frontLeft, FLOOR.frontY]];
@@ -346,4 +387,25 @@ export function drawMark(ctx, x, y, faction, color) {
   ctx.translate(x, y);
   MARKS[faction](ctx);
   ctx.restore();
+}
+
+// A vent in the floor or a live plate. The warning comes before the burst.
+export function drawHazard(ctx, h, state, t) {
+  if (h.type === 'steam') {
+    ellipse(ctx, h.x, h.y, 56, 24, '#1a2426', INK, 4);
+    for (let i = -2; i <= 2; i++) line(ctx, [[h.x + i * 18, h.y - 14], [h.x + i * 18, h.y + 14]], '#6d7f83', 5);
+    if (state === 'warn') for (let i = -1; i <= 1; i++) ellipse(ctx, h.x + i * 24, h.y - 20 - ((t * 40 + i * 9) % 22), 7, 7, 'rgba(220,230,230,0.45)');
+    if (state === 'burst') for (let i = 0; i < 9; i++) {
+      const k = (t * 1.8 + i / 9) % 1;
+      ellipse(ctx, h.x + Math.sin(i * 7) * 34, h.y - k * 130, 12 + k * 20, 12 + k * 20, `rgba(225,235,235,${0.55 * (1 - k)})`);
+    }
+  } else {
+    poly(ctx, [[h.x - 60, h.y - 22], [h.x + 60, h.y - 22], [h.x + 68, h.y + 22], [h.x - 68, h.y + 22]], '#3d4a4d', INK, 4);
+    for (let i = -2; i <= 2; i++) line(ctx, [[h.x + i * 24 - 10, h.y + 18], [h.x + i * 24 + 10, h.y - 18]], '#c9a93f', 6);
+    if (state === 'warn') ellipse(ctx, h.x, h.y, 9, 9, '#ffd060', INK, 3);
+    if (state === 'burst') for (let i = 0; i < 5; i++) {
+      const sx = h.x - 50 + i * 25;
+      line(ctx, [[sx, h.y], [sx + 8, h.y - 22 - Math.sin(t * 30 + i) * 10], [sx - 4, h.y - 34], [sx + 6, h.y - 52]], '#bfe4ff', 3);
+    }
+  }
 }

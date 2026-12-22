@@ -13,8 +13,8 @@ import { alive } from '../systems/cellmate.js';
 import { groundHere } from '../systems/game.js';
 import { peopleHere, holderOf } from '../systems/factions.js';
 import { FACTIONS } from '../data/factions.js';
-import { roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
-import { drawDoor, drawProp, drawDecor, drawWater, drawFumes, drawMark } from './props.js';
+import { isDark, hazardState, roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
+import { drawDoor, drawProp, drawDecor, drawWater, drawFumes, drawMark, drawHazard } from './props.js';
 
 // Which stance a fighter is in this instant.
 function fightPose(f) {
@@ -176,7 +176,7 @@ export class Renderer {
     } else {
       for (const [id, o] of props) {
         if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id) });
-        else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t });
+        else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
       }
     }
     if (place.type === 'corridor') {
@@ -184,7 +184,7 @@ export class Renderer {
       drawMark(ctx, 485, 290, holder, FACTIONS[holder].color);
       drawMark(ctx, 1110, 290, holder, FACTIONS[holder].color);
     }
-    const lamp = place.variant === 'dark' ? 0.04 : this.lampLevel(state);
+    const lamp = isDark(state) ? 0.04 : this.lampLevel(state);
     room.drawLamp(ctx, lamp);
     if (place.variant === 'flooded') drawWater(ctx, t);
 
@@ -274,6 +274,7 @@ export class Renderer {
       }
     }]);
 
+    if (!here) for (const h of place.hazards) drawHazard(ctx, h, hazardState(state, h), t);
     // A note lies flat on the floor, under everything.
     for (const [id, o] of props) if (o.kind === 'note') drawProp(ctx, o, { empty: false, hot: hot(id), t });
 
@@ -369,7 +370,7 @@ export class Renderer {
 
   drawLight(state, lamp) {
     const here = inCell(state);
-    const dark = roomOf(state).variant === 'dark';
+    const dark = isDark(state);
     const d = this.dark.getContext('2d');
     d.setTransform(0.5, 0, 0, 0.5, 0, 0);
     d.globalCompositeOperation = 'source-over';

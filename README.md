@@ -29,9 +29,18 @@ Pipe water is dirty: boil it on the coil stove. Raw food should be cooked. Food 
 Drag an item out of the bag onto the floor to leave the whole stack there (the Drop button leaves one). Click it, or press E beside it, to pick it up.
 The storage chest in your cell has 12 slots and no weight limit: drag or tap to store and take. Each cell has its own, and food still spoils in it.
 
+## Deeper floors
+
+Behind one of the near rooms runs a back gallery: generator room, guard post, archive, and deeper down a dormitory and an old kitchen (11 to 13 rooms a floor).
+The archive needs power: find the guard card, open the guard post, take the fuse, crack the generator lock, throw the breaker. Press M or the map button to see where you have been.
+Steam vents burst on a rhythm; live plates shock only while the power is on. Some days bring a blackout, short tempers or a truce.
+
+People pace their rooms and react: to theft, a drawn weapon, food on the floor, wounds, news of a killing. You can run from them through a door.
+A hungry cellmate eats what you leave on the floor, and raids your chest if they do not trust you.
+
 ## Coded locks
 
-The service shaft and two rooms with better loot are locked by puzzles: deduce a code, continue a number series, or light nine breakers.
+The service shaft, the generator room and two rooms with better loot are locked by puzzles: deduce a code, continue a number series, light nine breakers, or order marks from clues.
 A mistake shocks you and costs half an hour; after three the lock changes its combination.
 
 ## Story and endings

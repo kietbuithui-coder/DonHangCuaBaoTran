@@ -6,6 +6,7 @@ import { PRISON_SIZES, tierForFloor } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
+import { readNote, endingsAt } from './story.js';
 import { makePuzzle, pressCell, TRIES_PER_CODE } from './puzzle.js';
 import { createBody, tickBody, regenStamina, moveFactor, actionFactor } from './survival.js';
 import { consume } from './food.js';
@@ -56,6 +57,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     chest: createChest(), // this cell's storage
     ground: {}, // things left lying, by floor:room
     puzzles: {}, // coded locks you have tried, by floor:room:door
+    notes: [], // story scraps read this run
+    noteSpots: {}, // which note said what
+    ended: null,
     lift: createLift(),
     player: { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false, running: false },
     character: createCharacter(seed),
@@ -99,7 +103,7 @@ export class Game {
 
   get busy() {
     const s = this.state;
-    return !!(s.dead || s.action || s.sleeping || s.fight);
+    return !!(s.dead || s.ended || s.action || s.sleeping || s.fight);
   }
 
   // Walk to a point and optionally do something on arrival.
@@ -573,6 +577,34 @@ export class Game {
     else if (fromWhere !== toWhere) this.emit('message', 'full');
   }
 
+  // --- Story ---------------------------------------------------------------------
+
+  do_study(target) {
+    const index = readNote(this.state, objectKey(this.state, target));
+    this.emit('note', index);
+  }
+
+  do_exit() {
+    this.emit('crossroads', 'top');
+  }
+
+  do_delve() {
+    this.emit('crossroads', 'bottom');
+  }
+
+  chooseEnding(where, id) {
+    const s = this.state;
+    const kind = where === 'top' ? 'ladder' : 'hatch';
+    const gate = Object.values(roomOf(s).objects).find((o) => o.kind === kind);
+    const last = where === 'top' ? s.floor <= 1 : s.floor >= s.size;
+    if (this.busy || !gate || !last || Math.hypot(s.player.x - gate.stand.x, s.player.y - gate.stand.y) > 90) return false;
+    if (!endingsAt(s, where).some((e) => e.id === id && e.open)) return false;
+    s.ended = { id, days: s.clock.day, floor: s.floor };
+    this.cancelPath();
+    this.emit('ending', s.ended);
+    return true;
+  }
+
   // --- Coded locks ---------------------------------------------------------------
 
   // The puzzle on a locked door of this room, with your progress on it.
@@ -671,7 +703,7 @@ export class Game {
   // input: { dx, dy, run } from any control scheme.
   update(seconds, input = { dx: 0, dy: 0, run: false }) {
     const s = this.state;
-    if (s.dead) return;
+    if (s.dead || s.ended) return;
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {

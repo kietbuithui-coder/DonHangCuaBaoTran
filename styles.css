@@ -106,3 +106,9 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
   #chest img { width: 36px; height: 36px; }
   .vital .track { width: 76px; }
 }
+
+#panel .scrap { color: var(--text); font: italic 16px/1.5 Georgia, serif; }
+#panel details summary { cursor: pointer; font-size: 13px; }
+#panel details p { margin-top: 8px; }
+#panel details .scrap { font-size: 14px; }
+#panel button:disabled { opacity: .5; cursor: default; font-size: 13px; }

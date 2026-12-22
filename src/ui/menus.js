@@ -1,3 +1,4 @@
+import { STORY, ENDING_IDS, FRAGMENTS } from '../data/story.js';
 import { holderOf, standing } from '../systems/factions.js';
 // Settings (pauses the game) and the death screen. Everything wordy lives here, not in the HUD.
 const overlay = () => document.getElementById('overlay');
@@ -10,10 +11,14 @@ const range = (key, label, v) => `<label>${label}<input type="range" data-set="$
 const check = (key, label, v) => `<label>${label}<input type="checkbox" data-set="${key}" ${v ? 'checked' : ''}></label>`;
 const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
 
-export function openSettings({ T, settings, state, persistent, onChange, onNewRun, onResume }) {
+export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume }) {
   const u = T.ui;
+  const story = STORY[settings.lang] ?? STORY.vi;
+  const journal = [...state.notes].sort((a, b) => a - b).map((i) => `<p class="scrap">${i + 1}. ${story.fragments[i]}</p>`).join('');
   panel().innerHTML = `
     <h1>${u.settings}</h1>
+    <p>${story.ui.goal}</p>
+    <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
     <p>${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
@@ -84,4 +89,39 @@ export function openPuzzle({ T, puzzle, note, onAnswer, onPress, onClose }) {
   panel().querySelector('#submit').addEventListener('click', send);
   input.addEventListener('keydown', (e) => e.key === 'Enter' && send());
   input.focus();
+}
+
+export function openNote({ lang, index, onClose }) {
+  const story = STORY[lang] ?? STORY.vi;
+  panel().innerHTML = `
+    <h1>${story.ui.note} ${index + 1}/${FRAGMENTS}</h1>
+    <p class="scrap">${story.fragments[index]}</p>
+    <div class="row"><button type="button" id="resume">${story.ui.close}</button></div>`;
+  overlay().hidden = false;
+  panel().querySelector('#resume').addEventListener('click', onClose);
+}
+
+export function openCrossroads({ lang, where, endings, onChoose, onClose }) {
+  const story = STORY[lang] ?? STORY.vi;
+  panel().innerHTML = `
+    <h1>${story.ui[`${where}Title`]}</h1>
+    <p>${story.ui.warn}</p>
+    ${endings.map((e) => `<button type="button" data-ending="${e.id}" ${e.open ? '' : 'disabled'}>${e.open ? story.endings[e.id][0] : `??? — ${story.locked[e.id]}`}</button>`).join('')}
+    <div class="row"><button type="button" id="resume">${story.ui.back}</button></div>`;
+  overlay().hidden = false;
+  for (const b of panel().querySelectorAll('[data-ending]')) b.addEventListener('click', () => onChoose(b.dataset.ending));
+  panel().querySelector('#resume').addEventListener('click', onClose);
+}
+
+export function openEnding({ T, lang, state, onNewRun }) {
+  const story = STORY[lang] ?? STORY.vi;
+  const [title, text] = story.endings[state.ended.id];
+  panel().innerHTML = `
+    <h1>${story.ui.ending}</h1>
+    <div class="big">${title}</div>
+    <p class="scrap">${text}</p>
+    <p>${state.character.name} · ${T.ui.survived} ${state.ended.days} ${T.ui.days} · Seed ${state.seed}</p>
+    <div class="row"><button type="button" id="new-run">${T.ui.newRun}</button></div>`;
+  overlay().hidden = false;
+  panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
 }

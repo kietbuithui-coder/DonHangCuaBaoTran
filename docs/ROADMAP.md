@@ -1,6 +1,6 @@
 # Roadmap and status
 
-## Done and tested (Phase 0–5)
+## Done and tested (Phase 0–6)
 One 2.5D cell, animated character, collision, click/keyboard/touch movement, interactions, hunger/thirst/health/stamina,
 food, water, spoilage, cooking, sickness and medicine, weight-limited bag, day cycle, sleep, supply cage with per-tier
 tables, permadeath, seeded runs, save/load, settings (vi/en), synthesised audio.
@@ -22,8 +22,10 @@ barter priced by need, depth and taste, gifts, cage skimming, fights with factio
 Also: drag and drop between bag, floor and chest; a storage chest per cell; puzzle locks on the shaft and two rooms.
 Saved with migration from Phase 5.
 
+Phase 6 (basic version): ten story scraps, an exit on floor 1 and a way into the bottom, seven endings, journal, endings
+remembered across runs. Saved with migration.
+
 ## Next
-- **Phase 6:** 100-floor story and endings.
 - **Phase 7:** endless mode and polish.
 
 ## Known gaps
@@ -34,7 +36,8 @@ Saved with migration from Phase 5.
 - Faction people stand in place: they do not patrol, follow you, or deal with each other. There are no quests or joining a faction.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
 - You cannot leave the room during a fight with a faction member; end it by winning, talking it down or surrendering.
-- The cellmate never leaves the cell. Reaching floor 1 or the bottom has no ending yet (Phase 6).
+- The cellmate never leaves the cell.
+- The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count and best day count.
 - No tools yet. Fights are one against one; only the slat, pipe and shiv exist.

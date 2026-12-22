@@ -176,7 +176,7 @@ export class Renderer {
     } else {
       for (const [id, o] of props) {
         if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id) });
-        else if (!o.at) drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t });
+        else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t });
       }
     }
     if (place.type === 'corridor') {
@@ -273,6 +273,9 @@ export class Renderer {
         ctx.fillText(`×${g.qty}`, g.x + 22, g.y);
       }
     }]);
+
+    // A note lies flat on the floor, under everything.
+    for (const [id, o] of props) if (o.kind === 'note') drawProp(ctx, o, { empty: false, hot: hot(id), t });
 
     // Painter's order by depth (the y where each thing touches the floor).
     const layers = !here ? [

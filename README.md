@@ -34,6 +34,11 @@ The storage chest in your cell has 12 slots and no weight limit: drag or tap to 
 The service shaft and two rooms with better loot are locked by puzzles: deduce a code, continue a number series, or light nine breakers.
 A mistake shocks you and costs half an hour; after three the lock changes its combination.
 
+## Story and endings
+
+Climb to floor 1 or go down to the lowest floor. Scraps of paper lie behind the coded locks and in hidden caches; they are kept in the journal in Settings.
+At either end of the pit you choose a way out. Which of the seven endings are open depends on what you read, who is still with you, whom you killed and who trusts you.
+
 ## Your cellmate
 
 Walk up to talk, give, barter (select a bag slot first), ask, agree to split the cage in halves, or threaten.

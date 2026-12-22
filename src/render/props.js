@@ -73,6 +73,11 @@ export function drawDoor(ctx, obj, { locked, hot }) {
 }
 
 const PROP_ART = {
+  note(ctx, x, y, w, h, empty, t) {
+    glow(ctx, x + w / 2, y + h / 2, 46, '255,240,180', 0.3 + Math.sin(t * 2.5) * 0.12);
+    poly(ctx, [[x + 14, y + 16], [x + 62, y + 10], [x + 68, y + 40], [x + 20, y + 46]], '#e4dcb8', INK, 3);
+    for (const [dy, len] of [[22, 34], [29, 38], [36, 24]]) line(ctx, [[x + 24, y + dy], [x + 24 + len, y + dy - 4]], '#6b6450', 2);
+  },
   shelf(ctx, x, y, w, h, empty) {
     for (const px of [x + 4, x + w - 12]) rrect(ctx, px, y, 9, h, 2, PAL.steel);
     for (let i = 0; i < 3; i++) {

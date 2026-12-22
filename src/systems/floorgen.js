@@ -86,6 +86,11 @@ export function generateFloor(seed, floor, size = 100) {
     Object.assign(door, { locked: true, puzzle: kinds[i] });
     if (to !== 'technical') rooms[to].vault = true; // and hold more
   });
+  // A scrap of paper lies wherever it took effort to get in.
+  for (const room of Object.values(rooms)) {
+    if (!room.vault && room.id !== 'secret') continue;
+    room.objects.note = { kind: 'note', actions: ['study'], face: 'left', stand: { x: 545, y: 532 }, hit: { x: 440, y: 490, w: 76, h: 52 } };
+  }
   return rooms;
 }
 
@@ -111,8 +116,9 @@ export const isLocked = (s, id) => {
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : 'pry'] : ['enter'];
-  if (o.kind === 'ladder' && s.floor <= 1) return [];
-  if (o.kind === 'hatch' && s.floor >= s.size) return [];
+  // The last ladder and the last hatch lead somewhere else.
+  if (o.kind === 'ladder' && s.floor <= 1) return ['exit'];
+  if (o.kind === 'hatch' && s.floor >= s.size) return ['delve'];
   return o.actions;
 };
 

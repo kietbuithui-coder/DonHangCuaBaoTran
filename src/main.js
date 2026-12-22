@@ -14,6 +14,7 @@ import { peopleHere, personById, personActions, holderOf, standing } from './sys
 import { foe } from './systems/combat.js';
 import { socialActions } from './systems/social.js';
 import { alive } from './systems/cellmate.js';
+import { endingsAt } from './systems/story.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -48,7 +49,7 @@ function applySettings() {
 }
 
 const save = () => {
-  if (game && !game.state.dead) store.saveRun(game.state);
+  if (game && !game.state.dead && !game.state.ended) store.saveRun(game.state);
 };
 
 function onEvent(type, data) {
@@ -64,6 +65,28 @@ function onEvent(type, data) {
     case 'moved': audio.play('pickup'); save(); break;
     case 'chestOpen': hud.chestOpen = true; hud.selected = null; audio.play('door'); break;
     case 'puzzle': showPuzzle(data); break;
+    case 'note':
+      audio.play('ui');
+      menus.openNote({ lang: settings.lang, index: data, onClose: menus.closeMenu });
+      save();
+      break;
+    case 'crossroads':
+      menus.openCrossroads({
+        lang: settings.lang, where: data, endings: endingsAt(game.state, data),
+        onChoose: (id) => { menus.closeMenu(); game.chooseEnding(data, id); },
+        onClose: menus.closeMenu,
+      });
+      break;
+    case 'ending':
+      meta.endings = [...new Set([...(meta.endings ?? []), data.id])];
+      meta.runs += 1;
+      meta.bestDays = Math.max(meta.bestDays, data.days);
+      store.saveMeta(meta);
+      store.clearRun();
+      audio.play('bell');
+      hud.prompts(null);
+      menus.openEnding({ T: T(), lang: settings.lang, state: game.state, onNewRun: newRun });
+      break;
     case 'unlocked': hud.toast(msg.unlocked); audio.play('door'); save(); break;
     case 'shock': hud.toast(msg.shock); audio.play('slam'); save(); break;
     case 'say': {
@@ -157,11 +180,11 @@ function newRun(options) {
 }
 
 function toggleSettings() {
-  if (game.state.dead) return;
+  if (game.state.dead || game.state.ended) return;
   if (menus.isOpen()) return menus.closeMenu();
   save();
   menus.openSettings({
-    T: T(), settings, state: game.state, persistent: store.persistent,
+    T: T(), settings, state: game.state, meta, persistent: store.persistent,
     onChange: (key, value) => {
       settings[key] = value;
       store.saveSettings(settings);

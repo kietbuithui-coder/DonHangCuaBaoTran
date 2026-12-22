@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -32,6 +32,8 @@ const MIGRATIONS = {
   4: (data) => (data.clock ? { ...data, factions: createFactions(), turf: {}, people: {} } : data),
   // Phase 5 had nowhere to put things down, and no coded locks.
   5: (data) => (data.clock ? { ...data, chest: createChest(), ground: {}, puzzles: {} } : data),
+  // Phase 6 adds the story.
+  6: (data) => (data.clock ? { ...data, notes: [], noteSpots: {}, ended: null } : data),
 };
 
 const memory = () => {
@@ -92,7 +94,7 @@ export function createSaveStore(storage) {
       s.removeItem(RUN);
       s.removeItem(BACKUP);
     },
-    loadMeta: () => decode(s.getItem(META)) ?? { runs: 0, bestDays: 0, discovered: [] },
+    loadMeta: () => decode(s.getItem(META)) ?? { runs: 0, bestDays: 0, discovered: [], endings: [] },
     saveMeta: (meta) => write(META, encode(meta)),
     loadSettings: () => ({
       master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard',

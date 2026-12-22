@@ -5,7 +5,7 @@ import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_DEPTH, tierForFloor } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
-import { createInventory, addItem, removeAt, canAdd, spoil } from './inventory.js';
+import { createInventory, addItem, removeAt, canAdd, spoil, equip, equippedWeapon } from './inventory.js';
 import { createBody, tickBody, regenStamina, moveFactor, actionFactor } from './survival.js';
 import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
@@ -13,6 +13,7 @@ import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
+import { tickFight, fightMove, startFight } from './combat.js';
 
 const WALK_SPEED = 215;
 const RUN_SPEED = 340;
@@ -24,8 +25,8 @@ function rollStashes(seed, floor) {
   const scarce = deep === 'lower' || deep === 'abyss';
   return {
     locker: ['bottle', 'biscuit', ...(rng.chance(0.5) ? ['water'] : ['bread'])],
-    crate: [rng.pick(['can', 'jerky']), 'potato', ...(scarce ? ['can'] : [])],
-    vent: ['medicine', rng.pick(['ration', 'can', 'jerky'])],
+    crate: [rng.pick(['can', 'jerky']), 'potato', 'stick', ...(scarce ? ['can'] : [])],
+    vent: ['medicine', rng.pick(['ration', 'can', 'jerky']), 'pipe'],
   };
 }
 
@@ -49,6 +50,9 @@ export function createRun({ seed, floor, difficulty = 'standard' } = {}) {
     hintIndex: 0,
     mate: createCellmate(seed),
     missing: [], // taken from your bag while you slept
+    fight: null,
+    kills: 0,
+    sheetTorn: false,
     action: null,
     sleeping: null,
     dead: null,
@@ -77,7 +81,7 @@ export class Game {
 
   get busy() {
     const s = this.state;
-    return !!(s.dead || s.action || s.sleeping);
+    return !!(s.dead || s.action || s.sleeping || s.fight);
   }
 
   // Walk to a point and optionally do something on arrival.
@@ -85,6 +89,11 @@ export class Game {
     if (this.busy) return;
     this.path = findPath(this.state.player, point);
     this.pending = then;
+  }
+
+  // Click-to-move while fighting: ordinary walking, with nothing waiting at the end.
+  goToInFight(point) {
+    if (this.state.fight && !this.state.dead) this.path = findPath(this.state.player, point);
   }
 
   interact(target, action) {
@@ -118,7 +127,10 @@ export class Game {
   // Walk up to the cellmate, then talk, give, barter... `selected` is the bag slot in hand.
   social(action, selected = null) {
     const m = this.state.mate;
-    if (this.busy || !socialActions(this.state).includes(action)) return;
+    if (!socialActions(this.state).includes(action)) return;
+    // Parleying happens mid-fight, from wherever you stand.
+    if (this.state.fight) return this.state.action || this.state.dead ? undefined : SOCIAL[action](this, selected);
+    if (this.busy) return;
     const run = () => {
       if (!socialActions(this.state).includes(action)) return;
       this.state.player.face = this.state.mate.x < this.state.player.x ? 'left' : 'right';
@@ -130,7 +142,7 @@ export class Game {
       SOCIAL[action](this, selected);
     };
     const p = this.state.player;
-    if (Math.hypot(p.x - m.x, p.y - m.y) < 130) {
+    if (m.demand > 0 || Math.hypot(p.x - m.x, p.y - m.y) < 130) {
       this.cancelPath();
       return run();
     }
@@ -145,6 +157,59 @@ export class Game {
     const side = this.state.player.x < m.x ? -85 : 85;
     const options = [{ x: m.x + side, y: m.y }, { x: m.x - side, y: m.y }, { x: m.x, y: m.y + 60 }, { x: m.x, y: m.y - 60 }];
     return options.find((p) => walkable(p.x, p.y)) ?? options[0];
+  }
+
+  fightMove(move, dir) {
+    fightMove(this, move, dir);
+  }
+
+  // Tear the blanket into strips: once.
+  do_tear() {
+    const s = this.state;
+    if (s.sheetTorn) return this.emit('message', 'empty');
+    if (!canAdd(s.inventory, 'cloth')) return this.emit('message', 'full');
+    this.startAction('search', 2, () => {
+      const got = [];
+      for (let i = 0; i < 3; i++) if (addItem(s.inventory, 'cloth')) got.push('cloth');
+      s.sheetTorn = got.length > 0;
+      if (got.length) this.emit('found', got.slice(0, 1));
+    });
+  }
+
+  equipSlot(index) {
+    if (this.state.dead) return;
+    equip(this.state.inventory, index);
+    this.emit('equip');
+  }
+
+  bandage(index) {
+    const s = this.state;
+    if (this.busy && !s.fight) return;
+    if (s.inventory[index]?.id !== 'cloth' || s.action) return;
+    if (!s.body.injuries.bleed) return this.emit('message', 'notBleeding');
+    this.startAction('cook', 2.2, () => {
+      const at = s.inventory.findIndex((i) => i?.id === 'cloth');
+      if (at < 0) return;
+      removeAt(s.inventory, at);
+      s.body.injuries.bleed = 0;
+      this.emit('message', 'bandaged');
+    });
+  }
+
+  // A can lid wrapped in cloth makes a shiv.
+  craftShiv() {
+    const s = this.state;
+    const has = (id) => s.inventory.findIndex((i) => i?.id === id);
+    if (this.busy || has('tin') < 0 || has('cloth') < 0) return;
+    this.startAction('cook', 3, () => {
+      if (has('tin') < 0 || has('cloth') < 0) return;
+      const parts = [removeAt(s.inventory, has('tin')), removeAt(s.inventory, has('cloth'))];
+      if (!addItem(s.inventory, 'shiv')) {
+        for (const p of parts) addItem(s.inventory, p.id);
+        return this.emit('message', 'full');
+      }
+      this.emit('pickup', 'shiv');
+    });
   }
 
   do_rifle() {
@@ -248,6 +313,7 @@ export class Game {
 
   startSleep(hours, long) {
     if (this.state.lift.phase !== 'away') return this.emit('message', 'liftHere');
+    if (this.state.body.injuries.bleed > 0) return this.emit('message', 'bleeding');
     this.state.sleeping = { left: long ? Math.max(hours, 4) : hours };
     this.emit('sleep');
   }
@@ -262,7 +328,8 @@ export class Game {
   useSlot(index) {
     const s = this.state;
     const slot = s.inventory[index];
-    if (this.busy || !slot || !isConsumable(slot.id)) return;
+    // You can gulp something mid-fight, but a blow will knock it from your mouth.
+    if ((this.busy && !(s.fight && !s.action && !s.dead)) || !slot || !isConsumable(slot.id)) return;
     this.path = [];
     this.pending = null;
     s.player.face = 'down'; // turn to camera so eating is visible
@@ -304,6 +371,7 @@ export class Game {
     s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
     if (s.body.health <= 0 && !s.dead) {
       s.dead = { cause: s.body.lastHarm || 'exhaust', days: s.clock.day };
+      s.fight = null;
       s.action = null;
       s.sleeping = null;
       this.cancelPath();
@@ -342,10 +410,21 @@ export class Game {
       return;
     }
 
+    const wasAlive = alive(s.mate);
     this.passTime(hours, false);
     if (s.dead) return;
     tickLift(s.lift, seconds, s.clock, ctx, emit);
     tickCellmate(this, seconds, hours);
+    tickFight(this, seconds, input);
+    // A death in a fight is on your hands.
+    if (wasAlive && s.mate.body.health <= 0 && s.mate.body.lastHarm === 'violence') {
+      if (s.mate.state !== 'dead') {
+        s.mate.state = 'dead';
+        this.emit('mateDied');
+      }
+      s.kills += 1;
+    }
+    if (s.body.health <= 0) return this.passTime(0, false);
 
     const p = s.player;
     p.moving = false;
@@ -357,10 +436,11 @@ export class Game {
         this.actionDone = null;
         done?.();
       }
-    } else {
+    } else if (!s.fight || (s.fight.you.stagger <= 0 && s.fight.you.dodge <= 0 && !s.fight.you.move)) {
       this.move(seconds, input);
     }
-    if (!p.moving || !p.running) regenStamina(s.body, seconds, p.moving);
+    // Fighting and guarding leave less room to catch your breath.
+    if (!p.moving || !p.running) regenStamina(s.body, s.fight ? seconds * (s.fight.you.block > 0 ? 0.2 : 0.6) : seconds, p.moving);
 
     const need = Math.min(s.body.hunger, s.body.thirst);
     if (need < SURVIVAL.criticalThreshold && !s.action && this.roll() < hours * 0.12) {
@@ -393,7 +473,7 @@ export class Game {
     }
     const len = Math.hypot(dx, dy);
     p.running = !!input.run && s.body.stamina > 1;
-    const speed = (p.running ? RUN_SPEED : WALK_SPEED) * moveFactor(s.body);
+    const speed = (p.running ? RUN_SPEED : WALK_SPEED) * moveFactor(s.body) * (s.fight?.you.block > 0 ? 0.4 : 1);
     const dist = Math.min(speed * seconds, distanceLimit);
     const nx = p.x + (dx / len) * dist;
     const ny = p.y + (dy / len) * dist * 0.8;
@@ -407,7 +487,9 @@ export class Game {
       p.y = ny;
     }
     p.moving = Math.hypot(p.x - before.x, p.y - before.y) > 0.05;
-    if (Math.abs(dx) > Math.abs(dy) * 1.1) p.face = dx > 0 ? 'right' : 'left';
+    if (s.fight) {
+      // keep your eyes on them (combat sets the facing)
+    } else if (Math.abs(dx) > Math.abs(dy) * 1.1) p.face = dx > 0 ? 'right' : 'left';
     else p.face = dy > 0 ? 'down' : 'up';
     if (p.running && p.moving) s.body.stamina = Math.max(0, s.body.stamina - 14 * seconds);
   }

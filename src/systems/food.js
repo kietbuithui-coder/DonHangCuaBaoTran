@@ -9,6 +9,7 @@ export function consume(body, { id, fresh }, rng) {
     const cured = body.sick > 0;
     body.sick = 0;
     body.health = clamp(body.health + def.heal);
+    for (const k of ['arm', 'leg', 'head']) body.injuries[k] /= 2;
     return { sickened: false, cured };
   }
   const spoiled = fresh === 0;

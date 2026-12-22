@@ -19,7 +19,7 @@ export const ITEMS = {
   egg: food(10, { risk: 0.2, spoilHours: 120, cooksInto: 'eggCooked', weight: 0.1 }),
   eggCooked: food(14, { spoilHours: 72, weight: 0.1 }),
   jerky: food(18, { thirst: -6, spoilHours: 600, weight: 0.2 }),
-  can: food(28, { spoilHours: 2000, weight: 0.7 }),
+  can: food(28, { spoilHours: 2000, weight: 0.7, leaves: 'tin' }),
   biscuit: food(12, { thirst: -3, spoilHours: 600, weight: 0.2 }),
   ration: food(30, { spoilHours: 900, weight: 0.5 }),
   mystery: food(16, { risk: 0.45, spoilHours: 30 }),
@@ -28,6 +28,14 @@ export const ITEMS = {
   dirtyWater: { kind: 'water', hunger: 0, thirst: 28, weight: 0.8, risk: 0.45, cooksInto: 'water', leaves: 'bottle' },
   bottle: { kind: 'container', weight: 0.15 },
   medicine: { kind: 'medicine', weight: 0.1, heal: 18 },
+
+  // Weapons wear out: durability is the number of blows they survive.
+  stick: { kind: 'weapon', weight: 0.9, durability: 14, damage: 1.5, bleed: 0, limb: 0.3 },
+  pipe: { kind: 'weapon', weight: 1.6, durability: 24, damage: 1.9, bleed: 0.05, limb: 0.45 },
+  shiv: { kind: 'weapon', weight: 0.2, durability: 8, damage: 1.6, bleed: 0.6, limb: 0.05 },
+
+  cloth: { kind: 'cloth', weight: 0.1 }, // bandage, or grip for a shiv
+  tin: { kind: 'scrap', weight: 0.05 }, // sharp lid left over from a can
 };
 
 export const isFood = (id) => ITEMS[id]?.kind === 'food';

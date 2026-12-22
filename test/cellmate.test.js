@@ -73,14 +73,13 @@ test('giving is remembered and builds trust; spoiled food destroys it', () => {
 test('they react when you go through their things', () => {
   const { game, m, events } = setup({ trust: 0, traits: { aggression: 0.9 } });
   m.pocket = [unit('can')];
-  const health = game.state.body.health;
   game.interact('bedroll', 'rifle');
   run(game, 8);
   assert.ok(game.state.inventory.some((i) => i?.id === 'can'));
   assert.ok(m.trust <= -30);
   assert.ok(m.memory.some((e) => e.type === 'robbed'));
   assert.ok(said(events).includes('caught'));
-  assert.ok(game.state.body.health < health);
+  assert.ok(game.state.fight, 'they fight for it');
 });
 
 test('barter swaps real items both ways', () => {
@@ -110,18 +109,15 @@ test('a split-halves promise breaks if you take more than your half', () => {
   assert.ok(m.memory.some((e) => e.type === 'brokePact'));
 });
 
-test('an aggressive, starving cellmate demands food and refusing gets you shoved', () => {
-  const { game, m, s, events } = setup({ trust: -10, think: 0, traits: { aggression: 1 } });
+test('an aggressive, starving cellmate demands food and refusing starts a fight', () => {
+  const { game, m, s } = setup({ trust: -10, think: 0, traits: { aggression: 1 } });
   m.body.hunger = 12;
   s.inventory[1] = { id: 'bread', qty: 1, fresh: 1 };
   run(game, 4);
   assert.ok(m.demand > 0, 'demand made');
-  assert.deepEqual(socialActions(s), ['give', 'refuse']);
-  const health = s.body.health;
+  assert.deepEqual(socialActions(s).slice(0, 3), ['give', 'condition', 'lie']);
   game.social('refuse');
-  assert.ok(s.body.health < health);
-  assert.ok(events.some((e) => e.type === 'stolen'));
-  assert.ok(m.pocket.some((i) => i.id === 'bread'));
+  assert.equal(s.fight?.by, 'mate');
 });
 
 test('a disloyal cellmate steals while you sleep, once, and you find out on waking', () => {

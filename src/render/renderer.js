@@ -5,9 +5,24 @@ import { hoursUntilLift } from '../systems/supply.js';
 import { weakness } from '../systems/survival.js';
 import { canvas, glow, ellipse, rrect } from './util.js';
 import { drawItem } from './items.js';
+import { equippedWeapon } from '../systems/inventory.js';
+import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { alive } from '../systems/cellmate.js';
+
+// Which stance a fighter is in this instant.
+function fightPose(f) {
+  if (!f) return null;
+  if (f.stagger > 0 || f.flash > 0) return 'hurt';
+  if (f.dodge > 0) return 'dodge';
+  if (f.move) {
+    const wound = f.t < MOVES[f.move].windup * 0.8;
+    if (f.move === 'shove') return 'shove';
+    return f.move === 'heavy' ? (wound ? 'heavyUp' : 'heavy') : wound ? 'windup' : 'punch';
+  }
+  return f.block > 0 ? 'guard' : null;
+}
 
 export class Renderer {
   constructor(el) {
@@ -18,8 +33,16 @@ export class Renderer {
     this.shell = null;
     this.t = 0;
     this.hover = null;
+    this.sparks = [];
+    this.shake = 0;
     this.particles = Array.from({ length: 60 }, (_, i) => ({ x: (i * 271) % WORLD.w, y: (i * 137) % 800, s: 0.6 + ((i * 7) % 10) / 8 }));
     this.resize();
+  }
+
+  // Short-lived impact marks; a small nudge of the camera, never a quake.
+  impact(x, y, color, size = 26) {
+    this.sparks.push({ x, y, color, size, t: 0 });
+    this.shake = Math.min(7, this.shake + size / 8);
   }
 
   resize() {
@@ -107,7 +130,9 @@ export class Renderer {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#070d0f';
     ctx.fillRect(0, 0, this.el.width, this.el.height);
-    ctx.setTransform(cam.scale, 0, 0, cam.scale, this.el.width / 2 - cam.x * cam.scale, this.el.height / 2 - cam.y * cam.scale);
+    this.shake = Math.max(0, this.shake - dt * 30);
+    const jolt = settings.effects ? Math.sin(t * 90) * this.shake : 0;
+    ctx.setTransform(cam.scale, 0, 0, cam.scale, this.el.width / 2 - cam.x * cam.scale + jolt, this.el.height / 2 - cam.y * cam.scale);
 
     const travel = TIME.liftTravelSeconds;
     room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel));
@@ -145,9 +170,9 @@ export class Renderer {
         ctx.restore();
         return;
       }
-      const pose = action ? action.type : player.moving ? (player.running ? 'run' : 'walk') : 'idle';
+      const pose = fightPose(state.fight?.you) ?? (action ? action.type : player.moving ? (player.running ? 'run' : 'walk') : 'idle');
       drawCharacter(ctx, player.x, player.y, state.character, {
-        pose, face: player.face, t, weak, scale: depthScale,
+        pose, face: player.face, t, weak, scale: depthScale, weapon: equippedWeapon(state.inventory)?.id,
         held: action?.item && (action.type === 'eat' || action.type === 'drink') ? action.item : null, drawHeld: drawItem,
       });
     };
@@ -168,7 +193,7 @@ export class Renderer {
     const m = state.mate;
     const mate = () => {
       const scale = 1.02 + ((m.y - 430) / 470) * 0.2;
-      if (m.state !== 'idle') {
+      if (m.state !== 'idle' && m.state !== 'yield') {
         // Lying down: asleep, collapsed or gone.
         ctx.save();
         ctx.translate(m.x, m.y - 12);
@@ -178,8 +203,19 @@ export class Renderer {
         ctx.restore();
         return;
       }
-      const pose = m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle';
-      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem });
+      const pose = m.state === 'yield' ? 'yield' : fightPose(state.fight?.them) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
+      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
+      if (state.fight) {
+        // Their remaining strength, and a tell before every blow.
+        rrect(ctx, m.x - 44, m.y - 258, 88, 11, 5, 'rgba(8,14,16,0.85)');
+        rrect(ctx, m.x - 42, m.y - 256, Math.max(3, 84 * m.body.health / 100), 7, 3, '#d0524a', null);
+        const f = state.fight.them;
+        if (f.move && !f.hit) {
+          const heavy = f.move === 'heavy';
+          glow(ctx, m.x, m.y - 285, heavy ? 36 : 24, heavy ? '255,80,50' : '255,200,80', 0.9);
+          ellipse(ctx, m.x, m.y - 285, heavy ? 10 : 7, heavy ? 10 : 7, heavy ? '#ff5038' : '#ffd060', '#10171a', 3);
+        }
+      }
       if (m.demand > 0) {
         rrect(ctx, m.x - 40, m.y - 262, 80, 10, 5, 'rgba(8,14,16,0.85)');
         rrect(ctx, m.x - 38, m.y - 260, 76 * Math.min(1, m.demand / 9), 6, 3, '#d0524a', null);
@@ -219,6 +255,26 @@ export class Renderer {
     }
 
     this.drawLight(state, lamp);
+    if (state.fight) {
+      const y = state.fight.you;
+      if (y.counter > 0) glow(ctx, player.x, player.y - 120, 110, '255,235,150', 0.4);
+    }
+    for (const s of this.sparks) {
+      s.t += dt;
+      const k = s.t / 0.25;
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = Math.max(0, 1 - k);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.9 + s.x;
+        ctx.moveTo(s.x + Math.cos(a) * s.size * k, s.y + Math.sin(a) * s.size * k);
+        ctx.lineTo(s.x + Math.cos(a) * s.size * (0.5 + k), s.y + Math.sin(a) * s.size * (0.5 + k));
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    this.sparks = this.sparks.filter((s) => s.t < 0.25);
     if (m && alive(m)) glow(ctx, m.x, m.y - 110, 130, '150,140,100', 0.07);
     room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
 

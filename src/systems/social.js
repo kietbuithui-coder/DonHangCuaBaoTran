@@ -2,21 +2,24 @@
 import { ITEMS, isConsumable } from '../data/items.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
 import { consume } from './food.js';
+import { startFight, inFight, PARLEY, MERCY } from './combat.js';
 import { alive, attitude, say, remember, worth, mateGain, refuseDemand, POCKET } from './cellmate.js';
 
 // Which actions make sense right now. Barter and pacts open up with time or trust.
 export function socialActions(state) {
   const m = state.mate;
   if (!alive(m)) return [];
-  if (m.demand > 0) return ['give', 'refuse'];
+  if (inFight(state)) return ['truce', 'appease', 'surrender'];
+  if (m.state === 'yield') return ['spare', 'strip', 'attack'];
+  if (m.demand > 0) return ['give', 'condition', 'lie', 'threaten', 'refuse', 'attack'];
   if (m.offer) return ['accept', 'decline'];
   if (m.state === 'collapsed') return ['give'];
-  if (m.state === 'asleep') return ['talk'];
+  if (m.state === 'asleep') return ['talk', 'attack'];
   const list = ['talk', 'give'];
   if (state.clock.day >= 4 || m.trust >= 10) list.push('trade');
   if (state.body.hunger < 45 || state.body.thirst < 45) list.push('ask');
   if (!m.pact && (state.clock.day >= 2 || m.trust >= 10)) list.push('pact');
-  list.push('threaten');
+  list.push('threaten', 'attack');
   return list;
 }
 
@@ -33,6 +36,39 @@ function chooseGift(state, selected) {
 }
 
 export const SOCIAL = {
+  ...PARLEY,
+  ...MERCY,
+
+  attack(game) {
+    startFight(game, 'player');
+  },
+
+  // Share, but on terms: the food buys a split-halves promise.
+  condition(game, selected) {
+    const m = game.state.mate;
+    const i = chooseGift(game.state, selected);
+    if (i < 0) return game.emit('message', 'nothingToGive');
+    SOCIAL.give(game, selected);
+    if (m.trust > -50) {
+      m.pact = true;
+      remember(game, 'pact', 5);
+      say(game, 'pactYes');
+    }
+  },
+
+  // Bluff that you have nothing. Easier to believe when your bag really looks light.
+  lie(game) {
+    const s = game.state;
+    const m = s.mate;
+    const food = s.inventory.reduce((n, it) => n + (it && ITEMS[it.id].kind === 'food' ? it.qty : 0), 0);
+    const believed = game.roll() + food * 0.12 + Math.max(0, -m.trust) / 200 < 0.75;
+    m.demand = 0;
+    if (believed) return say(game, 'lieBelieved');
+    remember(game, 'lied', -20);
+    say(game, 'lieCaught');
+    if (m.traits.aggression > 0.55) startFight(game, 'mate');
+  },
+
   talk(game) {
     const { mate: m, clock } = game.state;
     if (m.state === 'asleep') {
@@ -120,7 +156,7 @@ export const SOCIAL = {
       return game.emit('message', 'full');
     }
     m.pocket.splice(offer.index, 1);
-    mateGain(game, mine.id, mine.fresh);
+    mateGain(game, mine.id, mine.fresh, mine.dur);
     remember(game, 'traded', 4);
     say(game, 'deal');
     game.emit('pickup', theirs.id);
@@ -156,7 +192,8 @@ export const SOCIAL = {
   threaten(game) {
     const s = game.state;
     const m = s.mate;
-    const strength = (s.body.health + s.body.stamina) / 200;
+    const armed = s.inventory.some((it) => it?.equipped);
+    const strength = (s.body.health + s.body.stamina) / 200 + (armed ? 0.35 : 0) - (m.weapon ? 0.25 : 0);
     const theirs = (m.body.health / 100) * (0.4 + m.traits.aggression * 0.6);
     const yields = strength * 0.7 + m.traits.fear * 0.6 + game.roll() * 0.3 > theirs + 0.55;
     m.pact = false;
@@ -173,11 +210,7 @@ export const SOCIAL = {
       return say(game, 'threatYield');
     }
     say(game, 'threatNo');
-    if (m.traits.aggression > 0.55) {
-      s.body.health = Math.max(1, s.body.health - 8);
-      s.body.stamina = Math.max(0, s.body.stamina - 25);
-      game.emit('shove');
-    }
+    if (m.traits.aggression > 0.55) startFight(game, 'mate');
   },
 };
 
@@ -198,11 +231,8 @@ export function rifle(game) {
     m.pact = false;
     remember(game, 'robbed', -35);
     say(game, 'caught');
-    // Their food is the one thing even the timid will fight over, if they have it in them.
-    if (m.traits.aggression > 0.55) {
-      s.body.health = Math.max(1, s.body.health - 8);
-      game.emit('shove');
-    }
+    // Their food is worth a fight, if they have it in them.
+    if (m.traits.aggression > 0.55) startFight(game, 'mate');
   }
 }
 

@@ -1,6 +1,6 @@
 # Hố Rỗng: Cơn Đói
 
-2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–2** — one cell, the survival loop, the supply cage and a cellmate with a will of their own.
+2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–3** — one cell, the survival loop, the supply cage, a cellmate with a will of their own, and fights you can talk your way out of.
 
 ```bash
 npm start      # http://localhost:5173  (no dependencies, no build step; Node 18+)
@@ -16,6 +16,8 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 | Interact | E / Q, or click the object | Tap object, then button |
 | Bag | 1–8 select, F use, G drop, or click | Tap slot |
 | Settings | Esc or gear | Gear |
+| Fight: light / heavy / shove | J / K / H, or click them (light) | Đánh / Mạnh / Đẩy |
+| Fight: guard (hold) / dodge | L / Space | Đỡ / Né |
 
 ## The loop
 
@@ -27,6 +29,14 @@ Pipe water is dirty: boil it on the coil stove. Raw food should be cooked. Food 
 Walk up to talk, give, barter (select a bag slot first), ask, agree to split the cage in halves, or threaten.
 They take from the cage, eat, drink, remember what you did, and when pushed they demand, shove or steal while you sleep.
 They can collapse and die; you can save them. Their bedroll can be rummaged, if you dare.
+
+## Fighting
+
+The dot over their head warns you: yellow is a quick blow, red a heavy one. Guard just before it lands to parry and counter.
+Heavy hits break a guard; a shove into a wall or the furniture hurts. Weapons wear out and break.
+A slat and a pipe are hidden in the cell; a can lid plus a strip of blanket (tear it at the bed) makes a shiv.
+Wounds bleed until bandaged, and hurt arms, legs and heads slow you down.
+You can stop, buy them off, give up or run; a beaten cellmate can be spared or stripped. Killing is remembered by whoever comes next.
 
 ## Docs
 

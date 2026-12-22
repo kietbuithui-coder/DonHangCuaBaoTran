@@ -10,6 +10,7 @@ const value = (id) => ({ water: 60, dirtyWater: 45, medicine: 40, bottle: 5 })[i
 
 function act(game) {
   const s = game.state;
+  if (s.fight) return game.social('surrender');
   if (game.busy || game.pending) return;
   const find = (pred) => s.inventory.findIndex((i) => i && pred(i));
   const count = (id) => s.inventory.reduce((n, i) => n + (i?.id === id ? i.qty : 0), 0);
@@ -36,6 +37,9 @@ function act(game) {
   }
   const spoiled = find((i) => i.fresh === 0);
   if (spoiled >= 0 && s.body.hunger > 15) return game.dropSlot(spoiled);
+  // The bot never fights or crafts: weapons and scrap would only fill the bag.
+  const junk = find((i) => ['weapon', 'scrap', 'cloth'].includes(ITEMS[i.id].kind));
+  if (junk >= 0) return game.dropSlot(junk);
   if (s.lift.phase === 'docked') {
     const best = s.lift.cargo
       .map((item, slot) => ({ item, slot }))
@@ -46,7 +50,7 @@ function act(game) {
   if (find((i) => ITEMS[i.id].cooksInto && i.fresh !== 0) >= 0) return game.interact('stove', 'cook');
   if (count('bottle') && s.drip >= DRIP_HOURS && count('water') < 3) return game.interact('basin', 'fill');
   for (const stash of ['locker', 'crate', 'vent']) {
-    if (s.stashes[stash].length && (stash !== 'vent' || s.body.stamina > 40) && s.inventory.filter((i) => !i).length > 1) return game.interact(stash, 'search');
+    if (s.stashes[stash].some((id) => ITEMS[id].kind !== 'weapon') && (stash !== 'vent' || s.body.stamina > 40) && s.inventory.filter((i) => !i).length > 1) return game.interact(stash, 'search');
   }
   if (s.lift.phase === 'away' && (s.clock.hour >= 22 || s.clock.hour < 5)) return game.interact('bed', 'sleep');
 }

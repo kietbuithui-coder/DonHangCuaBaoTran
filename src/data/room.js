@@ -14,7 +14,7 @@ export const OBSTACLES = [
 
 // stand: where the character stands to use it. hit: clickable rectangle on screen.
 export const OBJECTS = {
-  bed: { stand: { x: 378, y: 610 }, face: 'left', hit: { x: 150, y: 470, w: 200, h: 235 }, actions: ['nap', 'sleep'] },
+  bed: { stand: { x: 378, y: 610 }, face: 'left', hit: { x: 150, y: 470, w: 200, h: 235 }, actions: ['nap', 'sleep', 'tear'] },
   locker: { stand: { x: 300, y: 470 }, face: 'up', hit: { x: 250, y: 175, w: 105, h: 265 }, actions: ['search'] },
   scratches: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 190, w: 170, h: 150 }, actions: ['read'] },
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },

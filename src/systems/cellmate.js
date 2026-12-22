@@ -6,9 +6,10 @@ import { TIME } from '../data/config.js';
 import { BEDROLL, OBJECTS, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
-import { createBody, tickBody } from './survival.js';
+import { createBody, tickBody, regenStamina } from './survival.js';
 import { consume } from './food.js';
 import { createCharacter } from './character.js';
+import { startFight } from './combat.js';
 import { findPath } from './pathfinding.js';
 
 export const POCKET = 5;
@@ -30,13 +31,14 @@ export function createCellmate(seed, generation = 0, day = 1) {
   const pocket = rng.chance(0.6) ? [{ id: rng.pick(['biscuit', 'jerky', 'apple', 'can']), fresh: 0.8 }] : [];
   return {
     generation, character, type, traits, body, pocket, arrivedDay: day,
+    weapon: traits.aggression > 0.7 && rng.chance(0.5) ? { id: 'stick', dur: 8 } : null, yieldFor: 0,
     voicePitch: 0.9 + rng() * 0.2,
     trust: Math.round((traits.kindness - traits.aggression) * 15),
     memory: [], // { type, day }
     x: BEDROLL.x, y: BEDROLL.y, face: 'down', moving: false, path: [],
     task: null, // { type, t, ... }
     state: 'idle', // idle | asleep | collapsed | dead
-    pact: false, met: false, talkedDay: 0, shoveDay: 0, demandDay: 0, demand: 0, offer: null,
+    pact: false, met: false, talkedDay: 0, fightDay: 0, demandDay: 0, demand: 0, offer: null,
     think: 2, sleepThink: 0, wait: 0, cage: { mine: 0, yours: 0, total: 0, active: false }, goneDay: 0, stoleDay: 0,
   };
 }
@@ -60,7 +62,9 @@ export function say(game, key) {
 export function worth(id, body) {
   const def = ITEMS[id];
   if (def.kind === 'medicine') return body.sick > 0 ? 60 : 25;
-  if (def.kind === 'container') return 4;
+  if (def.kind === 'weapon') return 30 * def.damage;
+  if (def.kind === 'container' || def.kind === 'scrap') return 4;
+  if (def.kind === 'cloth') return body.injuries.bleed > 0 ? 60 : 10;
   const hungerNeed = 0.4 + (100 - body.hunger) / 100;
   const thirstNeed = 0.4 + (100 - body.thirst) / 100;
   return Math.max(1, def.hunger * hungerNeed + def.thirst * thirstNeed - def.risk * 10);
@@ -68,8 +72,12 @@ export function worth(id, body) {
 
 const bestIndex = (list, score) => list.reduce((best, item, i) => (item && (best < 0 || score(item) > score(list[best])) ? i : best), -1);
 
-export function mateGain(game, id, fresh) {
+export function mateGain(game, id, fresh, dur) {
   const m = game.state.mate;
+  if (ITEMS[id].kind === 'weapon' && !m.weapon) {
+    m.weapon = { id, dur: dur ?? ITEMS[id].durability };
+    return true;
+  }
   if (m.pocket.length >= POCKET) return false;
   m.pocket.push({ id, fresh: fresh ?? (ITEMS[id].spoilHours ? 1 : null) });
   return true;
@@ -253,19 +261,10 @@ export function refuseDemand(game) {
   if (!alive(m) || m.demand <= 0) return;
   m.demand = 0;
   remember(game, 'refused', -8);
-  const s = game.state;
-  if (m.traits.aggression > 0.55 && m.trust < 0 && m.shoveDay < s.clock.day && Math.hypot(s.player.x - m.x, s.player.y - m.y) < 220) {
-    m.shoveDay = s.clock.day;
-    s.body.health = Math.max(1, s.body.health - 8);
-    s.body.stamina = Math.max(0, s.body.stamina - 30);
-    const i = s.inventory.findIndex((it) => it && isFood(it.id));
-    if (i >= 0 && m.pocket.length < POCKET) {
-      const unit = removeAt(s.inventory, i);
-      mateGain(game, unit.id, unit.fresh);
-      game.emit('stolen', unit.id);
-    }
+  if (m.traits.aggression > 0.55 && m.trust < 0 && m.fightDay < game.state.clock.day) {
+    m.fightDay = game.state.clock.day;
     say(game, 'shove');
-    game.emit('shove');
+    startFight(game, 'mate');
   } else say(game, 'hostile');
 }
 
@@ -287,9 +286,12 @@ function nightTheft(game) {
 function replaceIfGone(game) {
   const s = game.state;
   const m = s.mate;
+  if (s.sleeping && s.clock.hour < TIME.dayStartHour) return;
   if (!m.goneDay) m.goneDay = s.clock.day;
   if (s.clock.day < m.goneDay + 2 || s.clock.hour < TIME.dayStartHour) return;
   s.mate = createCellmate(s.seed, m.generation + 1, s.clock.day);
+  // Word travels through the shaft.
+  if (s.kills) s.mate.trust = Math.max(-100, s.mate.trust - 20 * s.kills);
   game.emit('newcomer');
 }
 
@@ -302,6 +304,8 @@ export function tickCellmate(game, seconds, hours) {
   tickBody(m.body, hours, { asleep: m.state === 'asleep' || m.state === 'collapsed' });
   for (const it of m.pocket) if (it.fresh !== null) it.fresh = Math.max(0, it.fresh - hours / ITEMS[it.id].spoilHours);
   m.moving = false;
+  // Same lungs as yours: slower to recover while fighting or guarding.
+  regenStamina(m.body, s.fight ? seconds * (s.fight.them.block > 0 ? 0.2 : 0.6) : seconds, false);
 
   if (m.body.health <= 0) {
     m.state = 'dead';
@@ -310,6 +314,12 @@ export function tickCellmate(game, seconds, hours) {
     m.demand = 0;
     m.offer = null;
     game.emit('mateDied');
+    return;
+  }
+  if (s.fight) return; // combat.js drives them while fighting
+  if (m.state === 'yield') {
+    m.yieldFor -= seconds;
+    if (m.yieldFor <= 0 || s.sleeping) m.state = 'idle';
     return;
   }
   if (m.state === 'collapsed') {

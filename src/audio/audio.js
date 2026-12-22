@@ -4,6 +4,7 @@ const MOODS = {
   calm: { root: 55, chord: [1, 1.5, 2.4], gap: 6.5, lead: [4, 4.8, 6], wave: 'sine' },
   night: { root: 46.25, chord: [1, 1.2, 1.8], gap: 9, lead: [4.8, 4], wave: 'sine' },
   tense: { root: 49, chord: [1, 1.06, 1.5], gap: 3.2, lead: [2.12, 2], wave: 'sawtooth' },
+  fight: { root: 43.65, chord: [1, 1.06, 2], gap: 1.6, lead: [4.24, 4, 6], wave: 'sawtooth' },
   cage: { root: 61.7, chord: [1, 1.5, 1.78], gap: 3.8, lead: [6, 7.1, 8], wave: 'triangle' },
 };
 
@@ -121,6 +122,13 @@ export class Audio {
       case 'liftLeaving': this.clang(95, 0.22); this.tone(55, 2.6, { to: 30, gain: 0.2, type: 'sawtooth' }); break;
       case 'door': this.clang(140, 0.16); break;
       case 'voice': for (let i = 0; i < 7; i++) this.tone(105 + Math.random() * 60, 0.17, { to: 90, gain: 0.05, type: 'sawtooth', when: 0.4 + i * 0.16 }); break;
+      case 'swing': this.noise(0.13, { freq: 500, to: 1600, q: 2, gain: 0.14 }); break;
+      case 'hit': this.noise(0.1, { freq: 300, gain: 0.55 }); this.tone(110, 0.16, { to: 55, gain: 0.3 }); break;
+      case 'blocked': this.noise(0.06, { freq: 900, gain: 0.3 }); this.tone(180, 0.1, { to: 120, gain: 0.2, type: 'triangle' }); break;
+      case 'parry': this.clang(520, 0.2); break;
+      case 'slam': this.noise(0.28, { freq: 120, gain: 0.7 }); this.clang(85, 0.14); break;
+      case 'broke': this.noise(0.15, { freq: 1800, gain: 0.4 }); this.clang(240, 0.1); break;
+      case 'dodge': this.noise(0.2, { freq: 260, to: 800, gain: 0.2 }); break;
       case 'shove': this.noise(0.18, { freq: 180, gain: 0.6 }); this.tone(90, 0.25, { to: 45, gain: 0.3, type: 'square' }); break;
       case 'sick': this.tone(140, 0.7, { to: 70, gain: 0.18, type: 'square' }); break;
       case 'deny': this.tone(150, 0.14, { gain: 0.1, type: 'square' }); break;
@@ -161,6 +169,7 @@ export class Audio {
       this.nextChord = now + m.gap;
       for (const r of m.chord) this.tone(m.root * r * 2, m.gap * 1.3, { gain: m.wave === 'sawtooth' ? 0.022 : 0.05, type: m.wave, bus: this.music, attack: m.gap * 0.45 });
       this.tone(m.root * m.lead[Math.floor(Math.random() * m.lead.length)], 2.4, { gain: 0.035, when: m.gap * 0.4, bus: this.music, attack: 0.08 });
+      if (this.mood === 'fight') for (let i = 0; i < 4; i++) this.tone(i % 2 ? 46 : 62, 0.18, { gain: 0.26, when: i * 0.4, bus: this.music });
       if (this.mood === 'tense') for (let i = 0; i < 2; i++) this.tone(52, 0.25, { gain: 0.2, when: i * 0.32, bus: this.music });
     }
     if (now >= this.nextAmbient) {

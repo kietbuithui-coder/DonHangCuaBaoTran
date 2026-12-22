@@ -28,6 +28,9 @@ const hud = new Hud({
   t: T,
   onUse: (i) => game.useSlot(i),
   onDrop: (i) => game.dropSlot(i),
+  onEquip: (i) => game.equipSlot(i),
+  onBandage: (i) => game.bandage(i),
+  onCraft: () => game.craftShiv(),
   onSettings: () => toggleSettings(),
 });
 
@@ -64,6 +67,20 @@ function onEvent(type, data) {
     case 'mateGrab': hud.toast(msg.mateGrab, [data]); audio.play('pickup'); break;
     case 'stolen': hud.toast(msg.stolen, [data]); audio.play('deny'); break;
     case 'shove': audio.play('shove'); break;
+    case 'swing': case 'dodge': audio.play(type); break;
+    case 'hit': case 'blocked': case 'parry': case 'slam': {
+      // `data` is whoever was on the receiving end.
+      const at = data === 'you' ? game.state.player : game.state.mate;
+      renderer.impact(at.x, at.y - 130, type === 'hit' ? '#ff6a4a' : type === 'slam' ? '#ffb060' : '#e8f0ff', type === 'slam' ? 60 : 34);
+      audio.play(type);
+      break;
+    }
+    case 'broke': hud.toast(msg.broke, [data]); audio.play('broke'); break;
+    case 'fightStart': audio.play('shove'); break;
+    case 'fightEnd':
+      if (data === 'escaped' || data === 'knockedOut') hud.toast(msg[data]);
+      save();
+      break;
     case 'mateDied': case 'mateCollapsed': hud.toast(msg[type]); audio.play('drop'); break;
     case 'newcomer': hud.toast(msg.newcomer); audio.play('door'); break;
     case 'actionStart': if (data !== 'grab' && data !== 'faint' && data !== 'listen') audio.play(data); break;
@@ -130,8 +147,8 @@ function toggleSettings() {
 function nearby() {
   const { player, lift, mate } = game.state;
   const toMate = mate ? Math.hypot(player.x - mate.x, player.y - mate.y) : Infinity;
-  // A demand or an open offer stays on screen wherever you are.
-  if (alive(mate) && (mate.demand > 0 || mate.offer)) return { kind: 'mate' };
+  // A demand, an open offer or a fight stays on screen wherever you are.
+  if (alive(mate) && (mate.demand > 0 || mate.offer || game.state.fight)) return { kind: 'mate' };
   if (lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
     let best = null;
     lift.cargo.forEach((item, i) => {
@@ -156,8 +173,11 @@ function actionsFor(target) {
     if (!list.length) return null;
     return {
       key: `m${list.join()}${settings.lang}`,
-      at: { x: m.x, y: m.y + (m.state === 'idle' ? 16 : 50) },
+      at: { x: m.x, y: m.y + (m.state === 'idle' || m.state === 'yield' ? 16 : 50) },
       below: true,
+      // In a fight E/Q would be too easy to hit by accident, so parley is click only.
+      keys: !game.state.fight,
+      parley: !!game.state.fight,
       actions: list.map((a) => ({ label: t.action[a], run: () => game.social(a, hud.selected) })),
     };
   }
@@ -192,6 +212,27 @@ renderer.labelFor = (hover) => {
   return null;
 };
 
+// Combat buttons: same intents for mouse and touch.
+const PAD = [['light', 'J'], ['heavy', 'K'], ['shove', 'H'], ['dodge', 'Space'], ['block', 'L']];
+const pad = document.getElementById('pad');
+function renderPad() {
+  pad.replaceChildren(...PAD.map(([move, key]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.move = move;
+    b.innerHTML = `${T().action[move]}<kbd>${key}</kbd>`;
+    b.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (menus.isOpen()) return;
+      if (move === 'block') input.block = true;
+      else game.fightMove(move, input.vector());
+    });
+    if (move === 'block') for (const up of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(up, () => (input.block = false));
+    return b;
+  }));
+  pad.dataset.lang = settings.lang;
+}
+
 const input = new Input(canvasEl, {
   unlock: () => audio.unlock(),
   blocked: () => menus.isOpen(),
@@ -203,6 +244,10 @@ const input = new Input(canvasEl, {
     if (game.state.sleeping) return game.wake();
     const p = renderer.toWorld(x, y);
     const hit = renderer.pick(game.state, p);
+    if (game.state.fight) {
+      // Click them to strike; click the floor to move.
+      return hit?.kind === 'mate' ? game.fightMove('light') : game.goToInFight(p);
+    }
     if (hit?.kind === 'cargo') return game.interact('lift', hit.slot);
     if (hit?.kind === 'mate') {
       const m = game.state.mate;
@@ -220,7 +265,12 @@ const input = new Input(canvasEl, {
     if (code === 'Escape') return toggleSettings();
     if (menus.isOpen()) return;
     if (game.state.sleeping) return game.wake();
-    if (code === 'KeyE' || code === 'KeyQ') actionsFor(nearby())?.actions[code === 'KeyE' ? 0 : 1]?.run();
+    const move = { KeyJ: 'light', KeyK: 'heavy', KeyH: 'shove', Space: 'dodge' }[code];
+    if (move && game.state.fight) return game.fightMove(move, input.vector());
+    if (code === 'KeyE' || code === 'KeyQ') {
+      const found = actionsFor(nearby());
+      if (found && found.keys !== false) found.actions[code === 'KeyE' ? 0 : 1]?.run();
+    }
     else if (/^Digit[1-8]$/.test(code)) hud.select(Number(code.slice(5)) - 1, game.state);
     else if (code === 'KeyF' && hud.selected !== null) game.useSlot(hud.selected);
     else if (code === 'KeyG' && hud.selected !== null) game.dropSlot(hud.selected);
@@ -229,6 +279,7 @@ const input = new Input(canvasEl, {
 
 function mood() {
   const s = game.state;
+  if (s.fight) return 'fight';
   if (Math.min(s.body.hunger, s.body.thirst, s.body.health) < 25) return 'tense';
   if (s.lift.phase !== 'away') return 'cage';
   return s.clock.hour >= 21 || s.clock.hour < 6 ? 'night' : 'calm';
@@ -252,7 +303,12 @@ function frame(now) {
   }
   renderer.draw(state, paused ? 0 : dt, settings);
   hud.update(state);
-  const prompt = !paused && !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
+  const fighting = !!state.fight && !paused;
+  pad.hidden = !fighting;
+  if (fighting && pad.dataset.lang !== settings.lang) renderPad();
+  if (!state.fight) input.block = false;
+  hud.injuries(state.body.injuries);
+  const prompt = paused ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
   if (mate) hud.bubble(renderer.toScreen(mate.x, mate.y - (mate.state === 'idle' ? 270 : 130)));

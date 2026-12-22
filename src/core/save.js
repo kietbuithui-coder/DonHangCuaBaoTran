@@ -1,8 +1,9 @@
 // Versioned, checksummed saves with a one-step backup. Storage is injectable for tests.
 import { hashSeed } from './rng.js';
 import { createCellmate } from '../systems/cellmate.js';
+import { noInjuries } from '../systems/survival.js';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -12,6 +13,17 @@ const SETTINGS = 'horong.settings';
 const MIGRATIONS = {
   // Phase 1 runs had no cellmate: one moves in. Meta and settings pass through untouched.
   1: (data) => (data.clock ? { ...data, mate: createCellmate(data.seed, 0, data.clock.day), missing: [] } : data),
+  // Phase 2 runs had no fighting: add injuries, weapons and the fight slot.
+  2: (data) => {
+    if (!data.clock) return data;
+    const { shoveDay, ...mate } = data.mate;
+    return {
+      ...data,
+      fight: null, kills: 0, sheetTorn: false,
+      body: { ...data.body, injuries: noInjuries() },
+      mate: { ...mate, fightDay: 0, weapon: null, yieldFor: 0, body: { ...mate.body, injuries: noInjuries() } },
+    };
+  },
 };
 
 const memory = () => {

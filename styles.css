@@ -31,6 +31,16 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 .slot .qty { position: absolute; top: 2px; right: 5px; font-weight: 700; font-size: 12px; text-shadow: 0 0 3px #000; }
 .slot.empty { cursor: default; opacity: .5; }
 .slot.selected { border-color: var(--lamp); box-shadow: 0 0 0 1px var(--lamp) inset; }
+#injuries { position: fixed; left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 106px * var(--scale)); display: flex; gap: 5px; zoom: var(--scale); }
+#injuries span { background: var(--panel); border: 1px solid var(--danger, #8e2f2a); border-radius: 7px; padding: 4px 6px; }
+#injuries svg { width: 20px; height: 20px; display: block; }
+.slot.equipped { border-color: #e0795a; background: rgba(70, 30, 22, .88); }
+.slot .dur { position: absolute; left: 7px; right: 7px; bottom: 17px; height: 3px; background: #000a; }
+.slot .dur i { display: block; height: 100%; background: #b9c35c; }
+#pad { position: fixed; left: 12px; bottom: calc(100px * var(--scale)); display: grid; grid-template-columns: repeat(3, 66px); gap: 7px; }
+#pad button { height: 54px; background: var(--panel); border-color: #e0795a; font-weight: 700; user-select: none; touch-action: none; }
+#pad button kbd { display: block; font: 700 10px system-ui; color: var(--lamp); }
+@media (pointer: coarse) { #pad kbd { display: none !important; } }
 #weight { font-size: 11px; color: var(--muted); background: var(--panel); padding: 1px 10px; border-radius: 8px; }
 #card { pointer-events: auto; background: var(--panel); border: 1px solid var(--lamp); border-radius: 10px; padding: 10px 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 170px; }
 #card img { width: 104px; height: 104px; }
@@ -38,6 +48,7 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 
 #prompts { position: fixed; transform: translate(-50%, -100%); display: flex; flex-wrap: wrap; justify-content: center; width: max-content; max-width: min(360px, 96vw); gap: 5px; white-space: nowrap; }
 #prompts.below { transform: translate(-50%, 0); max-width: min(560px, 96vw); }
+#prompts.parley { left: 50%; top: calc(150px * var(--scale)); transform: translateX(-50%); }
 #prompts button { background: var(--panel); border-color: #8a8c70; }
 #prompts kbd { font: 700 11px system-ui; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; margin-right: 6px; color: var(--lamp); }
 @media (pointer: coarse) { #prompts kbd { display: none; } #prompts button { padding: 12px 18px; } }
@@ -70,6 +81,7 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
   #card { position: fixed; right: 14px; bottom: 14px; }
 }
 @media (max-width: 640px) {
+  #pad { left: 50%; transform: translateX(-50%); bottom: calc(196px * var(--scale)); }
   #offer { top: 160px; }
   #bag { grid-template-columns: repeat(4, 70px); }
   .vital .track { width: 76px; }

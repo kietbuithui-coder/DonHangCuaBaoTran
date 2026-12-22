@@ -2,24 +2,29 @@ import { SURVIVAL as S } from '../data/config.js';
 
 const clamp = (v) => Math.max(0, Math.min(100, v));
 
-export const createBody = () => ({ health: 90, hunger: 58, thirst: 55, stamina: 100, sick: 0, awake: 0, lastHarm: null });
+// Injuries are game hours left to heal (bleed: hours it keeps bleeding).
+export const noInjuries = () => ({ bleed: 0, arm: 0, leg: 0, head: 0 });
+
+export const createBody = () => ({ health: 90, hunger: 58, thirst: 55, stamina: 100, sick: 0, awake: 0, lastHarm: null, injuries: noInjuries() });
 
 // How weakened the body is, 0 (fine) .. 1 (collapsing). Drives speed, action time and posture.
 export function weakness(b) {
   const need = Math.min(b.hunger, b.thirst);
   const starving = need >= 40 ? 0 : (40 - need) / 40;
   const hurt = b.health >= 50 ? 0 : (50 - b.health) / 50;
-  return Math.min(1, starving * 0.8 + hurt * 0.5 + (b.sick > 0 ? 0.25 : 0));
+  const wounded = (b.injuries.leg > 0 ? 0.2 : 0) + (b.injuries.head > 0 ? 0.15 : 0);
+  return Math.min(1, starving * 0.8 + hurt * 0.5 + (b.sick > 0 ? 0.25 : 0) + wounded);
 }
 
-export const moveFactor = (b) => 1 - weakness(b) * 0.45;
-export const actionFactor = (b) => 1 + weakness(b) * 0.9;
+export const moveFactor = (b) => (1 - weakness(b) * 0.45) * (b.injuries.leg > 0 ? 0.75 : 1);
+export const actionFactor = (b) => 1 + weakness(b) * 0.9 + (b.injuries.arm > 0 ? 0.25 : 0);
 
 export function staminaCap(b) {
   const need = Math.min(b.hunger, b.thirst);
   let cap = need >= 40 ? 100 : 35 + need * 1.625;
   if (b.awake > S.exhaustedHours) cap -= (b.awake - S.exhaustedHours) * 2.5;
   if (b.sick > 0) cap -= 20;
+  if (b.injuries.head > 0) cap -= 25;
   return Math.max(20, cap);
 }
 
@@ -38,6 +43,14 @@ export function tickBody(b, hours, { asleep = false, drain = 1 } = {}) {
     b.sick = Math.max(0, b.sick - hours * (asleep ? 1.5 : 1));
   }
   if (b.awake > S.collapseHours) harms.push(['exhaust', 0.6]);
+  const inj = b.injuries;
+  if (inj.bleed > 0) {
+    harms.push(['bleed', 2]);
+    // An open wound left long enough turns bad.
+    if (inj.bleed > 0 && inj.bleed - hours <= 0 && b.sick === 0) b.sick = 12;
+  }
+  const heal = hours * (asleep ? 1.6 : 1);
+  for (const k of Object.keys(inj)) inj[k] = Math.max(0, inj[k] - (k === 'bleed' ? hours : heal));
 
   if (harms.length) {
     b.health = clamp(b.health - harms.reduce((sum, [, d]) => sum + d, 0) * hours);

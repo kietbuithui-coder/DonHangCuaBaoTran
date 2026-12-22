@@ -67,13 +67,15 @@ function hair(ctx, c, view, hy) {
 }
 
 // pose: idle | walk | run | eat | drink | search | pry | grab | cook | fill | listen
-export function drawCharacter(ctx, x, y, c, { pose = 'idle', face = 'down', t = 0, weak = 0, scale = 1, held = null, drawHeld } = {}) {
+//       guard | windup | punch | heavyUp | heavy | shove | dodge | hurt | yield
+export function drawCharacter(ctx, x, y, c, { pose = 'idle', face = 'down', t = 0, weak = 0, scale = 1, held = null, drawHeld, weapon = null } = {}) {
   const moving = pose === 'walk' || pose === 'run';
-  const crouch = pose === 'search' || pose === 'pry' ? 34 : 0;
+  const kneel = pose === 'yield';
+  const crouch = pose === 'search' || pose === 'pry' ? 34 : kneel ? 46 : pose === 'dodge' ? 30 : pose === 'guard' ? 10 : 0;
   const cycle = t * (pose === 'run' ? 13 : 9 - weak * 3);
   const swing = moving ? Math.sin(cycle) : 0;
   const bob = moving ? Math.abs(Math.cos(cycle)) * 5 : Math.sin(t * (2 + weak * 2)) * 1.6;
-  const slump = weak * 13 + (pose === 'run' ? 5 : 0);
+  const slump = weak * 13 + (pose === 'run' ? 5 : pose === 'hurt' ? -12 : pose === 'punch' || pose === 'shove' ? 8 : pose === 'heavy' ? 16 : 0);
   const view = face === 'up' ? 'up' : face === 'down' ? 'down' : 'side';
   const shirtShade = shade(c.shirt, 0.72);
 
@@ -115,7 +117,17 @@ export function drawCharacter(ctx, x, y, c, { pose = 'idle', face = 'down', t = 
   if (pose === 'eat' || pose === 'drink') main.hand = [view === 'side' ? lean + 24 : 10, hy + 16 + chew];
   if (pose === 'grab') arms.forEach((a) => (a.hand = view === 'side' ? [52, shoulder + 10] : [a.s * 16, shoulder - 34]));
   if (pose === 'cook' || pose === 'fill') arms.forEach((a) => (a.hand = view === 'side' ? [48 + a.s * 4, shoulder + 30 + Math.sin(t * 6 + a.s) * 4] : [a.s * 14, shoulder + 20]));
-  if (crouch) arms.forEach((a) => (a.hand = view === 'side' ? [46 + Math.sin(t * 9 + a.s * 2) * 9, hip + 24] : [a.s * 20 + Math.sin(t * 9 + a.s * 2) * 8, hip + 4]));
+  // Fighting stances. In front/back view the hands move toward the opponent's side.
+  const fwd = view === 'up' ? -1 : 1;
+  if (pose === 'guard') arms.forEach((a) => (a.hand = view === 'side' ? [34 + a.s * 5, shoulder + 4 + a.s * 8] : [a.s * 8, shoulder + 2]));
+  if (pose === 'windup') main.hand = view === 'side' ? [-26, shoulder + 12] : [40, shoulder + 8];
+  if (pose === 'punch') main.hand = view === 'side' ? [70, shoulder + 10] : [8, shoulder + 14 + fwd * 34];
+  if (pose === 'heavyUp') main.hand = view === 'side' ? [-20, hy - 34] : [40, hy - 30];
+  if (pose === 'heavy') main.hand = view === 'side' ? [66, shoulder + 40] : [4, shoulder + 30 + fwd * 30];
+  if (pose === 'shove') arms.forEach((a) => (a.hand = view === 'side' ? [62, shoulder + 14 + a.s * 6] : [a.s * 18, shoulder + 12 + fwd * 24]));
+  if (pose === 'hurt') arms.forEach((a) => (a.hand = view === 'side' ? [-24 + a.s * 6, shoulder + 16] : [a.s * 52, shoulder + 22]));
+  if (kneel) arms.forEach((a) => (a.hand = view === 'side' ? [28 + a.s * 8, hy - 8] : [a.s * 46, hy - 6]));
+  if (crouch && pose !== 'yield' && pose !== 'guard' && pose !== 'dodge') arms.forEach((a) => (a.hand = view === 'side' ? [46 + Math.sin(t * 9 + a.s * 2) * 9, hip + 24] : [a.s * 20 + Math.sin(t * 9 + a.s * 2) * 8, hip + 4]));
   if (pose === 'listen') main.hand = [view === 'side' ? 40 : 30, shoulder - 8];
 
   const drawArm = (a, color) => {
@@ -168,5 +180,15 @@ export function drawCharacter(ctx, x, y, c, { pose = 'idle', face = 'down', t = 
   if (view === 'side') drawArm(arms[1], c.shirt);
   else if (!behind) arms.forEach((a) => drawArm(a, c.shirt));
   if (held && drawHeld && view !== 'up') drawHeld(ctx, held, main.hand[0], main.hand[1] - 4, 34);
+  // The weapon stays in the striking hand and follows the swing.
+  if (weapon && drawHeld && !held && !kneel) {
+    const angle = pose === 'heavyUp' || pose === 'windup' ? -1.1 : pose === 'punch' || pose === 'heavy' ? 0.9 : 0.15;
+    ctx.save();
+    ctx.translate(main.hand[0], main.hand[1]);
+    ctx.rotate(angle);
+    drawHeld(ctx, weapon, 14, -18, weapon === 'shiv' ? 40 : 66);
+    ellipse(ctx, 0, 0, 7.5, 7.5, c.skin, INK, 3);
+    ctx.restore();
+  }
   ctx.restore();
 }

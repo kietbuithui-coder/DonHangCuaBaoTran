@@ -4,6 +4,7 @@ import { INVENTORY } from '../data/config.js';
 import { totalWeight } from '../systems/inventory.js';
 import { staminaCap } from '../systems/survival.js';
 import { itemIcon } from '../render/items.js';
+import { MOVES, DODGE } from '../data/combat.js';
 
 const $ = (id) => document.getElementById(id);
 const svg = (body, color) => `<svg viewBox="0 0 24 24" fill="${color}" aria-hidden="true">${body}</svg>`;
@@ -13,11 +14,17 @@ const VITALS = [
   ['thirst', '#55a9d1', '<path d="M12 2s7 8 7 13a7 7 0 0 1-14 0c0-5 7-13 7-13z"/>'],
   ['stamina', '#b9c35c', '<path d="M13 2 4 14h6l-1 8 10-13h-6z"/>'],
 ];
+const INJURY = {
+  bleed: ['<path d="M9 2s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11zm10 9s3 3.500 3 5.500a3 3 0 0 1-6 0c0-2 3-5.500 3-5.500z"/>', '#e0453a'],
+  arm: ['<path d="M4 20 8 10l5-6 4 1-1 4-3 1-1 3 7 1 1 5-9 1-3-3-1 4z"/>', '#e3a54a'],
+  leg: ['<path d="M8 2h6l-1 8 2 7 6 2v3H11l-2-9z"/>', '#e3a54a'],
+  head: ['<path d="M12 2a9 9 0 0 0-6 16v4h9v-3h4v-5l2-1-2-3c0-5-3-8-7-8zm1 4-3 5h3l-2 6 6-7h-3l2-4z"/>', '#c9b3e8'],
+};
 const GEAR = svg('<path d="M10 2h4l.5 3 2 1 2.800-1.500 2 3.500-2.300 2v3l2.300 2-2 3.500-2.800-1.500-2 1-.5 3h-4l-.5-3-2-1-2.800 1.500-2-3.500 2.300-2v-3l-2.300-2 2-3.500 2.800 1.500 2-1zm2 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>', '#e9e3c9');
 
 export class Hud {
-  constructor({ t, onUse, onDrop, onAction, onSettings }) {
-    Object.assign(this, { t, onUse, onDrop, onAction });
+  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings }) {
+    Object.assign(this, { t, onUse, onDrop, onEquip, onBandage, onCraft });
     this.selected = null;
     $('vitals').innerHTML = VITALS.map(([k, color, icon]) =>
       `<div class="vital" data-k="${k}">${svg(icon, color)}<div class="track"><div class="fill" style="background:${color}"></div></div></div>`).join('');
@@ -66,7 +73,7 @@ export class Hud {
     });
 
     if (this.selected !== null && !inventory[this.selected]) this.selected = null;
-    const sig = JSON.stringify([inventory.map((s) => s && [s.id, s.qty, s.fresh === null ? 1 : s.fresh === 0 ? 0 : s.fresh < 0.25 ? 2 : 1]), this.selected, T.ui.day]);
+    const sig = JSON.stringify([inventory.map((s) => s && [s.id, s.qty, s.equipped, s.dur, s.fresh === null ? 1 : s.fresh === 0 ? 0 : s.fresh < 0.25 ? 2 : 1]), this.selected, T.ui.day]);
     this.once('bag', sig, () => this.renderBag(state, T));
   }
 
@@ -76,10 +83,10 @@ export class Hud {
     $('bag').replaceChildren(...inventory.map((s, i) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `slot${s ? '' : ' empty'}${this.selected === i ? ' selected' : ''}`;
+      b.className = `slot${s ? '' : ' empty'}${this.selected === i ? ' selected' : ''}${s?.equipped ? ' equipped' : ''}`;
       b.dataset.slot = i;
       if (s) {
-        b.innerHTML = `<img alt="" src="${itemIcon(s.id, s.fresh)}"><span class="name">${label(s)}</span>${s.qty > 1 ? `<span class="qty">${s.qty}</span>` : ''}`;
+        b.innerHTML = `<img alt="" src="${itemIcon(s.id, s.fresh)}"><span class="name">${label(s)}</span>${s.qty > 1 ? `<span class="qty">${s.qty}</span>` : ''}${s.dur ? `<span class="dur"><i style="width:${(100 * s.dur) / ITEMS[s.id].durability}%"></i></span>` : ''}`;
         b.title = label(s);
         b.addEventListener('click', () => {
           this.select(i, state);
@@ -105,7 +112,19 @@ export class Hud {
     };
     const kind = ITEMS[s.id].kind;
     if (isConsumable(s.id)) button(T.action[kind === 'water' ? 'drink' : kind === 'medicine' ? 'use' : 'eat'], () => this.onUse(this.selected));
+    if (kind === 'weapon') button(T.action[s.equipped ? 'unequip' : 'equip'], () => this.onEquip(this.selected));
+    if (kind === 'cloth') button(T.action.bandage, () => this.onBandage(this.selected));
+    const has = (id) => inventory.some((x) => x?.id === id);
+    if ((s.id === 'tin' || s.id === 'cloth') && has('tin') && has('cloth')) button(T.action.craft, () => this.onCraft());
     button(T.action.drop, () => this.onDrop(this.selected));
+  }
+
+  // Injuries show as small icons beside the bars, only while you have them.
+  injuries(injuries) {
+    const active = Object.keys(INJURY).filter((k) => injuries[k] > 0);
+    this.once('injuries', active.join(), () => {
+      $('injuries').innerHTML = active.map((k) => `<span data-injury="${k}">${svg(INJURY[k][0], INJURY[k][1])}</span>`).join('');
+    });
   }
 
   // prompt: { x, y, actions: [{ label, run }] } in screen pixels, or null.
@@ -117,11 +136,18 @@ export class Hud {
       el.replaceChildren(...prompt.actions.map((a, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.innerHTML = `${i < 2 ? `<kbd>${i ? 'Q' : 'E'}</kbd>` : ''}${a.label}`;
+        b.innerHTML = `${i < 2 && prompt.keys !== false ? `<kbd>${i ? 'Q' : 'E'}</kbd>` : ''}${a.label}`;
         b.addEventListener('click', a.run);
         return b;
       }));
     });
+    // Words during a fight sit well away from the fight buttons.
+    el.classList.toggle('parley', !!prompt.parley);
+    if (prompt.parley) {
+      el.classList.remove('below');
+      el.style.left = el.style.top = '';
+      return;
+    }
     const half = el.offsetWidth / 2 + 6;
     el.style.left = `${Math.max(half, Math.min(innerWidth - half, prompt.x))}px`;
     el.classList.toggle('below', !!prompt.below);

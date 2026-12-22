@@ -67,8 +67,8 @@ export class Hud {
     const h = Math.floor(clock.hour);
     const m = Math.floor((clock.hour - h) * 6) * 10;
     const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    this.once('clock', `${clock.day}${time}${state.floor}${T.ui.day}`, () => {
-      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}</span>`;
+    this.once('clock', `${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
+      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>`;
       $('gear').setAttribute('aria-label', T.ui.settings);
     });
 

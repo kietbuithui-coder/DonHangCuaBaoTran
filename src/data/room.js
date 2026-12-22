@@ -18,7 +18,7 @@ export const OBJECTS = {
   locker: { stand: { x: 300, y: 470 }, face: 'up', hit: { x: 250, y: 175, w: 105, h: 265 }, actions: ['search'] },
   scratches: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 190, w: 170, h: 150 }, actions: ['read'] },
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },
-  door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['listen'] },
+  door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['leave', 'listen'] },
   stove: { stand: { x: 1265, y: 615 }, face: 'right', hit: { x: 1300, y: 510, w: 180, h: 145 }, actions: ['cook'] },
   bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },
   crate: { stand: { x: 480, y: 805 }, face: 'left', hit: { x: 290, y: 715, w: 150, h: 125 }, actions: ['search'] },
@@ -37,9 +37,12 @@ export function xBounds(y) {
   ];
 }
 
-export function walkable(x, y) {
+// The starting cell in the same shape as generated rooms.
+export const CELL_ROOM = { id: 'cell', type: 'cell', variant: null, obstacles: OBSTACLES, objects: OBJECTS };
+
+export function walkable(x, y, room = CELL_ROOM) {
   if (y < WALK.minY || y > WALK.maxY) return false;
   const [lo, hi] = xBounds(y);
   if (x < lo || x > hi) return false;
-  return !OBSTACLES.some((o) => x > o.x1 && x < o.x2 && y > o.y1 && y < o.y2);
+  return !room.obstacles.some((o) => x > o.x1 && x < o.x2 && y > o.y1 && y < o.y2);
 }

@@ -2,11 +2,13 @@
 import { ITEMS, isConsumable } from '../data/items.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
 import { consume } from './food.js';
+import { inCell } from './floorgen.js';
 import { startFight, inFight, PARLEY, MERCY } from './combat.js';
 import { alive, attitude, say, remember, worth, mateGain, refuseDemand, POCKET } from './cellmate.js';
 
 // Which actions make sense right now. Barter and pacts open up with time or trust.
 export function socialActions(state) {
+  if (!inCell(state)) return [];
   const m = state.mate;
   if (!alive(m)) return [];
   if (inFight(state)) return ['truce', 'appease', 'surrender'];

@@ -5,16 +5,16 @@ const CELL = 18;
 const COLS = Math.ceil(WORLD.w / CELL);
 const ROWS = Math.ceil((WALK.maxY - WALK.minY) / CELL) + 1;
 const pos = (c, r) => ({ x: c * CELL, y: Math.min(WALK.maxY, WALK.minY + r * CELL) });
-const open = (c, r) => c >= 0 && r >= 0 && c < COLS && r < ROWS && walkable(pos(c, r).x, pos(c, r).y);
+const open = (c, r, room) => c >= 0 && r >= 0 && c < COLS && r < ROWS && walkable(pos(c, r).x, pos(c, r).y, room);
 
-function nearestCell(p) {
+function nearestCell(p, room) {
   let best = null;
   let bestD = Infinity;
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const q = pos(c, r);
       const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
-      if (d < bestD && open(c, r)) {
+      if (d < bestD && open(c, r, room)) {
         bestD = d;
         best = [c, r];
       }
@@ -23,9 +23,9 @@ function nearestCell(p) {
   return best;
 }
 
-export function findPath(from, to) {
-  const start = nearestCell(from);
-  const goal = nearestCell(to);
+export function findPath(from, to, room) {
+  const start = nearestCell(from, room);
+  const goal = nearestCell(to, room);
   const key = (c, r) => r * COLS + c;
   const came = new Map();
   const cost = new Map([[key(...start), 0]]);
@@ -38,7 +38,7 @@ export function findPath(from, to) {
     for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const nc = c + dc;
       const nr = r + dr;
-      if (!open(nc, nr) || (dc && dr && (!open(c + dc, r) || !open(c, r + dr)))) continue;
+      if (!open(nc, nr, room) || (dc && dr && (!open(c + dc, r, room) || !open(c, r + dr, room)))) continue;
       const next = cost.get(key(c, r)) + Math.hypot(dc, dr);
       const k = key(nc, nr);
       if (next >= (cost.get(k) ?? Infinity)) continue;
@@ -49,6 +49,6 @@ export function findPath(from, to) {
   }
   const path = [];
   for (let n = goal; n; n = came.get(key(...n))) path.unshift(pos(...n));
-  if (walkable(to.x, to.y)) path.push({ x: to.x, y: to.y });
+  if (walkable(to.x, to.y, room)) path.push({ x: to.x, y: to.y });
   return path;
 }

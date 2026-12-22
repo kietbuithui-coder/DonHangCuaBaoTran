@@ -1,4 +1,4 @@
-import { WORLD, OBJECTS, LIFT_HIT, liftSlotPos } from '../data/room.js';
+import { WORLD, LIFT_HIT, liftSlotPos } from '../data/room.js';
 import { TIME } from '../data/config.js';
 import { DRIP_HOURS } from '../systems/game.js';
 import { hoursUntilLift } from '../systems/supply.js';
@@ -10,6 +10,8 @@ import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { alive } from '../systems/cellmate.js';
+import { roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
+import { drawDoor, drawProp, drawDecor, drawWater, drawFumes } from './props.js';
 
 // Which stance a fighter is in this instant.
 function fightPose(f) {
@@ -86,7 +88,8 @@ export class Renderer {
 
   // What is under a world point: a cage item, an object, or nothing.
   pick(state, p) {
-    if (state.lift.phase === 'docked') {
+    const here = inCell(state);
+    if (here && state.lift.phase === 'docked') {
       let best = null;
       state.lift.cargo.forEach((item, i) => {
         const q = liftSlotPos(i);
@@ -96,16 +99,17 @@ export class Renderer {
       if (best) return best;
     }
     const m = state.mate;
-    if (m) {
+    if (here && m) {
       const down = m.state !== 'idle';
       if (down ? Math.hypot(p.x - m.x, (p.y - m.y + 10) * 1.6) < 80 : Math.abs(p.x - m.x) < 38 && p.y > m.y - 205 && p.y < m.y + 10) return { kind: 'mate' };
     }
-    for (const [id, o] of Object.entries(OBJECTS)) {
+    for (const [id, o] of Object.entries(roomOf(state).objects)) {
       const { x, y, w, h } = o.hit;
+      if (!actionsOf(state, id).length) continue;
       if (p.x >= x && p.x <= x + w && p.y >= y && p.y <= y + h) return { kind: 'object', id };
     }
     const l = LIFT_HIT;
-    if (p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) return { kind: 'lift' };
+    if (here && p.x >= l.x && p.x <= l.x + l.w && p.y >= l.y && p.y <= l.y + l.h) return { kind: 'lift' };
     return null;
   }
 
@@ -121,9 +125,14 @@ export class Renderer {
     const t = this.t;
     const { ctx } = this;
     const { lift, player, body } = state;
-    if (!this.shell || this.shellFloor !== state.floor) {
-      this.shell = room.bakeShell(state.floor);
-      this.shellFloor = state.floor;
+    const here = inCell(state);
+    const place = roomOf(state);
+    const shellKey = `${state.seed}:${state.floor}:${place.id}`;
+    if (this.shellKey !== shellKey) {
+      this.shell = here ? room.bakeShell(state.floor) : room.bakeShell(state.floor, { cell: false, key: place.id });
+      if (!here) drawDecor(this.shell.getContext('2d'), place.type);
+      this.shellKey = shellKey;
+      this.cam.scale = 0; // jump the camera, do not glide between rooms
     }
     this.updateCamera(dt, player);
     const { cam } = this;
@@ -135,8 +144,8 @@ export class Renderer {
     ctx.setTransform(cam.scale, 0, 0, cam.scale, this.el.width / 2 - cam.x * cam.scale + jolt, this.el.height / 2 - cam.y * cam.scale);
 
     const travel = TIME.liftTravelSeconds;
-    room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel));
-    const offset = room.liftOffset(lift, travel);
+    if (here) room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel));
+    const offset = here ? room.liftOffset(lift, travel) : null;
     if (offset !== null) {
       room.drawCage(ctx, offset, () => {
         lift.cargo.forEach((item, i) => {
@@ -150,19 +159,30 @@ export class Renderer {
       });
     }
     ctx.drawImage(this.shell, 0, 0);
-    const hoursLeft = hoursUntilLift(lift, state.clock);
-    room.drawOpeningFrame(ctx, t, lift, lift.phase === 'away' && hoursLeft <= TIME.liftWarningHours, hoursLeft);
-    room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, hintSeen: state.hintIndex > 0 });
-    room.drawVent(ctx, !state.stashes.vent.length);
-    const lamp = this.lampLevel(state);
+    const hot = (id) => this.hover?.kind === 'object' && this.hover.id === id;
+    const emptied = (id) => state.loot[objectKey(state, id)]?.length === 0;
+    const props = here ? [] : Object.entries(place.objects);
+    if (here) {
+      const hoursLeft = hoursUntilLift(lift, state.clock);
+      room.drawOpeningFrame(ctx, t, lift, lift.phase === 'away' && hoursLeft <= TIME.liftWarningHours, hoursLeft);
+      room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, hintSeen: state.hintIndex > 0 });
+      room.drawVent(ctx, !state.stashes.vent.length);
+    } else {
+      for (const [id, o] of props) {
+        if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id) });
+        else if (!o.at) drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t });
+      }
+    }
+    const lamp = place.variant === 'dark' ? 0.04 : this.lampLevel(state);
     room.drawLamp(ctx, lamp);
+    if (place.variant === 'flooded') drawWater(ctx, t);
 
     const action = state.action;
     const weak = weakness(body);
     const depthScale = 1.02 + ((player.y - 430) / 470) * 0.2;
     const person = () => {
-      if (state.sleeping) return;
-      if (action?.type === 'faint' || state.dead) {
+      if (state.sleeping && here) return;
+      if (action?.type === 'faint' || state.dead || state.sleeping) {
         ctx.save();
         ctx.translate(player.x, player.y);
         ctx.rotate(Math.PI / 2 - 0.08);
@@ -230,7 +250,10 @@ export class Renderer {
     };
 
     // Painter's order by depth (the y where each thing touches the floor).
-    const layers = [
+    const layers = !here ? [
+      ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
+      [player.y, person],
+    ] : [
       [690, () => room.drawCot(ctx, sleeper)],
       [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],
       [838, () => room.drawCrate(ctx, !state.stashes.crate.length)],
@@ -245,6 +268,8 @@ export class Renderer {
       rrect(ctx, player.x - w / 2, player.y - 262, w, 10, 5, 'rgba(8,14,16,0.85)');
       rrect(ctx, player.x - w / 2 + 2, player.y - 260, Math.max(4, (w - 4) * Math.min(1, action.t / action.duration)), 6, 3, '#e6d69a', null);
     }
+
+    if (place.variant === 'foul') drawFumes(ctx, t);
 
     if (settings.effects) {
       for (const p of this.particles) {
@@ -279,11 +304,11 @@ export class Renderer {
     room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
 
     // Item / object name under the pointer (name only; the picture is the thing itself).
-    const label = this.labelFor?.(this.hover);
+    const label = (this.hover?.kind === 'object' && !place.objects[this.hover.id]) ? null : this.labelFor?.(this.hover);
     if (label) {
       ctx.font = '600 22px system-ui, sans-serif';
       const q = this.hover.kind === 'cargo' ? liftSlotPos(this.hover.slot) : null;
-      const at = q ? { x: q.x, y: q.y - 46 } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: OBJECTS[this.hover.id].hit.x + OBJECTS[this.hover.id].hit.w / 2, y: OBJECTS[this.hover.id].hit.y - 14 };
+      const at = q ? { x: q.x, y: q.y - 46 } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: place.objects[this.hover.id].hit.x + place.objects[this.hover.id].hit.w / 2, y: place.objects[this.hover.id].hit.y - 14 };
       const tw = ctx.measureText(label).width + 24;
       const lx = Math.min(WORLD.w - tw / 2 - 8, Math.max(tw / 2 + 8, at.x));
       rrect(ctx, lx - tw / 2, at.y - 18, tw, 34, 8, 'rgba(9,18,21,0.92)', '#8a8c70', 2);
@@ -308,22 +333,24 @@ export class Renderer {
   }
 
   drawLight(state, lamp) {
+    const here = inCell(state);
+    const dark = roomOf(state).variant === 'dark';
     const d = this.dark.getContext('2d');
     d.setTransform(0.5, 0, 0, 0.5, 0, 0);
     d.globalCompositeOperation = 'source-over';
     d.clearRect(0, 0, WORLD.w, WORLD.h);
-    d.fillStyle = `rgba(3,12,18,${0.64 - lamp * 0.22})`;
+    d.fillStyle = `rgba(3,12,18,${dark ? 0.9 : 0.64 - lamp * 0.22})`;
     d.fillRect(0, 0, WORLD.w, WORLD.h);
     d.globalCompositeOperation = 'destination-out';
     glow(d, 800, 250, 640, '0,0,0', 0.85 * lamp);
     glow(d, 800, 640, 540, '0,0,0', 0.7 * lamp);
-    glow(d, state.player.x, state.player.y - 90, 230, '0,0,0', 0.5);
-    if (state.lift.phase !== 'away') glow(d, 800, 300, 330, '0,0,0', 0.8);
-    if (state.action?.type === 'cook') glow(d, 1372, 570, 260, '0,0,0', 0.8);
+    glow(d, state.player.x, state.player.y - 90, dark ? 330 : 230, '0,0,0', dark ? 0.85 : 0.5);
+    if (here && state.lift.phase !== 'away') glow(d, 800, 300, 330, '0,0,0', 0.8);
+    if (here && state.action?.type === 'cook') glow(d, 1372, 570, 260, '0,0,0', 0.8);
     this.ctx.drawImage(this.dark, 0, 0, WORLD.w, WORLD.h);
     this.ctx.globalCompositeOperation = 'lighter';
     glow(this.ctx, 800, 70, 430, '150,135,85', 0.2 * lamp);
-    if (state.lift.phase === 'docked') glow(this.ctx, 800, 330, 260, '70,90,70', 0.2);
+    if (here && state.lift.phase === 'docked') glow(this.ctx, 800, 330, 260, '70,90,70', 0.2);
     this.ctx.globalCompositeOperation = 'source-over';
   }
 }

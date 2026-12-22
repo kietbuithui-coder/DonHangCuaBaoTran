@@ -2,7 +2,7 @@
 // reads `state` and listens to events; input arrives as plain intents.
 import { TIME, DIFFICULTY, SURVIVAL } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
-import { PRISON_DEPTH, tierForFloor } from '../data/floors.js';
+import { PRISON_SIZES, tierForFloor } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, addItem, removeAt, canAdd, spoil, equip, equippedWeapon } from './inventory.js';
@@ -11,7 +11,8 @@ import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
-import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, alive } from './cellmate.js';
+import { roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
+import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickFight, fightMove, startFight } from './combat.js';
 
@@ -19,9 +20,9 @@ const WALK_SPEED = 215;
 const RUN_SPEED = 340;
 export const DRIP_HOURS = 10;
 
-function rollStashes(seed, floor) {
-  const rng = createRng(seed, 'stash');
-  const deep = tierForFloor(floor).id;
+function rollStashes(seed, floor, size, key = 'stash') {
+  const rng = createRng(seed, key);
+  const deep = tierForFloor(depthOf(floor, size)).id;
   const scarce = deep === 'lower' || deep === 'abyss';
   return {
     locker: ['bottle', 'biscuit', ...(rng.chance(0.5) ? ['water'] : ['bread'])],
@@ -30,21 +31,27 @@ function rollStashes(seed, floor) {
   };
 }
 
-export function createRun({ seed, floor, difficulty = 'standard' } = {}) {
+export function createRun({ seed, floor, difficulty = 'standard', size = 100 } = {}) {
   seed = String(seed ?? Math.floor(Math.random() * 1e9));
   const rng = createRng(seed, 'floor');
-  floor = Math.max(1, Math.min(PRISON_DEPTH, Math.round(floor || rng.int(18, 68))));
+  if (!PRISON_SIZES.includes(size)) size = 100;
+  floor = Math.max(1, Math.min(size, Math.round(floor || (rng.int(18, 68) * size) / 100)));
   const inventory = createInventory();
   addItem(inventory, 'bottle');
   return {
-    seed, floor, difficulty,
+    seed, floor, size, difficulty,
+    room: 'cell',
+    loot: {}, // containers you have opened, by floor:room:object
+    opened: {}, // locks you have forced
+    floors: {}, // cells you left behind on other floors
+    mates: 0, // cellmates generated so far
     clock: { day: 1, hour: TIME.runStartHour },
     body: createBody(),
     inventory,
     lift: createLift(),
     player: { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false, running: false },
     character: createCharacter(seed),
-    stashes: rollStashes(seed, floor),
+    stashes: rollStashes(seed, floor, size),
     drip: DRIP_HOURS, // start with one bottle's worth collected
     rolls: 0, // consumption/faint rolls so far, so reloading cannot reroll outcomes
     hintIndex: 0,
@@ -87,20 +94,21 @@ export class Game {
   // Walk to a point and optionally do something on arrival.
   goTo(point, then = null) {
     if (this.busy) return;
-    this.path = findPath(this.state.player, point);
+    this.path = findPath(this.state.player, point, roomOf(this.state));
     this.pending = then;
   }
 
   // Click-to-move while fighting: ordinary walking, with nothing waiting at the end.
   goToInFight(point) {
-    if (this.state.fight && !this.state.dead) this.path = findPath(this.state.player, point);
+    if (this.state.fight && !this.state.dead) this.path = findPath(this.state.player, point, roomOf(this.state));
   }
 
   interact(target, action) {
     if (target === 'lift') return this.takeFromLift(action);
-    const obj = OBJECTS[target];
-    if (!obj || !obj.actions.includes(action)) return;
+    const obj = roomOf(this.state).objects[target];
+    if (!obj || !actionsOf(this.state, target).includes(action)) return;
     this.goTo(obj.stand, () => {
+      if (!actionsOf(this.state, target).includes(action)) return;
       this.state.player.face = obj.face;
       this[`do_${action}`](target);
     });
@@ -108,7 +116,7 @@ export class Game {
 
   takeFromLift(slot) {
     const { lift } = this.state;
-    if (lift.phase !== 'docked' || !lift.cargo[slot]) return;
+    if (!inCell(this.state) || lift.phase !== 'docked' || !lift.cargo[slot]) return;
     this.goTo(liftStand(slot), () => {
       this.state.player.face = 'up';
       const item = lift.cargo[slot];
@@ -235,10 +243,14 @@ export class Game {
   }
 
   do_search(target) {
-    const stash = this.state.stashes[target];
+    const s = this.state;
+    const own = inCell(s);
+    const stash = own ? s.stashes[target] : lootOf(s, target);
+    if (!own) s.loot[objectKey(s, target)] = stash; // opened, even if there is nothing in it
     if (!stash.length) return this.emit('message', 'empty');
     if (!this.spend(target === 'vent' ? 30 : 10)) return;
-    this.startAction(target === 'vent' ? 'pry' : 'search', target === 'vent' ? 3.5 : 1.8, () => {
+    const slow = roomOf(s).variant === 'dark' ? 1.7 : 1;
+    this.startAction(target === 'vent' ? 'pry' : 'search', (target === 'vent' ? 3.5 : 1.8) * slow, () => {
       const found = [];
       // What does not fit stays hidden for later.
       for (let i = 0; i < stash.length; ) {
@@ -250,11 +262,103 @@ export class Game {
     });
   }
 
-  do_fill() {
+  // --- Leaving the cell ----------------------------------------------------------
+
+  goRoom(to) {
+    const s = this.state;
+    const from = s.room;
+    s.room = to;
+    const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
+    Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
+    this.cancelPath();
+    this.emit('enterRoom', to);
+  }
+
+  do_leave() {
+    const s = this.state;
+    if (!doorsOpen(s.clock)) return this.emit('message', 'locked');
+    if (alive(s.mate)) {
+      // Walking out on a demand is a refusal, and they may not let you.
+      if (s.mate.demand > 0) refuseDemand(this);
+      s.mate.offer = null;
+      if (s.fight) return;
+    }
+    this.goRoom('corridor');
+  }
+
+  do_enter(target) {
+    this.goRoom(roomOf(this.state).objects[target].to);
+  }
+
+  // Force a lock with something long and hard. Noisy, tiring, and it wears the tool.
+  do_pry(target) {
+    const s = this.state;
+    const tool = () => equippedWeapon(s.inventory) ?? s.inventory.find((i) => i && ITEMS[i.id].kind === 'weapon');
+    if (!tool()) return this.emit('message', 'needTool');
+    if (!this.spend(25)) return;
+    this.startAction('pry', 3, () => {
+      const used = tool();
+      if (!used) return;
+      used.dur -= 2;
+      if (used.dur <= 0) {
+        s.inventory[s.inventory.indexOf(used)] = null;
+        this.emit('broke', used.id);
+      }
+      this.emit('forced');
+      if (roomOf(s).objects[target].cellDoor) return this.goRoom('cell');
+      s.opened[objectKey(s, target)] = true;
+    });
+  }
+
+  do_climbUp() {
+    this.climb(-1, 70);
+  }
+
+  do_climbDown() {
+    this.climb(1, 30);
+  }
+
+  climb(direction, stamina) {
+    if (!this.spend(stamina)) return;
+    this.startAction('pry', 3.5, () => this.changeFloor(this.state.floor + direction));
+  }
+
+  // Another floor, another cell. A cellmate who trusts your deal climbs with you.
+  changeFloor(floor) {
+    const s = this.state;
+    const down = floor > s.floor;
+    const m = s.mate;
+    const follows = alive(m) && m.pact && m.trust >= 20;
+    s.floors[s.floor] = { stashes: s.stashes, sheetTorn: s.sheetTorn, drip: s.drip, mate: follows ? null : m };
+    const known = s.floors[floor];
+    delete s.floors[floor];
+    s.floor = floor;
+    s.stashes = known?.stashes ?? rollStashes(s.seed, floor, s.size, `stash:${floor}`);
+    s.sheetTorn = known?.sheetTorn ?? false;
+    s.drip = known?.drip ?? DRIP_HOURS;
+    if (!follows) s.mate = known?.mate ?? createCellmate(s.seed, ++s.mates, s.clock.day);
+    Object.assign(s.lift, { phase: 'away', t: 0, cargo: [] });
+    this.passTime(2, false);
+    if (s.dead) return;
+
+    // You come out of the shaft in that floor's technical room; its door opens from inside.
+    const plan = floorPlan(s.seed, floor, s.size);
+    const [door] = Object.entries(plan.common.objects).find(([, o]) => o.to === 'technical');
+    s.opened[`${floor}:common:${door}`] = true;
+    s.room = 'technical';
+    const landing = Object.values(plan.technical.objects).find((o) => o.kind === (down ? 'ladder' : 'hatch'));
+    Object.assign(s.player, { x: landing.stand.x, y: landing.stand.y + 6, face: 'down', moving: false });
+    this.cancelPath();
+    this.emit('floorChanged', floor);
+  }
+
+  do_fill(target) {
     const s = this.state;
     const slot = s.inventory.findIndex((i) => i?.id === 'bottle');
     if (slot < 0) return this.emit('message', 'noBottle');
-    if (s.drip < DRIP_HOURS) return this.emit('message', 'noWater');
+    // Your own pipe drips over time; a washroom tap holds only what was left in it.
+    const tap = inCell(s) ? null : lootOf(s, target);
+    if (tap ? !tap.length : s.drip < DRIP_HOURS) return this.emit('message', 'noWater');
     this.startAction('fill', 2.2, () => {
       const at = s.inventory.findIndex((i) => i?.id === 'bottle');
       if (at < 0) return;
@@ -263,7 +367,10 @@ export class Game {
         addItem(s.inventory, 'bottle');
         return this.emit('message', 'full');
       }
-      s.drip -= DRIP_HOURS;
+      if (tap) {
+        tap.pop();
+        s.loot[objectKey(s, target)] = tap;
+      } else s.drip -= DRIP_HOURS;
       this.emit('pickup', 'dirtyWater');
     });
   }
@@ -367,6 +474,10 @@ export class Game {
       this.emit('newDay', s.clock.day);
     }
     tickBody(s.body, hours, { asleep, drain: DIFFICULTY[s.difficulty].drain });
+    if (roomOf(s).variant === 'foul') {
+      s.body.health = Math.max(0, s.body.health - 4 * hours);
+      s.body.lastHarm = 'gas';
+    }
     spoil(s.inventory, hours);
     s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
     if (s.body.health <= 0 && !s.dead) {
@@ -385,7 +496,7 @@ export class Game {
     const s = this.state;
     if (s.dead) return;
     const hours = seconds / TIME.secondsPerHour;
-    const ctx = { seed: s.seed, floor: s.floor, difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
+    const ctx = { seed: s.seed, floor: s.floor, depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
       if ((t === 'bell' || t === 'liftArriving') && s.sleeping) this.wake();
       this.emit(t, d);
@@ -411,8 +522,12 @@ export class Game {
     }
 
     const wasAlive = alive(s.mate);
+    const wasOpen = doorsOpen(s.clock);
+    const hourBefore = s.clock.hour;
     this.passTime(hours, false);
     if (s.dead) return;
+    if (doorsOpen(s.clock) !== wasOpen) this.emit(wasOpen ? 'doorsLocked' : 'doorsOpened');
+    if (!inCell(s) && hourBefore < 21 && s.clock.hour >= 21) this.emit('message', 'lockSoon');
     tickLift(s.lift, seconds, s.clock, ctx, emit);
     tickCellmate(this, seconds, hours);
     tickFight(this, seconds, input);
@@ -440,7 +555,8 @@ export class Game {
       this.move(seconds, input);
     }
     // Fighting and guarding leave less room to catch your breath.
-    if (!p.moving || !p.running) regenStamina(s.body, s.fight ? seconds * (s.fight.you.block > 0 ? 0.2 : 0.6) : seconds, p.moving);
+    const air = roomOf(s).variant === 'foul' ? 0.5 : 1;
+    if (!p.moving || !p.running) regenStamina(s.body, air * (s.fight ? seconds * (s.fight.you.block > 0 ? 0.2 : 0.6) : seconds), p.moving);
 
     const need = Math.min(s.body.hunger, s.body.thirst);
     if (need < SURVIVAL.criticalThreshold && !s.action && this.roll() < hours * 0.12) {
@@ -473,17 +589,18 @@ export class Game {
     }
     const len = Math.hypot(dx, dy);
     p.running = !!input.run && s.body.stamina > 1;
-    const speed = (p.running ? RUN_SPEED : WALK_SPEED) * moveFactor(s.body) * (s.fight?.you.block > 0 ? 0.4 : 1);
+    const room = roomOf(s);
+    const speed = (p.running ? RUN_SPEED : WALK_SPEED) * moveFactor(s.body) * (s.fight?.you.block > 0 ? 0.4 : 1) * (room.variant === 'flooded' ? 0.7 : 1);
     const dist = Math.min(speed * seconds, distanceLimit);
     const nx = p.x + (dx / len) * dist;
     const ny = p.y + (dy / len) * dist * 0.8;
     const before = { x: p.x, y: p.y };
-    if (walkable(nx, ny)) {
+    if (walkable(nx, ny, room)) {
       p.x = nx;
       p.y = ny;
-    } else if (walkable(nx, p.y)) {
+    } else if (walkable(nx, p.y, room)) {
       p.x = nx;
-    } else if (walkable(p.x, ny)) {
+    } else if (walkable(p.x, ny, room)) {
       p.y = ny;
     }
     p.moving = Math.hypot(p.x - before.x, p.y - before.y) > 0.05;

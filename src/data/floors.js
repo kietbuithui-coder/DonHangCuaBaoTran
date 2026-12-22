@@ -1,6 +1,7 @@
 // Each depth tier owns its own distribution table: how much arrives, what it is,
 // and how stale it already is after passing everyone above.
-export const PRISON_DEPTH = 100;
+export const PRISON_DEPTH = 100; // deepest tier; smaller prisons squeeze the same tiers into fewer floors
+export const PRISON_SIZES = [30, 50, 75, 100];
 
 export const TIERS = [
   {

@@ -41,10 +41,10 @@ function pipe(ctx, pts, width, color) {
   }
 }
 
-export function bakeShell(floorNumber) {
+export function bakeShell(floorNumber, { cell = true, key = '' } = {}) {
   const c = canvas(WORLD.w, WORLD.h);
   const ctx = c.getContext('2d');
-  const rng = createRng('shell', floorNumber);
+  const rng = createRng('shell', floorNumber, key);
   const { backY, frontY, backLeft: bl, backRight: br, frontLeft: fl, frontRight: fr } = FLOOR;
 
   // Floor
@@ -122,6 +122,13 @@ export function bakeShell(floorNumber) {
   pipe(ctx, [[0, 40], [bl + 10, 86], [560, 86], [580, 108], [1020, 108], [1040, 86], [br - 10, 86], [WORLD.w, 40]], 17, PAL.rust);
   pipe(ctx, [[bl, 118], [1110, 118], [1122, 132], [1122, 290]], 11, PAL.steel);
   for (const x of [260, 470, 760, 900, 1190]) rrect(ctx, x, x > 600 && x < 1000 ? 96 : 74, 14, 26, 3, PAL.steelLight);
+
+  if (!cell) {
+    // Every other room: no shaft, its own tint.
+    ctx.fillStyle = rng.pick(['rgba(70,45,25,0.12)', 'rgba(20,60,55,0.14)', 'rgba(30,35,70,0.13)', 'rgba(0,0,0,0.12)']);
+    ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+    return c;
+  }
 
   // Stencilled floor number
   ctx.font = '900 54px "Arial Narrow", "Roboto Condensed", sans-serif';

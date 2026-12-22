@@ -21,6 +21,7 @@ export function openSettings({ T, settings, state, persistent, onChange, onNewRu
     ${persistent ? '' : `<p>${u.saveFail}</p>`}
     <hr>
     <label>${u.seed}<input id="new-seed" maxlength="24" placeholder="${u.randomize}"></label>
+    <label>${u.size}<select id="new-size">${[30, 50, 75, 100].map((n) => option(n, `${n} ${u.floors}`, state.size)).join('')}</select></label>
     <label>${u.startFloor}<input id="new-floor" type="number" min="1" max="100" placeholder="${u.randomize}"></label>
     <label>${u.difficulty}<select data-set="difficulty">${['gentle', 'standard', 'harsh'].map((d) => option(d, u[d], settings.difficulty)).join('')}</select></label>
     <p>${u.newWarn}</p>
@@ -33,7 +34,7 @@ export function openSettings({ T, settings, state, persistent, onChange, onNewRu
     });
   }
   panel().querySelector('#new-run').addEventListener('click', () => {
-    onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined });
+    onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value) });
   });
   panel().querySelector('#resume').addEventListener('click', onResume);
   panel().querySelector('#resume').focus();
@@ -48,5 +49,5 @@ export function openDeath({ T, state, meta, onNewRun }) {
     <p>${u.survived} ${state.dead.days} ${u.days} · ${u.best}: ${meta.bestDays}</p>
     <div class="row"><button type="button" id="new-run">${u.again}</button></div>`;
   overlay().hidden = false;
-  panel().querySelector('#new-run').addEventListener('click', () => onNewRun({}));
+  panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
 }

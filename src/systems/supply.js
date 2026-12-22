@@ -6,9 +6,9 @@ import { TIME, DIFFICULTY } from '../data/config.js';
 
 export const LIFT_SLOTS = 12;
 
-export function rollCargo(seed, floor, day, difficulty = 'standard', occupants = 1) {
+export function rollCargo(seed, floor, day, difficulty = 'standard', occupants = 1, depth = floor) {
   const rng = createRng(seed, 'cargo', floor, day);
-  const tier = tierForFloor(floor);
+  const tier = tierForFloor(depth);
   const cargo = Array(LIFT_SLOTS).fill(null);
   // Day 1 is never empty: the first cage teaches the loop.
   if (day > 1 && rng.chance(tier.emptyChance)) return cargo;
@@ -39,7 +39,7 @@ export function tickLift(lift, seconds, clock, ctx, emit) {
       lift.servedDay = clock.day;
       lift.phase = 'arriving';
       lift.t = 0;
-      lift.cargo = rollCargo(ctx.seed, ctx.floor, clock.day, ctx.difficulty, ctx.occupants);
+      lift.cargo = rollCargo(ctx.seed, ctx.floor, clock.day, ctx.difficulty, ctx.occupants, ctx.depth);
       emit('liftArriving');
     }
     return;

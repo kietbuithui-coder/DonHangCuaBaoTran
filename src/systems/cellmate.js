@@ -11,6 +11,7 @@ import { consume } from './food.js';
 import { createCharacter } from './character.js';
 import { startFight } from './combat.js';
 import { findPath } from './pathfinding.js';
+import { inCell } from './floorgen.js';
 
 export const POCKET = 5;
 export const DEMAND_SECONDS = 9;
@@ -54,6 +55,7 @@ export function remember(game, type, delta) {
 }
 
 export function say(game, key) {
+  if (!inCell(game.state)) return; // you are not there to hear it
   const m = game.state.mate;
   game.emit('say', { key, type: m.type, n: Math.floor(game.roll() * 100) });
 }
@@ -178,7 +180,7 @@ function pickFromCage(game) {
   if (lift.phase !== 'docked' || m.cage.mine >= cageQuota(m, m.cage.total) || m.pocket.length >= POCKET) return false;
   // Go around you rather than through you: items right where you stand are passed over.
   const p = game.state.player;
-  const blocked = (i) => p.y < 520 && Math.abs(liftStand(i).x - p.x) < 70;
+  const blocked = (i) => inCell(game.state) && p.y < 520 && Math.abs(liftStand(i).x - p.x) < 70;
   const slot = bestIndex(lift.cargo.map((c, i) => (c && c.id !== 'bottle' && !blocked(i) ? c : null)), (c) => worth(c.id, m.body) * (c.fresh === 0 ? 0.1 : 1));
   if (slot < 0) return false;
   const stand = liftStand(slot);
@@ -200,9 +202,10 @@ function decide(game) {
 
   const day = s.clock.day;
   const p = s.player;
-  const near = Math.hypot(p.x - m.x, p.y - m.y) < 130;
+  const here = inCell(s);
+  const near = here && Math.hypot(p.x - m.x, p.y - m.y) < 130;
   // A kind cellmate shares when you are about to drop.
-  if (m.traits.kindness > 0.6 && m.trust >= 0 && m.body.hunger > 25 && (s.body.hunger < 15 || s.body.thirst < 15) && m.pocket.length) {
+  if (here && m.traits.kindness > 0.6 && m.trust >= 0 && m.body.hunger > 25 && (s.body.hunger < 15 || s.body.thirst < 15) && m.pocket.length) {
     const need = s.body.thirst < 15 ? 'thirst' : 'hunger';
     const i = bestIndex(m.pocket.map((it) => (ITEMS[it.id][need] > 0 ? it : null)), (it) => ITEMS[it.id][need]);
     if (i >= 0 && canAdd(s.inventory, m.pocket[i].id, m.pocket[i].fresh)) {
@@ -211,7 +214,7 @@ function decide(game) {
   }
   // Hunger overrides manners: an aggressive or desperate cellmate asks with menace.
   const hasFood = s.inventory.some((it) => it && isConsumable(it.id) && it.id !== 'medicine');
-  if (!m.pact && hasFood && m.demandDay < day && !s.sleeping && (m.body.hunger < 30 || m.body.thirst < 25) &&
+  if (here && !m.pact && hasFood && m.demandDay < day && !s.sleeping && (m.body.hunger < 30 || m.body.thirst < 25) &&
       (desperate(m) || (m.traits.aggression > 0.55 && m.trust < 20))) {
     return walkTo(m, { x: p.x + (m.x < p.x ? -80 : 80), y: p.y }, { type: 'demand', t: 0.1 });
   }
@@ -247,7 +250,7 @@ function finishTask(game, task) {
       game.emit('found', [it.id]);
     }
   } else if (task.type === 'demand') {
-    if (Math.hypot(s.player.x - m.x, s.player.y - m.y) < 190 && !s.sleeping) {
+    if (inCell(s) && Math.hypot(s.player.x - m.x, s.player.y - m.y) < 190 && !s.sleeping) {
       m.demand = DEMAND_SECONDS;
       m.demandDay = s.clock.day;
       say(game, 'demand');
@@ -289,7 +292,8 @@ function replaceIfGone(game) {
   if (s.sleeping && s.clock.hour < TIME.dayStartHour) return;
   if (!m.goneDay) m.goneDay = s.clock.day;
   if (s.clock.day < m.goneDay + 2 || s.clock.hour < TIME.dayStartHour) return;
-  s.mate = createCellmate(s.seed, m.generation + 1, s.clock.day);
+  s.mates = Math.max(s.mates, m.generation) + 1;
+  s.mate = createCellmate(s.seed, s.mates, s.clock.day);
   // Word travels through the shaft.
   if (s.kills) s.mate.trust = Math.max(-100, s.mate.trust - 20 * s.kills);
   game.emit('newcomer');
@@ -347,7 +351,7 @@ export function tickCellmate(game, seconds, hours) {
     m.state = night ? 'asleep' : 'idle';
     useOwn(game);
     if (m.body.thirst < 30 && s.drip >= DRINK_FROM_DRIP) finishTask(game, { type: 'sip' });
-    nightTheft(game);
+    if (inCell(s)) nightTheft(game);
     return;
   }
 
@@ -370,7 +374,7 @@ export function tickCellmate(game, seconds, hours) {
 
   // Keep out of the player's body instead of walking through it.
   const gap = Math.hypot(m.x - s.player.x, (m.y - s.player.y) * 1.6);
-  if (gap < 56 && gap > 0.1) {
+  if (inCell(s) && gap < 56 && gap > 0.1) {
     const nx = m.x + ((m.x - s.player.x) / gap) * 120 * seconds;
     const ny = m.y + ((m.y - s.player.y) / gap) * 120 * seconds;
     if (walkable(nx, ny)) [m.x, m.y] = [nx, ny];

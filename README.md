@@ -1,6 +1,6 @@
 # Hố Rỗng: Cơn Đói
 
-2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–3** — one cell, the survival loop, the supply cage, a cellmate with a will of their own, and fights you can talk your way out of.
+2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–4** — your cell, the floor around it, the supply cage, a cellmate with a will of their own, fights, and a shaft to other floors.
 
 ```bash
 npm start      # http://localhost:5173  (no dependencies, no build step; Node 18+)
@@ -37,6 +37,14 @@ Heavy hits break a guard; a shove into a wall or the furniture hurts. Weapons we
 A slat and a pipe are hidden in the cell; a can lid plus a strip of blanket (tear it at the bed) makes a shiv.
 Wounds bleed until bandaged, and hurt arms, legs and heads slow you down.
 You can stop, buy them off, give up or run; a beaten cellmate can be spared or stripped. Killing is remembered by whoever comes next.
+
+## The floor
+
+Cell doors unlock from 13:00 to 22:00. Beyond yours: a corridor and seeded rooms to scavenge. Painted signs show where each door leads.
+Some rooms are dark, flooded, full of bad air or already stripped. Locks and grates can be forced with a slat, pipe or shiv.
+While you are away the cage still comes, and your cellmate takes from it. Locked out at night? Force your door, or wait.
+The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.
+Prison size (30 / 50 / 75 / 100 floors) is chosen in Settings when starting a new run.
 
 ## Docs
 

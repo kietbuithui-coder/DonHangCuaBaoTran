@@ -3,7 +3,8 @@ import { Game, createRun } from './systems/game.js';
 import { createSaveStore } from './core/save.js';
 import { Input } from './core/input.js';
 import { STRINGS } from './data/strings.js';
-import { OBJECTS, liftSlotPos } from './data/room.js';
+import { liftSlotPos } from './data/room.js';
+import { roomOf, inCell, actionsOf, doorsOpen } from './systems/floorgen.js';
 import { Renderer } from './render/renderer.js';
 import { Audio } from './audio/audio.js';
 import { Hud } from './ui/hud.js';
@@ -64,9 +65,19 @@ function onEvent(type, data) {
       break;
     }
     case 'gave': hud.toast(msg.gave, [data]); audio.play('pickup'); save(); break;
-    case 'mateGrab': hud.toast(msg.mateGrab, [data]); audio.play('pickup'); break;
+    case 'mateGrab': if (inCell(game.state)) hud.toast(msg.mateGrab, [data]); audio.play('pickup'); break;
     case 'stolen': hud.toast(msg.stolen, [data]); audio.play('deny'); break;
-    case 'shove': audio.play('shove'); break;
+    case 'enterRoom': {
+      audio.play('door');
+      const variant = roomOf(game.state).variant;
+      if (variant && variant !== 'cache') hud.toast(msg[variant]);
+      renderer.hover = null;
+      save();
+      break;
+    }
+    case 'forced': audio.play('slam'); break;
+    case 'doorsOpened': case 'doorsLocked': hud.toast(msg[type]); audio.play('door'); break;
+    case 'floorChanged': hud.toast(`${T().ui.floor} ${data}`); audio.play('door'); save(); break;
     case 'swing': case 'dodge': audio.play(type); break;
     case 'hit': case 'blocked': case 'parry': case 'slam': {
       // `data` is whoever was on the receiving end.
@@ -146,10 +157,11 @@ function toggleSettings() {
 // The thing the player is standing next to, if any.
 function nearby() {
   const { player, lift, mate } = game.state;
-  const toMate = mate ? Math.hypot(player.x - mate.x, player.y - mate.y) : Infinity;
+  const here = inCell(game.state);
+  const toMate = mate && here ? Math.hypot(player.x - mate.x, player.y - mate.y) : Infinity;
   // A demand, an open offer or a fight stays on screen wherever you are.
-  if (alive(mate) && (mate.demand > 0 || mate.offer || game.state.fight)) return { kind: 'mate' };
-  if (lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
+  if (here && alive(mate) && (mate.demand > 0 || mate.offer || game.state.fight)) return { kind: 'mate' };
+  if (here && lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
     let best = null;
     lift.cargo.forEach((item, i) => {
       const d = Math.abs(liftSlotPos(i).x - player.x);
@@ -158,8 +170,8 @@ function nearby() {
     if (best) return best;
   }
   if (alive(mate) && toMate < 112) return { kind: 'mate' };
-  for (const [id, o] of Object.entries(OBJECTS)) {
-    if (Math.hypot(player.x - o.stand.x, (player.y - o.stand.y) * 1.3) < 62) return { kind: 'object', id };
+  for (const [id, o] of Object.entries(roomOf(game.state).objects)) {
+    if (actionsOf(game.state, id).length && Math.hypot(player.x - o.stand.x, (player.y - o.stand.y) * 1.3) < 62) return { kind: 'object', id };
   }
   return null;
 }
@@ -187,11 +199,13 @@ function actionsFor(target) {
     const p = liftSlotPos(target.slot);
     return { key: `c${target.slot}${item.id}${settings.lang}`, at: { x: p.x, y: 250 }, actions: [{ label: `${t.action.grab} · ${t.item[item.id]}`, run: () => game.interact('lift', target.slot) }] };
   }
-  const o = OBJECTS[target.id];
+  const o = roomOf(game.state).objects[target.id];
+  if (!o) return null;
+  const list = actionsOf(game.state, target.id);
   return {
-    key: `o${target.id}${settings.lang}`,
-    at: { x: o.hit.x + o.hit.w / 2, y: o.hit.y - 8 },
-    actions: o.actions.map((a) => ({ label: t.action[a], run: () => game.interact(target.id, a) })),
+    key: `o${game.state.floor}${game.state.room}${target.id}${list}${settings.lang}`,
+    at: { x: o.hit.x + o.hit.w / 2, y: o.hit.y - (o.kind === 'door' && !inCell(game.state) ? 40 : 8) },
+    actions: list.map((a) => ({ label: a === 'enter' ? `${t.action.enter} · ${t.room[o.to]}` : t.action[a], run: () => game.interact(target.id, a) })),
   };
 }
 
@@ -200,7 +214,11 @@ renderer.labelFor = (hover) => {
   // The action buttons already mark the object you are standing at.
   const near = !game.busy && !game.state.player.moving && nearby();
   if (near && near.kind === hover.kind && near.id === hover.id && near.slot === hover.slot) return null;
-  if (hover.kind === 'object') return T().object[hover.id];
+  if (hover.kind === 'object') {
+    const o = roomOf(game.state).objects[hover.id];
+    if (inCell(game.state)) return T().object[hover.id];
+    return o.kind === 'door' ? (o.grate ? T().object.vent : T().room[o.to]) : T().object[o.kind];
+  }
   if (hover.kind === 'mate') {
     const m = game.state.mate;
     return `${m.character.name}, ${m.character.age}`;
@@ -255,9 +273,10 @@ const input = new Input(canvasEl, {
       return alive(m) ? game.goTo(game.besideMate()) : game.goTo({ x: m.x - 80, y: m.y });
     }
     if (hit?.kind === 'object') {
-      const o = OBJECTS[hit.id];
+      const o = roomOf(game.state).objects[hit.id];
+      const list = actionsOf(game.state, hit.id);
       // Single-action things are used directly; otherwise walk there and choose.
-      return o.actions.length === 1 ? game.interact(hit.id, o.actions[0]) : game.goTo(o.stand);
+      return list.length === 1 ? game.interact(hit.id, list[0]) : game.goTo(o.stand);
     }
     game.goTo(hit?.kind === 'lift' ? { x: p.x, y: 470 } : p);
   },
@@ -311,10 +330,11 @@ function frame(now) {
   const prompt = paused ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  if (mate) hud.bubble(renderer.toScreen(mate.x, mate.y - (mate.state === 'idle' ? 270 : 130)));
-  hud.offer(paused ? null : mate?.offer);
+  if (mate && inCell(state)) hud.bubble(renderer.toScreen(mate.x, mate.y - (mate.state === 'idle' ? 270 : 130)));
+  if (!inCell(state)) hud.bubble({ x: -999, y: -999 });
+  hud.offer(paused || !inCell(state) ? null : mate?.offer);
   audio.setMood(mood());
-  audio.update(dt, { moving: !paused && state.player.moving, running: state.player.running, wet: Math.hypot(state.player.x - 1085, state.player.y - 540) < 70 });
+  audio.update(dt, { moving: !paused && state.player.moving, running: state.player.running, wet: inCell(state) ? Math.hypot(state.player.x - 1085, state.player.y - 540) < 70 : roomOf(state).variant === 'flooded' });
   requestAnimationFrame(frame);
 }
 

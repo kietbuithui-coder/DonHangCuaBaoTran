@@ -53,3 +53,35 @@ export function openDeath({ T, state, meta, onNewRun }) {
   overlay().hidden = false;
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
 }
+
+// A coded lock. The game is paused while you think.
+export function openPuzzle({ T, puzzle, note, onAnswer, onPress, onClose }) {
+  const u = T.puzzle;
+  const clue = ({ guess, exact, near }) => {
+    const parts = [exact && `${exact} ${u.exact}`, near && `${near} ${u.near}`].filter(Boolean);
+    return `<li><b>${[...guess].join(' ')}</b><span>${parts.join(' · ') || u.none}</span></li>`;
+  };
+  const body = {
+    code: () => `<ul class="clues">${puzzle.clues.map(clue).join('')}</ul>`,
+    sequence: () => `<div class="big">${puzzle.terms.join(', ')}, ?</div>`,
+    lights: () => `<div class="breakers">${puzzle.lights.map((on, i) => `<button type="button" data-cell="${i}" class="${on ? 'on' : ''}" aria-pressed="${on}">${on ? '●' : '○'}</button>`).join('')}</div>`,
+  }[puzzle.kind]();
+  const typed = puzzle.kind !== 'lights';
+  panel().innerHTML = `
+    <h1>${u[puzzle.kind]}</h1>
+    <p>${u[`${puzzle.kind}Help`]}</p>
+    ${body}
+    ${typed ? `<input id="answer" inputmode="numeric" autocomplete="off" maxlength="${puzzle.length ?? 8}" aria-label="${u[puzzle.kind]}">` : `<p>${u.presses}: ${puzzle.limit - puzzle.used}</p>`}
+    ${note ? `<p class="alarm" role="alert">${note}</p>` : ''}
+    <p>${u.tries}: ${puzzle.left} · ${u.warn}</p>
+    <div class="row"><button type="button" id="leave">${u.leave}</button>${typed ? `<button type="button" id="submit">${u.submit}</button>` : ''}</div>`;
+  overlay().hidden = false;
+  panel().querySelector('#leave').addEventListener('click', onClose);
+  for (const b of panel().querySelectorAll('[data-cell]')) b.addEventListener('click', () => onPress(Number(b.dataset.cell)));
+  if (!typed) return;
+  const input = panel().querySelector('#answer');
+  const send = () => input.value.trim() && onAnswer(input.value);
+  panel().querySelector('#submit').addEventListener('click', send);
+  input.addEventListener('keydown', (e) => e.key === 'Enter' && send());
+  input.focus();
+}

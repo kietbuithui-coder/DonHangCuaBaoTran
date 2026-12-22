@@ -19,11 +19,16 @@ climbing between floors with remembered state, prison sizes 30/50/75/100. Saved 
 Phase 5 (basic version): five factions, turf that changes hands, a trader, guard and wanderer per floor, reputation, tolls,
 barter priced by need, depth and taste, gifts, cage skimming, fights with faction members. Saved with migration from Phase 4.
 
+Also: drag and drop between bag, floor and chest; a storage chest per cell; puzzle locks on the shaft and two rooms.
+Saved with migration from Phase 5.
+
 ## Next
 - **Phase 6:** 100-floor story and endings.
 - **Phase 7:** endless mode and polish.
 
 ## Known gaps
+- Nobody else touches your chest or things on the floor: the cellmate never steals from them yet.
+- Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
 - No riot or event rooms.
 - Faction people stand in place: they do not patrol, follow you, or deal with each other. There are no quests or joining a faction.

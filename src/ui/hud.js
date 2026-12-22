@@ -23,8 +23,10 @@ const INJURY = {
 const GEAR = svg('<path d="M10 2h4l.5 3 2 1 2.800-1.500 2 3.500-2.300 2v3l2.300 2-2 3.500-2.800-1.500-2 1-.5 3h-4l-.5-3-2-1-2.800 1.500-2-3.500 2.300-2v-3l-2.300-2 2-3.500 2.800 1.500 2-1zm2 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z"/>', '#e9e3c9');
 
 export class Hud {
-  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings }) {
-    Object.assign(this, { t, onUse, onDrop, onEquip, onBandage, onCraft });
+  constructor({ t, onUse, onDrop, onEquip, onBandage, onCraft, onSettings, onMove, onThrow }) {
+    Object.assign(this, { t, onUse, onDrop, onEquip, onBandage, onCraft, onMove, onThrow });
+    this.chestOpen = false;
+    this.dragged = false;
     this.selected = null;
     $('vitals').innerHTML = VITALS.map(([k, color, icon]) =>
       `<div class="vital" data-k="${k}">${svg(icon, color)}<div class="track"><div class="fill" style="background:${color}"></div></div></div>`).join('');
@@ -37,6 +39,7 @@ export class Hud {
 
   reset() {
     this.selected = null;
+    this.chestOpen = false;
     this.cache = {};
     this.queue = [];
     this.showing = null;
@@ -73,32 +76,89 @@ export class Hud {
     });
 
     if (this.selected !== null && !inventory[this.selected]) this.selected = null;
-    const sig = JSON.stringify([inventory.map((s) => s && [s.id, s.qty, s.equipped, s.dur, s.fresh === null ? 1 : s.fresh === 0 ? 0 : s.fresh < 0.25 ? 2 : 1]), this.selected, T.ui.day]);
+    const sig = JSON.stringify([inventory.map((s) => s && [s.id, s.qty, s.equipped, s.dur, s.fresh === null ? 1 : s.fresh === 0 ? 0 : s.fresh < 0.25 ? 2 : 1]), this.selected, T.ui.day, this.chestOpen]);
     this.once('bag', sig, () => this.renderBag(state, T));
+    $('chest').hidden = !this.chestOpen;
+    if (this.chestOpen) {
+      const inside = JSON.stringify([state.chest.map((s) => s && [s.id, s.qty, s.dur, s.fresh === 0]), T.ui.day]);
+      this.once('chest', inside, () => this.renderChest(state, T));
+    }
+  }
+
+  // One slot of the bag or the chest. A short press is a tap; moving while held drags it.
+  slot(where, s, i, T, onTap) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `slot${s ? '' : ' empty'}${where === 'bag' && this.selected === i ? ' selected' : ''}${s?.equipped ? ' equipped' : ''}`;
+    b.dataset.slot = i;
+    b.dataset.where = where;
+    if (!s) return b;
+    const label = s.fresh === 0 ? `${T.item[s.id]} (${T.spoiled})` : T.item[s.id];
+    b.innerHTML = `<img alt="" draggable="false" src="${itemIcon(s.id, s.fresh)}"><span class="name">${label}</span>${s.qty > 1 ? `<span class="qty">${s.qty}</span>` : ''}${s.dur ? `<span class="dur"><i style="width:${(100 * s.dur) / ITEMS[s.id].durability}%"></i></span>` : ''}`;
+    b.title = label;
+    b.addEventListener('click', () => !this.dragged && onTap());
+    b.addEventListener('pointerdown', (e) => e.button <= 0 && this.drag(e, [where, i], s));
+    return b;
+  }
+
+  drag(start, from, item) {
+    let ghost = null;
+    this.dragged = false;
+    const move = (e) => {
+      if (e.pointerId !== start.pointerId) return;
+      if (!ghost) {
+        if (Math.hypot(e.clientX - start.clientX, e.clientY - start.clientY) < 9) return;
+        this.dragged = true;
+        ghost = document.createElement('img');
+        ghost.id = 'ghost';
+        ghost.alt = '';
+        ghost.src = itemIcon(item.id, item.fresh);
+        document.body.append(ghost);
+      }
+      ghost.style.left = `${e.clientX}px`;
+      ghost.style.top = `${e.clientY}px`;
+    };
+    const end = (e) => {
+      if (e.pointerId !== start.pointerId) return;
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', end);
+      removeEventListener('pointercancel', end);
+      if (!ghost) return;
+      ghost.remove();
+      setTimeout(() => (this.dragged = false), 0); // swallow the click that ends a drag
+      if (e.type === 'pointercancel') return;
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const slot = under?.closest('[data-where]');
+      if (slot) return this.onMove(from, [slot.dataset.where, Number(slot.dataset.slot)]);
+      if (from[0] === 'bag' && under?.id === 'stage') this.onThrow(from[1], e.clientX, e.clientY);
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', end);
+    addEventListener('pointercancel', end);
+  }
+
+  renderChest(state, T) {
+    const head = document.createElement('header');
+    head.innerHTML = `<b>${T.chest.title}</b><span>${T.chest.help}</span><button type="button">${T.chest.close}</button>`;
+    head.querySelector('button').addEventListener('click', () => (this.chestOpen = false));
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.append(...state.chest.map((s, i) => this.slot('chest', s, i, T, () => this.onMove(['chest', i], ['bag']))));
+    $('chest').replaceChildren(head, grid);
   }
 
   renderBag(state, T) {
     const { inventory } = state;
     const label = (s) => (s.fresh === 0 ? `${T.item[s.id]} (${T.spoiled})` : T.item[s.id]);
-    $('bag').replaceChildren(...inventory.map((s, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `slot${s ? '' : ' empty'}${this.selected === i ? ' selected' : ''}${s?.equipped ? ' equipped' : ''}`;
-      b.dataset.slot = i;
-      if (s) {
-        b.innerHTML = `<img alt="" src="${itemIcon(s.id, s.fresh)}"><span class="name">${label(s)}</span>${s.qty > 1 ? `<span class="qty">${s.qty}</span>` : ''}${s.dur ? `<span class="dur"><i style="width:${(100 * s.dur) / ITEMS[s.id].durability}%"></i></span>` : ''}`;
-        b.title = label(s);
-        b.addEventListener('click', () => {
-          this.select(i, state);
-          this.update(state);
-        });
-      }
-      return b;
-    }));
+    $('bag').replaceChildren(...inventory.map((s, i) => this.slot('bag', s, i, T, () => {
+      if (this.chestOpen) return this.onMove(['bag', i], ['chest']);
+      this.select(i, state);
+      this.update(state);
+    })));
     $('weight').textContent = `${totalWeight(inventory).toFixed(1)} / ${INVENTORY.maxWeight} ${T.ui.weight}`;
 
     const card = $('card');
-    const s = this.selected === null ? null : inventory[this.selected];
+    const s = this.selected === null || this.chestOpen ? null : inventory[this.selected];
     card.hidden = !s;
     if (!s) return card.replaceChildren();
     card.innerHTML = `<img alt="" src="${itemIcon(s.id, s.fresh)}"><strong>${label(s)}</strong><div class="row"></div>`;

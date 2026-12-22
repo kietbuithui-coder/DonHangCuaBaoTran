@@ -10,6 +10,7 @@ import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { alive } from '../systems/cellmate.js';
+import { groundHere } from '../systems/game.js';
 import { peopleHere, holderOf } from '../systems/factions.js';
 import { FACTIONS } from '../data/factions.js';
 import { roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
@@ -104,6 +105,10 @@ export class Renderer {
     if (here && state.mate && under(state.mate)) return { kind: 'mate' };
     const person = peopleHere(state).find(under);
     if (person) return { kind: 'person', id: person.id };
+    const lying = groundHere(state);
+    for (let i = lying.length - 1; i >= 0; i--) {
+      if (Math.hypot(p.x - lying[i].x, (p.y - lying[i].y + 14) * 1.2) < 32) return { kind: 'ground', index: i };
+    }
     for (const [id, o] of Object.entries(roomOf(state).objects)) {
       const { x, y, w, h } = o.hit;
       if (!actionsOf(state, id).length) continue;
@@ -255,10 +260,25 @@ export class Renderer {
       if (m?.pocket.length) rrect(ctx, 1048, 768, 34, 28, 10, '#6f6a55');
     };
 
+    // Things left lying about.
+    const litter = groundHere(state).map((g, i) => [g.y - 6, () => {
+      const hot = this.hover?.kind === 'ground' && this.hover.index === i;
+      ellipse(ctx, g.x, g.y + 2, 22, 7, 'rgba(0,0,0,0.35)');
+      glow(ctx, g.x, g.y - 16, hot ? 52 : 30, '255,235,160', hot ? 0.6 : 0.18);
+      drawItem(ctx, g.id, g.x, g.y - (hot ? 22 : 18), 46, g.fresh);
+      if (g.qty > 1) {
+        ctx.font = '700 17px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#f1ead0';
+        ctx.fillText(`×${g.qty}`, g.x + 22, g.y);
+      }
+    }]);
+
     // Painter's order by depth (the y where each thing touches the floor).
     const layers = !here ? [
       ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
       [player.y, person],
+      ...litter,
       ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
     ] : [
       [690, () => room.drawCot(ctx, sleeper)],
@@ -266,6 +286,8 @@ export class Renderer {
       [838, () => room.drawCrate(ctx, !state.stashes.crate.length)],
       [player.y, person],
       [700, bedroll],
+      [668, () => room.drawChest(ctx, this.chestOpen, hot('chest'))],
+      ...litter,
       ...(m ? [[m.y, actor(m, !!state.fight && !state.fight.npc)]] : []),
     ];
     layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
@@ -311,13 +333,14 @@ export class Renderer {
     room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
 
     // Item / object name under the pointer (name only; the picture is the thing itself).
-    const gone = (this.hover?.kind === 'object' && !place.objects[this.hover.id]) || (this.hover?.kind === 'person' && !peopleHere(state).some((o) => o.id === this.hover.id));
+    const gone = (this.hover?.kind === 'ground' && !groundHere(state)[this.hover.index]) || (this.hover?.kind === 'object' && !place.objects[this.hover.id]) || (this.hover?.kind === 'person' && !peopleHere(state).some((o) => o.id === this.hover.id));
     const label = gone ? null : this.labelFor?.(this.hover);
     if (label) {
       ctx.font = '600 22px system-ui, sans-serif';
       const q = this.hover.kind === 'cargo' ? liftSlotPos(this.hover.slot) : null;
       const who = this.hover.kind === 'person' ? peopleHere(state).find((o) => o.id === this.hover.id) : null;
-      const at = q ? { x: q.x, y: q.y - 46 } : who ? { x: who.x, y: who.y - (who.state === 'dead' ? 80 : 250) } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: place.objects[this.hover.id].hit.x + place.objects[this.hover.id].hit.w / 2, y: place.objects[this.hover.id].hit.y - 14 };
+      const thing = this.hover.kind === 'ground' ? groundHere(state)[this.hover.index] : null;
+      const at = thing ? { x: thing.x, y: thing.y - 58 } : q ? { x: q.x, y: q.y - 46 } : who ? { x: who.x, y: who.y - (who.state === 'dead' ? 80 : 250) } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: place.objects[this.hover.id].hit.x + place.objects[this.hover.id].hit.w / 2, y: place.objects[this.hover.id].hit.y - 14 };
       const tw = ctx.measureText(label).width + 24;
       const lx = Math.min(WORLD.w - tw / 2 - 8, Math.max(tw / 2 + 8, at.x));
       rrect(ctx, lx - tw / 2, at.y - 18, tw, 34, 8, 'rgba(9,18,21,0.92)', '#8a8c70', 2);

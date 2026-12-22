@@ -24,6 +24,16 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 The supply cage stops at your floor once a day at 12:00 (a bell rings an hour before). Grab what you can before it leaves.
 Pipe water is dirty: boil it on the coil stove. Raw food should be cooked. Food goes off. The deeper your floor, the less arrives.
 
+## Bag, floor and chest
+
+Drag an item out of the bag onto the floor to leave the whole stack there (the Drop button leaves one). Click it, or press E beside it, to pick it up.
+The storage chest in your cell has 12 slots and no weight limit: drag or tap to store and take. Each cell has its own, and food still spoils in it.
+
+## Coded locks
+
+The service shaft and two rooms with better loot are locked by puzzles: deduce a code, continue a number series, or light nine breakers.
+A mistake shocks you and costs half an hour; after three the lock changes its combination.
+
 ## Your cellmate
 
 Walk up to talk, give, barter (select a bag slot first), ask, agree to split the cage in halves, or threaten.
@@ -41,7 +51,7 @@ You can stop, buy them off, give up or run; a beaten cellmate can be spared or s
 ## The floor
 
 Cell doors unlock from 13:00 to 22:00. Beyond yours: a corridor and seeded rooms to scavenge. Painted signs show where each door leads.
-Some rooms are dark, flooded, full of bad air or already stripped. Locks and grates can be forced with a slat, pipe or shiv.
+Some rooms are dark, flooded, full of bad air or already stripped. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
 While you are away the cage still comes, and your cellmate takes from it. Locked out at night? Force your door, or wait.
 The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.
 Prison size (30 / 50 / 75 / 100 floors) is chosen in Settings when starting a new run.

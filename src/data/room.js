@@ -10,6 +10,7 @@ export const OBSTACLES = [
   { x1: 170, y1: 505, x2: 350, y2: 705 }, // cot
   { x1: 1300, y1: 560, x2: 1480, y2: 655 }, // stove table
   { x1: 290, y1: 765, x2: 440, y2: 838 }, // crate
+  { x1: 452, y1: 618, x2: 588, y2: 668 }, // storage chest
 ];
 
 // stand: where the character stands to use it. hit: clickable rectangle on screen.
@@ -22,6 +23,7 @@ export const OBJECTS = {
   stove: { stand: { x: 1265, y: 615 }, face: 'right', hit: { x: 1300, y: 510, w: 180, h: 145 }, actions: ['cook'] },
   bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },
   crate: { stand: { x: 480, y: 805 }, face: 'left', hit: { x: 290, y: 715, w: 150, h: 125 }, actions: ['search'] },
+  chest: { stand: { x: 625, y: 655 }, face: 'left', hit: { x: 452, y: 576, w: 136, h: 92 }, actions: ['stash'] },
   vent: { stand: { x: 1462, y: 775 }, face: 'right', hit: { x: 1490, y: 620, w: 75, h: 150 }, actions: ['search'] },
 };
 

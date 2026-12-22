@@ -2,9 +2,10 @@
 import { hashSeed } from './rng.js';
 import { createCellmate } from '../systems/cellmate.js';
 import { noInjuries } from '../systems/survival.js';
+import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -29,6 +30,8 @@ const MIGRATIONS = {
   3: (data) => (data.clock ? { ...data, size: 100, room: 'cell', loot: {}, opened: {}, floors: {}, mates: data.mate?.generation ?? 0 } : data),
   // Phase 4 floors were empty of people.
   4: (data) => (data.clock ? { ...data, factions: createFactions(), turf: {}, people: {} } : data),
+  // Phase 5 had nowhere to put things down, and no coded locks.
+  5: (data) => (data.clock ? { ...data, chest: createChest(), ground: {}, puzzles: {} } : data),
 };
 
 const memory = () => {

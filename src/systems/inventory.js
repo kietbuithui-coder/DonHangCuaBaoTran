@@ -49,3 +49,40 @@ export function equip(inv, index) {
 export function spoil(inv, hours) {
   for (const s of inv) if (s && s.fresh !== null) s.fresh = Math.max(0, s.fresh - hours / ITEMS[s.id].spoilHours);
 }
+
+export const createChest = () => Array(INVENTORY.chestSlots).fill(null);
+
+// Move a whole stack between two sets of slots (bag, chest). With no target slot it finds a place.
+// Returns how many units moved; a bag (maxWeight) takes only what it can carry.
+export function moveStack(src, from, dst, to = null, maxWeight = Infinity, srcMaxWeight = Infinity) {
+  const a = src[from];
+  if (!a || (src === dst && from === to)) return 0;
+  if (to === null) to = dst.findIndex((s) => stackable(s, a.id, a.fresh));
+  if (to < 0) to = dst.findIndex((s) => !s);
+  if (to < 0) return 0;
+  const b = dst[to];
+  const room = () => (src === dst ? Infinity : maxWeight - totalWeight(dst));
+  if (b && !stackable(b, a.id, a.fresh)) {
+    // Different things trade places, if both sides can take the weight.
+    const gain = ITEMS[a.id].weight * a.qty - ITEMS[b.id].weight * b.qty;
+    if (gain > room() + 1e-9) return 0;
+    if (src !== dst && -gain > srcMaxWeight - totalWeight(src) + 1e-9) return 0;
+    src[from] = b;
+    dst[to] = a;
+    if (src !== dst) { delete a.equipped; delete b.equipped; }
+    return a.qty;
+  }
+  const fit = Math.floor((room() + 1e-9) / ITEMS[a.id].weight);
+  const n = Math.min(a.qty, b ? INVENTORY.maxStack - b.qty : a.qty, fit);
+  if (n <= 0) return 0;
+  if (b) {
+    if (b.fresh !== null) b.fresh = (b.fresh * b.qty + a.fresh * n) / (b.qty + n);
+    b.qty += n;
+  } else {
+    dst[to] = { ...a, qty: n };
+    if (src !== dst) delete dst[to].equipped;
+  }
+  a.qty -= n;
+  if (!a.qty) src[from] = null;
+  return n;
+}

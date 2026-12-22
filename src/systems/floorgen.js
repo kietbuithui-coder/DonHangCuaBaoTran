@@ -3,6 +3,7 @@
 import { createRng } from '../core/rng.js';
 import { PROPS, ROOM_TYPES, VARIANTS, WALL_X, FLOOR_SPOTS, DOORS_OPEN } from '../data/rooms.js';
 import { CELL_ROOM } from '../data/room.js';
+import { PUZZLE_KINDS } from './puzzle.js';
 
 export const depthOf = (floor, size = 100) => Math.max(1, Math.min(100, Math.ceil((floor * 100) / size)));
 export const doorsOpen = (clock) => clock.hour >= DOORS_OPEN.from && clock.hour < DOORS_OPEN.to;
@@ -74,6 +75,17 @@ export function generateFloor(seed, floor, size = 100) {
   make('secret', 'secret').objects.door0 = wallDoor(3, host.id);
 
   for (const room of Object.values(rooms)) addProps(room, rng);
+
+  // The rooms worth having sit behind coded locks. Its own stream, so layouts stay as they were.
+  const locks = createRng(seed, 'locks', floor, size);
+  const kinds = [...PUZZLE_KINDS];
+  kinds.sort(() => locks() - 0.5);
+  const vault = locks.pick(near);
+  [['common', 'technical'], ['common', far], ['corridor', vault]].forEach(([from, to], i) => {
+    const door = Object.values(rooms[from].objects).find((o) => o.to === to);
+    Object.assign(door, { locked: true, puzzle: kinds[i] });
+    if (to !== 'technical') rooms[to].vault = true; // and hold more
+  });
   return rooms;
 }
 
@@ -98,7 +110,7 @@ export const isLocked = (s, id) => {
 };
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
-  if (o.kind === 'door') return isLocked(s, id) ? ['pry'] : ['enter'];
+  if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : 'pry'] : ['enter'];
   if (o.kind === 'ladder' && s.floor <= 1) return [];
   if (o.kind === 'hatch' && s.floor >= s.size) return [];
   return o.actions;
@@ -114,6 +126,7 @@ export function lootOf(s, id) {
   const depth = depthOf(s.floor, s.size);
   let n = rng.int(...def.loot);
   if (room.variant === 'cache') n += 2;
+  if (room.vault) n += 1;
   if (room.variant === 'ransacked') n -= 1;
   if (depth > 55 && rng.chance(depth > 85 ? 0.5 : 0.25)) n -= 1;
   return Array.from({ length: Math.max(0, n) }, () => rng.weighted(def.table));

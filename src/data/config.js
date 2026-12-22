@@ -25,7 +25,8 @@ export const SURVIVAL = {
   collapseHours: 40, // awake longer than this damages health
 };
 
-export const INVENTORY = { slots: 8, maxWeight: 6, maxStack: 4 };
+export const INVENTORY = { slots: 8, maxWeight: 6, maxStack: 4, chestSlots: 12 };
+export const GROUND_LIMIT = 40; // things lying in one room
 
 export const DIFFICULTY = {
   gentle: { drain: 0.75, supply: 1.25 },

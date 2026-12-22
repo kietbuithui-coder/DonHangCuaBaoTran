@@ -1,5 +1,5 @@
 // Wires the headless Game to rendering, audio, HUD, input and saving.
-import { Game, createRun } from './systems/game.js';
+import { Game, createRun, groundHere } from './systems/game.js';
 import { createSaveStore } from './core/save.js';
 import { Input } from './core/input.js';
 import { STRINGS } from './data/strings.js';
@@ -33,6 +33,8 @@ const hud = new Hud({
   t: T,
   onUse: (i) => game.useSlot(i),
   onDrop: (i) => game.dropSlot(i),
+  onMove: (from, to) => game.moveItem(from, to),
+  onThrow: (i, x, y) => game.dropSlot(i, renderer.toWorld(x, y), true),
   onEquip: (i) => game.equipSlot(i),
   onBandage: (i) => game.bandage(i),
   onCraft: () => game.craftShiv(),
@@ -58,7 +60,12 @@ function onEvent(type, data) {
       break;
     case 'found': hud.toast(msg.found, data); audio.play('pickup'); break;
     case 'pickup': audio.play('pickup'); save(); break;
-    case 'drop': audio.play('drop'); break;
+    case 'drop': audio.play('drop'); save(); break;
+    case 'moved': audio.play('pickup'); save(); break;
+    case 'chestOpen': hud.chestOpen = true; hud.selected = null; audio.play('door'); break;
+    case 'puzzle': showPuzzle(data); break;
+    case 'unlocked': hud.toast(msg.unlocked); audio.play('door'); save(); break;
+    case 'shock': hud.toast(msg.shock); audio.play('slam'); save(); break;
     case 'say': {
       if (data.npc) {
         const who = personById(game.state, data.npc);
@@ -170,6 +177,22 @@ function toggleSettings() {
   });
 }
 
+function showPuzzle(id, note = '') {
+  const puzzle = game.puzzleFor(id);
+  if (!puzzle) return menus.closeMenu();
+  const after = (result) => {
+    if (game.state.dead) return;
+    if (result === 'open') return menus.closeMenu();
+    showPuzzle(id, result === 'wrong' ? T().msg.shock : '');
+  };
+  menus.openPuzzle({
+    T: T(), puzzle, note,
+    onAnswer: (value) => after(game.answerPuzzle(id, value)),
+    onPress: (cell) => after(game.pressLight(id, cell)),
+    onClose: menus.closeMenu,
+  });
+}
+
 // The thing the player is standing next to, if any.
 function nearby() {
   const { player, lift, mate } = game.state;
@@ -191,6 +214,10 @@ function nearby() {
     if (best) return best;
   }
   if (alive(mate) && toMate < 112) return { kind: 'mate' };
+  const lying = groundHere(game.state);
+  for (let i = lying.length - 1; i >= 0; i--) {
+    if (Math.hypot(player.x - lying[i].x, (player.y - lying[i].y) * 1.3) < 70) return { kind: 'ground', index: i };
+  }
   for (const [id, o] of Object.entries(roomOf(game.state).objects)) {
     if (actionsOf(game.state, id).length && Math.hypot(player.x - o.stand.x, (player.y - o.stand.y) * 1.3) < 62) return { kind: 'object', id };
   }
@@ -233,6 +260,11 @@ function actionsFor(target) {
     const p = liftSlotPos(target.slot);
     return { key: `c${target.slot}${item.id}${settings.lang}`, at: { x: p.x, y: 250 }, actions: [{ label: `${t.action.grab} · ${t.item[item.id]}`, run: () => game.interact('lift', target.slot) }] };
   }
+  if (target.kind === 'ground') {
+    const item = groundHere(game.state)[target.index];
+    if (!item) return null;
+    return { key: `g${target.index}${item.id}${item.qty}${settings.lang}`, at: { x: item.x, y: item.y - 56 }, actions: [{ label: `${t.action.pickup} · ${t.item[item.id]}`, run: () => game.pickUp(target.index) }] };
+  }
   const o = roomOf(game.state).objects[target.id];
   if (!o) return null;
   const list = actionsOf(game.state, target.id);
@@ -247,7 +279,7 @@ renderer.labelFor = (hover) => {
   if (!hover) return null;
   // The action buttons already mark the object you are standing at.
   const near = !game.busy && !game.state.player.moving && nearby();
-  if (near && near.kind === hover.kind && near.id === hover.id && near.slot === hover.slot) return null;
+  if (near && near.kind === hover.kind && near.id === hover.id && near.slot === hover.slot && near.index === hover.index) return null;
   if (hover.kind === 'object') {
     const o = roomOf(game.state).objects[hover.id];
     if (inCell(game.state)) return T().object[hover.id];
@@ -260,6 +292,10 @@ renderer.labelFor = (hover) => {
   if (hover.kind === 'person') {
     const p = personById(game.state, hover.id);
     return p && `${p.character.name} · ${T().faction[p.faction]} (${T().standing[standing(game.state, p.faction)]})`;
+  }
+  if (hover.kind === 'ground') {
+    const item = groundHere(game.state)[hover.index];
+    return item && `${T().item[item.id]}${item.qty > 1 ? ` ×${item.qty}` : ''}`;
   }
   if (hover.kind === 'cargo') {
     const item = game.state.lift.cargo[hover.slot];
@@ -311,6 +347,7 @@ const input = new Input(canvasEl, {
       return alive(m) ? game.goTo(game.besideMate()) : game.goTo({ x: m.x - 80, y: m.y });
     }
     if (hit?.kind === 'person') return game.goTo(game.beside(personById(game.state, hit.id)));
+    if (hit?.kind === 'ground') return game.pickUp(hit.index);
     if (hit?.kind === 'object') {
       const o = roomOf(game.state).objects[hit.id];
       const list = actionsOf(game.state, hit.id);
@@ -320,7 +357,10 @@ const input = new Input(canvasEl, {
     game.goTo(hit?.kind === 'lift' ? { x: p.x, y: 470 } : p);
   },
   key: (code) => {
-    if (code === 'Escape') return toggleSettings();
+    if (code === 'Escape') {
+      if (hud.chestOpen) return (hud.chestOpen = false);
+      return toggleSettings();
+    }
     if (menus.isOpen()) return;
     if (game.state.sleeping) return game.wake();
     const move = { KeyJ: 'light', KeyK: 'heavy', KeyH: 'shove', Space: 'dodge' }[code];
@@ -359,6 +399,8 @@ function frame(now) {
       save();
     }
   }
+  if (hud.chestOpen && !game.atChest()) hud.chestOpen = false;
+  renderer.chestOpen = hud.chestOpen;
   renderer.draw(state, paused ? 0 : dt, settings);
   hud.update(state);
   const fighting = !!state.fight && !paused;
@@ -366,7 +408,7 @@ function frame(now) {
   if (fighting && pad.dataset.lang !== settings.lang) renderPad();
   if (!state.fight) input.block = false;
   hud.injuries(state.body.injuries);
-  const prompt = paused ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
+  const prompt = paused || hud.chestOpen ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
   const talker = speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) ? mate : null;

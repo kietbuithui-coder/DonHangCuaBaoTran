@@ -358,6 +358,18 @@ export function drawCrate(ctx, empty) {
   if (empty) poly(ctx, [[438, 776], [492, 836], [480, 846], [430, 792]], PAL.woodLight, INK, 3);
 }
 
+// The storage chest: steel, strapped, with a lid that lifts while you use it.
+export function drawChest(ctx, open, hot) {
+  ellipse(ctx, 522, 668, 84, 16, 'rgba(0,0,0,0.38)');
+  if (hot) glow(ctx, 520, 625, 100, '255,235,160', 0.3);
+  box(ctx, 454, 668, 132, 34, 46, '#6d7f83', '#46575d');
+  for (const x of [472, 556]) rrect(ctx, x, 624, 11, 44, 1, PAL.rust, INK, 2);
+  if (open) {
+    poly(ctx, [[454, 588], [586, 588], [580, 548], [460, 548]], '#56676c', INK, 3);
+    rrect(ctx, 462, 592, 116, 20, 2, '#0c1416');
+  } else rrect(ctx, 508, 628, 24, 20, 3, '#d8c57a', INK, 3);
+}
+
 export function drawVent(ctx, open) {
   if (open) {
     poly(ctx, [[1498, 646], [1546, 628], [1555, 742], [1505, 729]], '#030607');

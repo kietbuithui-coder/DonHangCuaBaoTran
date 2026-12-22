@@ -39,6 +39,7 @@ const go = (game, to) => {
   const id = find(s, (o) => o.to === to);
   assert.ok(id, `no door to ${to} in ${s.room} at ${s.player.x},${s.player.y} stamina ${s.body.stamina} lift ${s.lift.phase}`);
   if (actionsOf(s, id)[0] === 'pry') act(game, (o) => o.to === to, 'pry');
+  if (actionsOf(s, id)[0] === 'unlock') s.opened[objectKey(s, id)] = true; // puzzles are covered in puzzle.test.js
   if (s.room !== to) act(game, (o) => o.to === to, 'enter');
   assert.equal(s.room, to);
 };
@@ -120,11 +121,14 @@ test('searching keeps its result, and what you leave behind stays', () => {
 test('locked doors need a tool; forcing one wears it', () => {
   const { game, s } = setup();
   act(game, (o) => o === CELL_ROOM.objects.door, 'leave');
-  go(game, 'common');
-  act(game, (o) => o.to === 'technical', 'pry');
-  assert.deepEqual(actionsOf(s, find(s, (o) => o.to === 'technical')), ['pry']);
+  s.clock.hour = 23;
+  for (const p of peopleOn(s)) Object.assign(p, { paidDay: 1e9, demand: 0 });
+  assert.deepEqual(actionsOf(s, find(s, (o) => o.cellDoor)), ['pry']);
+  act(game, (o) => o.cellDoor, 'pry');
+  assert.equal(s.room, 'corridor');
   s.inventory[5] = { id: 'pipe', qty: 1, fresh: null, dur: 24 };
-  go(game, 'technical');
+  act(game, (o) => o.cellDoor, 'pry');
+  assert.equal(s.room, 'cell');
   assert.equal(s.inventory[5].dur, 22);
 });
 

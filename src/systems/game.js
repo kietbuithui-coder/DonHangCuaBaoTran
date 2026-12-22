@@ -1,11 +1,12 @@
 // Headless game simulation. No DOM, canvas or audio here: the presentation layer
 // reads `state` and listens to events; input arrives as plain intents.
-import { TIME, DIFFICULTY, SURVIVAL } from '../data/config.js';
+import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_SIZES, tierForFloor } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
 import { createRng } from '../core/rng.js';
-import { createInventory, addItem, removeAt, canAdd, spoil, equip, equippedWeapon } from './inventory.js';
+import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
+import { makePuzzle, pressCell, TRIES_PER_CODE } from './puzzle.js';
 import { createBody, tickBody, regenStamina, moveFactor, actionFactor } from './survival.js';
 import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
@@ -52,6 +53,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     clock: { day: 1, hour: TIME.runStartHour },
     body: createBody(),
     inventory,
+    chest: createChest(), // this cell's storage
+    ground: {}, // things left lying, by floor:room
+    puzzles: {}, // coded locks you have tried, by floor:room:door
     lift: createLift(),
     player: { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false, running: false },
     character: createCharacter(seed),
@@ -69,6 +73,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     dead: null,
   };
 }
+
+const groundKey = (s) => `${s.floor}:${s.room}`;
+export const groundHere = (s) => s.ground[groundKey(s)] ?? [];
 
 export class Game {
   constructor(state) {
@@ -371,10 +378,11 @@ export class Game {
     const down = floor > s.floor;
     const m = s.mate;
     const follows = alive(m) && m.pact && m.trust >= 20;
-    s.floors[s.floor] = { stashes: s.stashes, sheetTorn: s.sheetTorn, drip: s.drip, mate: follows ? null : m };
+    s.floors[s.floor] = { chest: s.chest, stashes: s.stashes, sheetTorn: s.sheetTorn, drip: s.drip, mate: follows ? null : m };
     const known = s.floors[floor];
     delete s.floors[floor];
     s.floor = floor;
+    s.chest = known?.chest ?? createChest();
     s.stashes = known?.stashes ?? rollStashes(s.seed, floor, s.size, `stash:${floor}`);
     s.sheetTorn = known?.sheetTorn ?? false;
     s.drip = known?.drip ?? DRIP_HOURS;
@@ -496,9 +504,134 @@ export class Game {
     }, { item: id });
   }
 
-  dropSlot(index) {
-    if (this.state.dead) return;
-    if (removeAt(this.state.inventory, index)) this.emit('drop');
+  // Put something down: one unit, or the whole stack when dragged. It stays where it lands.
+  dropSlot(index, point = null, all = false) {
+    const s = this.state;
+    const slot = s.inventory[index];
+    if (s.dead || !slot) return;
+    const lying = (s.ground[groundKey(s)] ??= []);
+    // A floor only holds so much: rotten things, then the oldest, get trodden into rubbish.
+    if (lying.length >= GROUND_LIMIT) lying.splice(Math.max(0, lying.findIndex((g) => g.fresh === 0)), 1);
+    const item = all ? { ...slot } : { ...slot, qty: 1 };
+    delete item.equipped;
+    slot.qty -= item.qty;
+    if (!slot.qty) s.inventory[index] = null;
+    lying.push({ ...item, ...this.landing(point, lying.length) });
+    this.emit('drop');
+  }
+
+  // Where a thrown-down thing ends up: the spot you aimed at if it is within reach, else by your feet.
+  landing(point, n) {
+    const { player } = this.state;
+    const room = roomOf(this.state);
+    if (point && Math.hypot(point.x - player.x, point.y - player.y) < 260 && walkable(point.x, point.y, room)) return { x: point.x, y: point.y };
+    const side = player.face === 'left' ? -1 : 1;
+    const spread = (n % 4) * 22;
+    const options = [{ x: player.x + side * (44 + spread), y: player.y + 10 }, { x: player.x - side * (44 + spread), y: player.y + 10 }];
+    return options.find((o) => walkable(o.x, o.y, room)) ?? { x: player.x, y: player.y };
+  }
+
+  pickUp(index) {
+    const s = this.state;
+    const item = groundHere(s)[index];
+    if (!item) return;
+    this.goTo(item, () => {
+      const lying = groundHere(s);
+      if (!lying.includes(item)) return;
+      if (!canAdd(s.inventory, item.id, item.fresh)) return this.emit('message', 'full');
+      this.startAction('grab', 0.45, () => {
+        if (!lying.includes(item)) return;
+        while (item.qty > 0 && addItem(s.inventory, item.id, item.fresh, item.dur)) item.qty -= 1;
+        if (item.qty > 0) this.emit('message', 'full');
+        else lying.splice(lying.indexOf(item), 1);
+        this.emit('pickup', item.id);
+      });
+    });
+  }
+
+  // --- Storage chest -------------------------------------------------------------
+
+  atChest() {
+    const s = this.state;
+    const { stand } = OBJECTS.chest;
+    return inCell(s) && !s.dead && !s.fight && !s.sleeping && Math.hypot(s.player.x - stand.x, s.player.y - stand.y) < 90;
+  }
+
+  do_stash() {
+    this.emit('chestOpen');
+  }
+
+  // Drag between bag and chest. `from`/`to` are [where, slot]; where is 'bag' or 'chest'.
+  moveItem([fromWhere, from], [toWhere, to = null]) {
+    const s = this.state;
+    if (s.dead || s.action) return;
+    if ((fromWhere === 'chest' || toWhere === 'chest') && !this.atChest()) return;
+    const slots = { bag: s.inventory, chest: s.chest };
+    const limit = (where) => (where === 'bag' ? INVENTORY.maxWeight : Infinity);
+    const moved = moveStack(slots[fromWhere], from, slots[toWhere], to, limit(toWhere), limit(fromWhere));
+    if (moved) this.emit('moved');
+    else if (fromWhere !== toWhere) this.emit('message', 'full');
+  }
+
+  // --- Coded locks ---------------------------------------------------------------
+
+  // The puzzle on a locked door of this room, with your progress on it.
+  puzzleFor(id) {
+    const s = this.state;
+    const door = roomOf(s).objects[id];
+    if (!door?.puzzle || !isLocked(s, id)) return null;
+    const key = objectKey(s, id);
+    const saved = s.puzzles[key] ?? { tries: 0 };
+    const round = Math.floor(saved.tries / TRIES_PER_CODE);
+    const puzzle = makePuzzle(door.puzzle, s.seed, key, round, depthOf(s.floor, s.size));
+    return { ...puzzle, id, key, left: TRIES_PER_CODE - (saved.tries % TRIES_PER_CODE), lights: saved.lights ?? puzzle.start, used: saved.used ?? 0 };
+  }
+
+  atDoor(id) {
+    const s = this.state;
+    const door = roomOf(s).objects[id];
+    return !!door && !this.busy && Math.hypot(s.player.x - door.stand.x, s.player.y - door.stand.y) < 90;
+  }
+
+  do_unlock(target) {
+    this.emit('puzzle', target);
+  }
+
+  answerPuzzle(id, value) {
+    const puzzle = this.puzzleFor(id);
+    if (!puzzle || puzzle.kind === 'lights' || !this.atDoor(id)) return null;
+    if (String(value).trim() === puzzle.answer) return this.solve(puzzle);
+    return this.failPuzzle(puzzle);
+  }
+
+  pressLight(id, cell) {
+    const puzzle = this.puzzleFor(id);
+    if (!puzzle || puzzle.kind !== 'lights' || !this.atDoor(id) || !(cell >= 0 && cell < 9)) return null;
+    const lights = pressCell(puzzle.lights, cell);
+    const used = puzzle.used + 1;
+    if (lights.every(Boolean)) return this.solve(puzzle);
+    if (used >= puzzle.limit) return this.failPuzzle(puzzle);
+    this.state.puzzles[puzzle.key] = { ...this.state.puzzles[puzzle.key], tries: this.state.puzzles[puzzle.key]?.tries ?? 0, lights, used };
+    return 'pressed';
+  }
+
+  solve(puzzle) {
+    this.state.opened[puzzle.key] = true;
+    delete this.state.puzzles[puzzle.key];
+    this.emit('unlocked');
+    return 'open';
+  }
+
+  // The lock bites back: a shock, lost time, and after a few mistakes a new combination.
+  failPuzzle(puzzle) {
+    const s = this.state;
+    const tries = (s.puzzles[puzzle.key]?.tries ?? 0) + 1;
+    s.puzzles[puzzle.key] = { tries };
+    s.body.health = Math.max(1, s.body.health - 6);
+    s.body.stamina = Math.max(0, s.body.stamina - 15);
+    this.emit('shock');
+    this.passTime(0.5, false);
+    return 'wrong';
   }
 
   cancelPath() {
@@ -522,6 +655,7 @@ export class Game {
       s.body.lastHarm = 'gas';
     }
     spoil(s.inventory, hours);
+    for (const slots of [s.chest, ...Object.values(s.ground), ...Object.values(s.floors).map((f) => f.chest ?? [])]) spoil(slots, hours);
     s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
     if (s.body.health <= 0 && !s.dead) {
       s.dead = { cause: s.body.lastHarm || 'exhaust', days: s.clock.day };

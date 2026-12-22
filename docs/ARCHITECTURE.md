@@ -8,6 +8,7 @@ src/
              cellmate (needs, autonomy, memory) · social (your actions toward them)
              combat (real-time fight, injuries, parley; headless)
              floorgen (seeded floor plan, locks, loot; only changes are saved)
+             puzzle (coded locks: generated from seed, door and failures)
              factions (reputation, turf, people in the rooms, tolls, barter)
   render/    renderer (camera, depth sort, lighting) · room · props (furniture, doors, decor) · character rig · item art
   audio/     synthesised SFX, ambience and mood music

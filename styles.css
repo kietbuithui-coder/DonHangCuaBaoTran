@@ -29,7 +29,23 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 .slot img { width: 48px; height: 48px; }
 .slot .name { font-size: 10px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .slot .qty { position: absolute; top: 2px; right: 5px; font-weight: 700; font-size: 12px; text-shadow: 0 0 3px #000; }
+[data-where] { touch-action: none; user-select: none; -webkit-user-select: none; }
 .slot.empty { cursor: default; opacity: .5; }
+#chest { pointer-events: auto; background: var(--panel); border: 1px solid var(--lamp); border-radius: 10px; padding: 8px; display: grid; gap: 6px; }
+#chest header { display: flex; align-items: center; gap: 10px; }
+#chest header span { flex: 1; font-size: 11px; color: var(--muted); }
+#chest header button { padding: 3px 10px; }
+#chest .grid { display: grid; grid-template-columns: repeat(6, 70px); gap: 5px; }
+#ghost { position: fixed; width: 64px; height: 64px; transform: translate(-50%, -50%); pointer-events: none; z-index: 6; filter: drop-shadow(0 6px 6px #000a); }
+#panel .clues { list-style: none; display: grid; gap: 5px; }
+#panel .clues li { display: flex; gap: 14px; align-items: baseline; justify-content: space-between; }
+#panel .clues b { font: 700 20px ui-monospace, monospace; white-space: nowrap; }
+#panel .clues span { font-size: 12px; color: var(--muted); text-align: right; }
+#panel #answer { font: 700 24px ui-monospace, monospace; text-align: center; letter-spacing: .3em; }
+#panel .breakers { display: grid; grid-template-columns: repeat(3, 66px); gap: 8px; justify-content: center; }
+#panel .breakers button { height: 66px; font-size: 28px; color: var(--muted); }
+#panel .breakers button.on { background: #5a5126; border-color: var(--lamp); color: var(--lamp); }
+#panel .alarm { color: #ff7a60; font-weight: 700; font-size: 14px; }
 .slot.selected { border-color: var(--lamp); box-shadow: 0 0 0 1px var(--lamp) inset; }
 #injuries { position: fixed; left: 10px; top: calc(max(10px, env(safe-area-inset-top)) + 106px * var(--scale)); display: flex; gap: 5px; zoom: var(--scale); }
 #injuries span { background: var(--panel); border: 1px solid var(--danger, #8e2f2a); border-radius: 7px; padding: 4px 6px; }
@@ -83,6 +99,10 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 @media (max-width: 640px) {
   #pad { left: 50%; transform: translateX(-50%); bottom: calc(196px * var(--scale)); }
   #offer { top: 160px; }
-  #bag { grid-template-columns: repeat(4, 70px); }
+  #bag, #chest .grid { grid-template-columns: repeat(4, 70px); }
+  #chest header span { display: none; }
+  #chest header b { flex: 1; }
+  #chest .slot { height: 64px; }
+  #chest img { width: 36px; height: 36px; }
   .vital .track { width: 76px; }
 }

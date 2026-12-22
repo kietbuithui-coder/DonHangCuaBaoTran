@@ -14,5 +14,7 @@ export const HIDES = {
   pipe: { slots: 2, find: 0.25 },
   mattress: { slots: 3, find: 0.45 },
 };
-export const TRAPS = { max: 3, hours: 8, chance: 0.45, found: 0.25 };
-export const INSPECT = { hour: 10, first: 3, foodLimit: 4 };
+export const TRAPS = { max: 3, hours: 8, chance: 0.35, found: 0.25, catches: 3 }; // a trap falls apart after this many rats
+export const INSPECT = { hour: 10, first: 3, foodLimit: 4, arrives: 8 }; // seconds between the key turning and the search
+// Endless runs: every `days` you wake on another floor, and on the whole further down.
+export const ENDLESS = { days: 7 };

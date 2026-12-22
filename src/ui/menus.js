@@ -31,6 +31,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <label>${u.seed}<input id="new-seed" maxlength="24" placeholder="${u.randomize}"></label>
     <label>${u.size}<select id="new-size">${[30, 50, 75, 100].map((n) => option(n, `${n} ${u.floors}`, state.size)).join('')}</select></label>
     <label>${u.startFloor}<input id="new-floor" type="number" min="1" max="100" placeholder="${u.randomize}"></label>
+    <label>${u.endless}<input id="new-endless" type="checkbox" ${state.endless ? 'checked' : ''}></label>
     <label>${u.difficulty}<select data-set="difficulty">${['gentle', 'standard', 'harsh'].map((d) => option(d, u[d], settings.difficulty)).join('')}</select></label>
     <p>${u.newWarn}</p>
     <div class="row"><button type="button" id="new-run">${u.newRun}</button><button type="button" id="resume">${u.resume}</button></div>`;
@@ -42,7 +43,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     });
   }
   panel().querySelector('#new-run').addEventListener('click', () => {
-    onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value) });
+    onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value), endless: panel().querySelector('#new-endless').checked });
   });
   panel().querySelector('#resume').addEventListener('click', onResume);
   panel().querySelector('#resume').focus();
@@ -54,10 +55,10 @@ export function openDeath({ T, state, meta, onNewRun }) {
     <h1>${u.dead}</h1>
     <p>${state.character.name} · ${state.character.age} · ${u.floor} ${state.floor} · Seed ${state.seed}</p>
     <div class="big">${T.cause[state.dead.cause]}</div>
-    <p>${u.survived} ${state.dead.days} ${u.days} · ${u.best}: ${meta.bestDays}</p>
+    <p>${u.survived} ${state.dead.days} ${u.days} · ${u.best}: ${state.endless ? `${meta.bestEndless ?? 0} (${u.endlessShort})` : meta.bestDays}</p>
     <div class="row"><button type="button" id="new-run">${u.again}</button></div>`;
   overlay().hidden = false;
-  panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size }));
+  panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size, endless: state.endless }));
 }
 
 // Drawn rather than typed: not every device has these shapes in its font.
@@ -188,15 +189,15 @@ export function openHides({ T, bag, hides, risk, next, selected, onSelect, onMov
 }
 
 // A search and a strange happening cannot be dismissed: you have to answer.
-export function openInspection({ T, choices, onChoose }) {
+export function openInspection({ T, name, mood, price, choices, onChoose }) {
   const u = T.inspect;
-  open(`<h1>${u.title}</h1><p>${u.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c}">${u[c]}</button>`).join('')}</div>`,
+  open(`<h1>${u.title}</h1><p class="scrap">${name}: “${u.greet[mood]}”</p><p>${u.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c}">${u[c]}${c === 'bribe' ? ` ${u.price(price)}` : ''}</button>`).join('')}</div>`,
     { '[data-choice]': (d) => onChoose(d.choice) });
 }
 
 export function openEncounter({ T, text, choices, onChoose }) {
   const u = T.encounter;
-  open(`<h1>${text.title}</h1><p class="scrap">${text.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c.id}" ${c.open ? '' : 'disabled'}>${text[c.id]}${c.cost ? `<small>${u.cost[typeof c.cost === 'number' ? 'stamina' : c.cost]}</small>` : ''}</button>`).join('')}</div>`,
+  open(`<h1>${text.title}</h1><p class="scrap">${text.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c.id}" ${c.open ? '' : 'disabled'}>${text[c.id]}${c.cost ? `<small>${u.cost[typeof c.cost === 'number' ? 'stamina' : c.cost] ?? u.costItem(T.item[c.cost])}</small>` : ''}</button>`).join('')}</div>`,
     { '[data-choice]': (d) => onChoose(d.choice) });
 }
 

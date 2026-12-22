@@ -143,3 +143,4 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 #panel .spot .slot.selected { border-color: var(--lamp); }
 #panel .spot .slot i { position: absolute; right: 2px; bottom: 0; font: 700 11px system-ui; }
 #panel .choices { display: grid; gap: 6px; }
+#clock .endless { display: block; }

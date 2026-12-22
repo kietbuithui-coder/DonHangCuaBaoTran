@@ -45,10 +45,14 @@ Floors are measured as depth (1–100, whatever the prison size).
 - **Food runs out.** Above depth 60 nothing changes; from there the cage, lockers, traders and starting stashes hold less, and at 95+ there is next to none. Water still comes.
 - **Cell bolts jam** below depth 40: in open hours you pick the lock (3–5 pins, find the order; a mistake wears the pick). Below depth 65 the ladder up is grated too.
 - **Wire** comes loose from the bed frame (2 a day). **Craft** (C, or the hammer button): lockpick, rat trap, shiv, spiked club, false bottom.
-- **Rat traps** by the hole in the back wall catch raw rat after 8 hours. At the bottom this is what keeps you alive.
-- **Searches** every 2–4 days take weapons, tools, wire and food beyond 4 portions. Comply, bribe, hide it on you, blame your cellmate or block the door.
+- **Rat traps** by the hole in the back wall may catch a raw rat every 8 hours and fall apart after three. At the bottom this is what keeps you alive.
+- **Searches** every 2–4 days take weapons, tools, wire and food beyond 4 portions. He walks in first: you have a few seconds to hide things. Comply, bribe (the price rises), hide it on you, blame your cellmate or block the door; he remembers.
 - **Hiding places** (the loose stone): three spots, safer ones hold less.
-- **Strange things** turn up on some days and ask you to choose.
+- **Strange things** turn up on some days and ask you to choose. One of them is a three-part story left by the last prisoner.
+
+## Endless mode
+
+Tick **Endless** when starting a new run. Every 7 days you wake on another floor, on the whole further down; what you carry and your cellmate come with you, the chest, traps and hiding places stay behind. There is no way out. The record is days survived.
 
 ## Coded locks
 

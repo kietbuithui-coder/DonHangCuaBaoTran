@@ -41,6 +41,7 @@ export const ITEMS = {
 
   wire: { kind: 'scrap', weight: 0.05 }, // pulled from a bed frame
   pick: { kind: 'tool', weight: 0.05, durability: 4 }, // survives this many wrong pins
+  masterpick: { kind: 'tool', weight: 0.05, durability: 20 }, // left behind by whoever had the cell before
   trap: { kind: 'tool', weight: 0.4 }, // set by the rat hole in a cell
   panel: { kind: 'tool', weight: 0.3 }, // a false bottom for the hiding places
 

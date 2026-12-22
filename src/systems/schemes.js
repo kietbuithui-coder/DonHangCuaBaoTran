@@ -3,7 +3,7 @@
 import { createRng } from '../core/rng.js';
 import { ITEMS, isFood } from '../data/items.js';
 import { RECIPES, CRAFT_HOURS, HIDES, TRAPS, INSPECT } from '../data/recipes.js';
-import { ENCOUNTERS } from '../data/encounters.js';
+import { ENCOUNTERS, THREAD } from '../data/encounters.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
 import { depthOf, inCell, objectKey, actionsOf } from './floorgen.js';
 import { alive } from './cellmate.js';
@@ -59,17 +59,19 @@ export function pinOrder(s, target) {
   return Array.from({ length: left.length }, () => left.splice(rng.int(0, left.length - 1), 1)[0]);
 }
 
+const pickAt = (s) => (find(s.inventory, 'masterpick') >= 0 ? find(s.inventory, 'masterpick') : find(s.inventory, 'pick'));
+
 export function lockState(s, target) {
   const key = objectKey(s, target);
   const day = inCell(s) ? s.clock.day : 0;
   const saved = s.pins[key]?.day === day ? s.pins[key].set : [];
-  const pick = s.inventory.find((i) => i?.id === 'pick');
-  return { pins: pinCount(s), set: saved, pick: pick?.dur ?? 0, picks: countOf(s, 'pick') };
+  const pick = s.inventory[pickAt(s)];
+  return { pins: pinCount(s), set: saved, pick: pick?.dur ?? 0, picks: countOf(s, 'pick') + countOf(s, 'masterpick') };
 }
 
 export function startPick(game, target) {
   const s = game.state;
-  if (find(s.inventory, 'pick') < 0) return game.emit('message', 'needPick');
+  if (pickAt(s) < 0) return game.emit('message', 'needPick');
   // The bolt is still on the timer: picking only helps once the schedule has let it go.
   if (inCell(s) && !(s.clock.hour >= 13 && s.clock.hour < 22)) return game.emit('message', 'locked');
   game.emit('lockOpen', target);
@@ -77,7 +79,7 @@ export function startPick(game, target) {
 
 export function pushPin(game, target, pin) {
   const s = game.state;
-  const at = find(s.inventory, 'pick');
+  const at = pickAt(s);
   if (game.busy || at < 0 || !actionsOf(s, target).includes('picklock')) return null;
   if (inCell(s) && !(s.clock.hour >= 13 && s.clock.hour < 22)) return null;
   const { set, pins } = lockState(s, target);
@@ -102,7 +104,7 @@ export function pushPin(game, target, pin) {
   const pick = s.inventory[at];
   if (--pick.dur <= 0) {
     s.inventory[at] = null;
-    game.emit('broke', 'pick');
+    game.emit('broke', pick.id);
     return 'broke';
   }
   game.emit('shock');
@@ -135,8 +137,17 @@ export function checkTrap(game) {
     for (const t of ready) {
       const caught = createRng(s.seed, 'trap', s.floor, t.at, trapsHere(s).indexOf(t))() < TRAPS.chance;
       if (caught && !addItem(s.inventory, 'ratMeat')) return game.emit('message', 'full');
-      if (caught) got.push('ratMeat');
+      if (caught) {
+        got.push('ratMeat');
+        t.used = (t.used ?? 0) + 1;
+      }
       t.at = hourNow(s);
+    }
+    const list = trapsHere(s);
+    for (let i = list.length - 1; i >= 0; i--) {
+      if ((list[i].used ?? 0) < TRAPS.catches) continue;
+      list.splice(i, 1);
+      game.emit('message', 'trapBroke');
     }
     if (got.length) game.emit('found', got);
     else game.emit('message', 'trapEmpty');
@@ -193,8 +204,18 @@ export function nextInspection(s) {
 
 export const contraband = (id) => ['weapon', 'tool'].includes(ITEMS[id].kind) || id === 'wire';
 
+// He wants more every time you have bought him off.
+export const bribePrice = (s) => 1 + Math.min(2, s.inspector.bribes);
+export const foodCarried = (s) => s.inventory.reduce((n, i) => n + (i && isFood(i.id) ? i.qty : 0), 0);
+
+// From the door to the middle of the cell while the lock is still ringing in your ears.
+export function inspectorAt(s) {
+  const k = Math.min(1, s.inspectionT / (INSPECT.arrives * 0.75));
+  return { x: 1300 - 300 * k, y: 480 + 150 * k, moving: k < 1 };
+}
+
 export function inspectionChoices(s) {
-  return ['comply', s.inventory.some((i) => i && isFood(i.id)) && 'bribe', 'pocket', alive(s.mate) && 'blame', 'resist'].filter(Boolean);
+  return ['comply', foodCarried(s) >= bribePrice(s) && 'bribe', 'pocket', alive(s.mate) && 'blame', 'resist'].filter(Boolean);
 }
 
 // Takes forbidden things, and any food beyond what a prisoner is allowed to sit on.
@@ -224,8 +245,8 @@ export function resolveInspection(game, choice) {
   let harm = 0;
   let thorough = 1;
   if (choice === 'bribe') {
-    const at = s.inventory.findIndex((i) => i && isFood(i.id));
-    removeAt(s.inventory, at);
+    for (let n = bribePrice(s); n > 0; n--) removeAt(s.inventory, s.inventory.findIndex((i) => i && isFood(i.id)));
+    s.inspector.bribes += 1;
     if (rng() < (depth(s) > 60 ? 0.6 : 0.8)) {
       outcome = 'bought';
       searchBag = searchCell = false;
@@ -255,6 +276,9 @@ export function resolveInspection(game, choice) {
       thorough = 2;
     }
   }
+  // He remembers who stood in his way.
+  thorough *= 1 + 0.2 * Math.min(3, s.inspector.defied);
+  if (choice === 'resist') s.inspector.defied += 1;
   const allowance = { food: INSPECT.foodLimit };
   if (searchBag) confiscate(s.inventory, taken, allowance);
   if (searchCell) {
@@ -282,6 +306,7 @@ export function resolveInspection(game, choice) {
     game.emit('slam');
   }
   s.inspection = false;
+  s.inspectionT = 0;
   s.inspected = s.clock.day;
   return { outcome, taken };
 }
@@ -292,7 +317,7 @@ export function encounterChoices(s) {
   if (!s.encounter) return [];
   return Object.entries(ENCOUNTERS[s.encounter]).filter(([, c]) => !c.mate || alive(s.mate)).map(([id, c]) => {
     const open = c.cost === 'food' ? s.inventory.some((i) => i && isFood(i.id))
-      : c.cost === 'water' ? find(s.inventory, 'water') >= 0
+      : typeof c.cost === 'string' ? find(s.inventory, c.cost) >= 0
       : !c.cost || s.body.stamina >= c.cost;
     return { id, cost: c.cost, open };
   });
@@ -303,7 +328,7 @@ export function resolveEncounter(game, choice) {
   if (!encounterChoices(s).some((c) => c.id === choice && c.open)) return null;
   const { cost, outcomes } = ENCOUNTERS[s.encounter][choice];
   if (cost === 'food') removeAt(s.inventory, s.inventory.findIndex((i) => i && isFood(i.id)));
-  else if (cost === 'water') removeAt(s.inventory, find(s.inventory, 'water'));
+  else if (typeof cost === 'string') removeAt(s.inventory, find(s.inventory, cost));
   else if (cost) s.body.stamina -= cost;
   let at = createRng(s.seed, 'encounter', s.floor, s.clock.day, choice)() * outcomes.reduce((n, o) => n + o[0], 0);
   const [, key, fx] = outcomes.find((o) => (at -= o[0]) < 0) ?? outcomes.at(-1);
@@ -317,7 +342,11 @@ export function resolveEncounter(game, choice) {
   if (fx.bleed) s.body.injuries.bleed = Math.max(s.body.injuries.bleed, fx.bleed);
   if (fx.suspicion) s.suspicion = Math.max(0, Math.min(1, s.suspicion + fx.suspicion));
   if (fx.rep) adjustRep(s, ...fx.rep);
-  if (fx.trust) s.mate.trust = Math.max(0, s.mate.trust + fx.trust);
+  if (fx.trust) s.mate.trust = Math.max(0, Math.min(100, s.mate.trust + fx.trust));
+  if (fx.thread) {
+    s.thread += 1;
+    s.threadDay = s.clock.day;
+  }
   if (fx.pins) {
     for (const target of ['door']) s.pins[`${s.floor}:${s.room}:${target}`] = { day: s.clock.day, set: [pinOrder(s, target)[0]] };
   }
@@ -336,6 +365,7 @@ export function tickSchemes(game) {
   const { day, hour } = s.clock;
   if (inspectionDay(s) && s.inspected < day && hour >= INSPECT.hour && hour < 22) {
     s.inspection = true;
+    s.inspectionT = 0;
     if (s.sleeping) game.wake();
     game.cancelPath();
     return game.emit('inspection');
@@ -345,7 +375,10 @@ export function tickSchemes(game) {
   if (hour < 8 + rng() * 12) return;
   s.encounterDay = day;
   if (!rng.chance(0.55)) return;
-  s.encounter = rng.pick(Object.keys(ENCOUNTERS));
+  // What the last prisoner left behind comes a piece at a time.
+  const next = THREAD[s.thread];
+  const loose = Object.keys(ENCOUNTERS).filter((id) => !THREAD.includes(id) && (alive(s.mate) || !Object.values(ENCOUNTERS[id]).every((c) => c.mate)));
+  s.encounter = next && day - s.threadDay >= 2 && rng.chance(0.4) ? next : rng.pick(loose);
   game.cancelPath();
   game.emit('encounter');
 }

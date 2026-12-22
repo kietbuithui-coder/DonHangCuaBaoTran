@@ -30,11 +30,12 @@ chain; a fourth puzzle; steam and shock traps; daily floor events; map; people w
 Saved with migration.
 
 ## Next
-- **Phase 7:** endless mode and polish.
+- **Phase 7 (basic, done):** endless mode. Still open: polish.
 
 ## Known gaps
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
-- Searches are a choice screen, not a person who walks in. Six strange happenings, which will repeat in a long run.
+- The inspector walks in but does not physically search spots. Nine one-off happenings and one three-part story; they repeat in a long run.
+- Endless mode has no events of its own and no leaderboard beyond the best day count.
 - Faction people walk in straight lines inside one room and ignore traps; only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Faction people never take from your chest; NPCs still do not deal with each other.

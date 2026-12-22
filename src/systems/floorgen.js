@@ -167,8 +167,9 @@ export const actionsOf = (s, id) => {
   if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.
-  if (o.kind === 'ladder' && s.floor <= 1) return ['exit'];
-  if (o.kind === 'hatch' && s.floor >= s.size) return ['delve'];
+  // An endless run has no way out: there is only the next floor.
+  if (o.kind === 'ladder' && s.floor <= 1) return s.endless ? [] : ['exit'];
+  if (o.kind === 'hatch' && s.floor >= s.size) return s.endless ? [] : ['delve'];
   return o.actions;
 };
 

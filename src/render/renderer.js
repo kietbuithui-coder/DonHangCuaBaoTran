@@ -5,7 +5,8 @@ import { hoursUntilLift } from '../systems/supply.js';
 import { weakness } from '../systems/survival.js';
 import { canvas, glow, ellipse, rrect } from './util.js';
 import { drawItem } from './items.js';
-import { trapsHere, trapReady } from '../systems/schemes.js';
+import { trapsHere, trapReady, inspectorAt } from '../systems/schemes.js';
+import { createCharacter } from '../systems/character.js';
 import { equippedWeapon } from '../systems/inventory.js';
 import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
@@ -125,6 +126,14 @@ export class Renderer {
     const flicker = Math.sin(t * 37) > 0.96 || (Math.sin(t * 0.9) > 0.985 && Math.sin(t * 60) > 0) ? 0.45 : 1;
     const night = state.clock.hour < 6 || state.clock.hour >= 22;
     return (night ? 0.3 : 1) * flicker;
+  }
+
+  // The man with the keys, in a coat no prisoner is issued.
+  inspector(ctx, state, t) {
+    const at = inspectorAt(state);
+    this.keeper ??= {};
+    const who = (this.keeper[state.seed] ??= { ...createCharacter(`${state.seed}:inspector`), shirt: '#2a2f3a', pants: '#171a21', height: 1.1, build: 1.15 });
+    return [at.y, () => drawCharacter(ctx, at.x, at.y, who, { pose: at.moving ? 'walk' : 'idle', face: at.moving ? 'left' : 'down', t, weak: 0, scale: 1.02 + ((at.y - 430) / 470) * 0.2, weapon: 'pipe' })];
   }
 
   draw(state, dt, settings) {
@@ -297,6 +306,7 @@ export class Renderer {
       [668, () => room.drawChest(ctx, this.chestOpen, hot('chest'))],
       ...litter,
       ...(m ? [[m.y, actor(m, !!state.fight && !state.fight.npc)]] : []),
+      ...(state.inspection ? [this.inspector(ctx, state, t)] : []),
     ];
     layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
 

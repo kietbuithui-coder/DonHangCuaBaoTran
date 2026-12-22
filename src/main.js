@@ -15,9 +15,10 @@ import { foe } from './systems/combat.js';
 import { socialActions } from './systems/social.js';
 import { alive } from './systems/cellmate.js';
 import { endingsAt } from './systems/story.js';
-import { RECIPES } from './data/recipes.js';
+import { createCharacter } from './systems/character.js';
+import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
-import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices } from './systems/schemes.js';
+import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -98,10 +99,18 @@ function onEvent(type, data) {
     case 'lockOpen': showLock(data); break;
     case 'click': audio.play('pickup'); break;
     case 'hideOpen': hideSelected = null; showHides(); break;
-    case 'inspection': audio.play('slam'); save(); break;
+    case 'inspection': hud.toast(msg.keys); audio.play('slam'); save(); break;
+    case 'relocated':
+      menus.closeMenu();
+      hud.reset();
+      hud.toast(msg.relocated);
+      audio.play('bell');
+      save();
+      break;
     case 'encounter': audio.play('voice'); save(); break;
     case 'newDay': {
       const day = nextInspection(game.state);
+      if (game.state.endless && data === game.state.moveDay - 1) hud.toast(msg.moveSoon);
       if (day === data) hud.toast(msg.inspectDay);
       else if (day === data + 1) hud.toast(msg.inspectTomorrow);
       break;
@@ -173,7 +182,8 @@ function onEvent(type, data) {
       break;
     }
     case 'death':
-      meta.bestDays = Math.max(meta.bestDays, data.days);
+      if (game.state.endless) meta.bestEndless = Math.max(meta.bestEndless ?? 0, data.days);
+      else meta.bestDays = Math.max(meta.bestDays, data.days);
       meta.runs += 1;
       store.saveMeta(meta);
       store.clearRun();
@@ -198,9 +208,12 @@ function newRun(options) {
   save();
 }
 
+// Something is waiting for an answer, so no other menu may take its place.
+const asked = () => !!(game.state.encounter || (game.state.inspection && game.state.inspectionT >= INSPECT.arrives));
+
 function toggleSettings() {
   if (game.state.dead || game.state.ended) return;
-  if ((game.state.inspection || game.state.encounter) && menus.isOpen()) return;
+  if (asked() && menus.isOpen()) return;
   if (menus.isOpen()) return menus.closeMenu();
   save();
   menus.openSettings({
@@ -269,7 +282,7 @@ function showHides() {
 }
 
 function toggleCraft() {
-  if (game.state.inspection || game.state.encounter) return;
+  if (asked()) return;
   if (menus.isOpen()) return menus.closeMenu();
   if (game.state.dead || game.state.ended || game.busy) return;
   const show = () => menus.openCraft({
@@ -286,8 +299,12 @@ function showPending() {
   if (s.dead || s.ended || menus.isOpen()) return;
   const t = T();
   if (s.inspection) {
+    // You have until he is in the middle of the room to hide what you can.
+    if (s.inspectionT < INSPECT.arrives) return;
     menus.openInspection({
-      T: t, choices: inspectionChoices(s),
+      T: t, choices: inspectionChoices(s), price: bribePrice(s),
+      name: createCharacter(`${s.seed}:inspector`).name,
+      mood: s.inspector.defied ? 'defied' : s.inspector.bribes ? 'bribed' : 'first',
       onChoose: (choice) => {
         const r = game.resolveInspection(choice);
         save();
@@ -311,7 +328,7 @@ function showPending() {
 
 function toggleMap() {
   const s = game.state;
-  if (s.inspection || s.encounter) return;
+  if (asked()) return;
   if (menus.isOpen()) return menus.closeMenu();
   if (s.dead || s.ended || inCell(s)) return;
   menus.openMap({ T: T(), state: s, rooms: floorPlan(s.seed, s.floor, s.size), onClose: menus.closeMenu });

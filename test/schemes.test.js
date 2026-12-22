@@ -8,8 +8,8 @@ import { isFood } from '../src/data/items.js';
 import { RECIPES } from '../src/data/recipes.js';
 import { ENCOUNTERS, ENCOUNTER_TEXT } from '../src/data/encounters.js';
 import { OBJECTS, walkable } from '../src/data/room.js';
-import { actionsOf, cellJammed } from '../src/systems/floorgen.js';
-import { pinOrder, countOf, hidesHere, nextInspection, inspectionChoices, encounterChoices } from '../src/systems/schemes.js';
+import { actionsOf, cellJammed, roomOf } from '../src/systems/floorgen.js';
+import { pinOrder, countOf, hidesHere, nextInspection, bribePrice, inspectorAt, lockState, inspectionChoices, encounterChoices } from '../src/systems/schemes.js';
 
 const run = (game, seconds) => {
   for (let t = 0; t < seconds; t += 0.05) game.update(0.05);
@@ -100,7 +100,7 @@ test('traps catch rats after some hours', () => {
     caught += countOf(s, 'ratMeat');
     s.inventory.fill(null);
   }
-  assert.ok(caught > 4 && caught < 18, String(caught));
+  assert.ok(caught >= 2 && caught <= 9, String(caught));
 });
 
 test('a search takes contraband, spares what is well hidden and offers ways out', () => {
@@ -152,7 +152,7 @@ test('every strange happening can be answered and is written in both languages',
         for (const [, key] of def.outcomes) assert.ok(ENCOUNTER_TEXT[lang].result[key], `${lang} ${key}`);
       }
       const game = setup();
-      give(game, 'water', 'biscuit');
+      give(game, 'water', 'biscuit', 'bottle', 'medicine', 'wire', 'cloth');
       game.state.encounter = id;
       assert.ok(encounterChoices(game.state).find((c) => c.id === choice).open);
       assert.ok(game.resolveEncounter(choice), `${id} ${choice}`);
@@ -177,7 +177,7 @@ test('strange things turn up over the days', () => {
 
 test('a version 8 save gains the new fields', () => {
   const data = createRun({ seed: 'v8', floor: 30 });
-  for (const k of ['picked', 'pins', 'traps', 'hides', 'wireDay', 'suspicion', 'inspected', 'inspection', 'encounter', 'encounterDay']) delete data[k];
+  for (const k of ['picked', 'pins', 'traps', 'hides', 'wireDay', 'suspicion', 'inspected', 'inspection', 'encounter', 'encounterDay', 'endless', 'thread', 'inspector', 'inspectionT']) delete data[k];
   data.clock.day = 7;
   const map = new Map();
   const storage = { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) };
@@ -185,6 +185,91 @@ test('a version 8 save gains the new fields', () => {
   store.saveRun(data);
   const raw = JSON.parse(map.get('horong.run'));
   map.set('horong.run', JSON.stringify({ ...raw, v: 8 }));
+  // and everything added after it
   const loaded = store.loadRun();
   assert.deepEqual([loaded.inspected, loaded.encounterDay, loaded.inspection], [7, 7, false]);
+});
+
+test('a trap falls apart after three rats', () => {
+  const game = setup();
+  const s = game.state;
+  give(game, 'trap');
+  at(game, 'ratrun');
+  game.interact('ratrun', 'setTrap');
+  run(game, 1);
+  let caught = 0;
+  for (let n = 0; n < 30 && s.traps[s.floor].length; n++) {
+    s.clock.day += 1;
+    s.inspected = s.clock.day;
+    game.interact('ratrun', 'checkTrap');
+    run(game, 4);
+    caught += countOf(s, 'ratMeat');
+    s.inventory.fill(null);
+  }
+  assert.equal(caught, 3);
+  assert.equal(s.traps[s.floor].length, 0);
+});
+
+test('the inspector walks in, asks more each time and remembers defiance', () => {
+  const game = setup();
+  const s = game.state;
+  Object.assign(s.clock, { day: 3, hour: 10 });
+  run(game, 1);
+  assert.ok(s.inspection && s.inspectionT > 0.9 && inspectorAt(s).moving);
+  run(game, 9);
+  assert.equal(inspectorAt(s).moving, false);
+  s.inspector.bribes = 1;
+  assert.equal(bribePrice(s), 2);
+  give(game, 'biscuit');
+  assert.ok(!inspectionChoices(s).includes('bribe'));
+  give(game, 'biscuit');
+  assert.ok(game.resolveInspection('bribe'));
+  assert.equal(countOf(s, 'biscuit'), 0);
+  assert.equal(bribePrice(s), 3);
+  s.inspection = true;
+  game.resolveInspection('resist');
+  assert.equal(s.inspector.defied, 1);
+});
+
+test('the last prisoner\'s story ends with a better pick', () => {
+  const game = setup();
+  const s = game.state;
+  give(game, 'cloth');
+  for (const [id, choice] of [['thread1', 'scrape'], ['thread2', 'stitch'], ['thread3', 'lift']]) {
+    s.encounter = id;
+    s.body.stamina = 100;
+    assert.ok(game.resolveEncounter(choice), id);
+  }
+  assert.equal(s.thread, 3);
+  assert.equal(countOf(s, 'masterpick'), 1);
+  s.clock.hour = 14;
+  assert.equal(lockState(s, 'door').pick, 20);
+  assert.equal(game.pushPin('door', pinOrder(s, 'door')[0]), 'set');
+});
+
+test('an endless run moves you every week, deeper over time, and has no way out', () => {
+  const game = new Game(createRun({ seed: 'inf', endless: true, floor: 10 }));
+  const s = game.state;
+  s.mate.body.health = 100;
+  give(game, 'shiv');
+  s.chest[0] = { id: 'can', qty: 1, fresh: 1 };
+  const floors = [s.floor];
+  const name = s.mate.character.name;
+  for (let week = 1; week <= 7; week++) {
+    Object.assign(s.clock, { day: week * 7, hour: 23.99 });
+    Object.assign(s.body, { health: 100, hunger: 90, thirst: 90 });
+    s.inspected = 999;
+    s.sleeping = null;
+    run(game, 1);
+    assert.equal(s.moveDay, week * 7 + 8);
+    assert.equal(s.room, 'cell');
+    assert.notEqual(s.floor, floors.at(-1));
+    floors.push(s.floor);
+  }
+  assert.ok(floors.at(-1) > 75, floors.join());
+  assert.ok(countOf(s, 'shiv') === 1, 'what you carry goes with you');
+  assert.equal(s.mate.character.name, name);
+  Object.assign(s, { floor: s.size, room: 'technical' });
+  const hatch = Object.entries(roomOf(s).objects).find(([, o]) => o.kind === 'hatch')[0];
+  assert.deepEqual(actionsOf(s, hatch), []);
 });

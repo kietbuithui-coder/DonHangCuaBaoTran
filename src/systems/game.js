@@ -4,6 +4,7 @@ import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/con
 import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_SIZES, tierForFloor, famine } from '../data/floors.js';
 import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
+import { ENDLESS, INSPECT } from '../data/recipes.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
 import { HAZARDS } from '../data/rooms.js';
@@ -39,7 +40,7 @@ function rollStashes(seed, floor, size, key = 'stash') {
   };
 }
 
-export function createRun({ seed, floor, difficulty = 'standard', size = 100 } = {}) {
+export function createRun({ seed, floor, difficulty = 'standard', size = 100, endless = false } = {}) {
   seed = String(seed ?? Math.floor(Math.random() * 1e9));
   const rng = createRng(seed, 'floor');
   if (!PRISON_SIZES.includes(size)) size = 100;
@@ -69,6 +70,13 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     visited: {}, // rooms you have stood in, for the map
     burnt: null, // the last burst that caught you
     raided: [], // taken from your chest while you were out
+    endless,
+    moveDay: endless ? 1 + ENDLESS.days : 0, // when you next wake somewhere else
+    relocate: false,
+    thread: 0, // how far into the last prisoner's story you are
+    threadDay: 0,
+    inspector: { bribes: 0, defied: 0 }, // what he remembers of you
+    inspectionT: 0,
     picked: {}, // the day a floor's cell bolt was last picked
     pins: {}, // lock pins you have set, by floor:object
     traps: {}, // rat traps set, by floor
@@ -501,13 +509,10 @@ export class Game {
     this.startAction('pry', 3.5, () => this.changeFloor(this.state.floor + direction));
   }
 
-  // Another floor, another cell. A cellmate who trusts your deal climbs with you.
-  changeFloor(floor) {
+  // Leave this cell as it is and take up another.
+  swapCell(floor, keepMate) {
     const s = this.state;
-    const down = floor > s.floor;
-    const m = s.mate;
-    const follows = alive(m) && m.pact && m.trust >= 20;
-    s.floors[s.floor] = { chest: s.chest, stashes: s.stashes, sheetTorn: s.sheetTorn, drip: s.drip, mate: follows ? null : m };
+    s.floors[s.floor] = { chest: s.chest, stashes: s.stashes, sheetTorn: s.sheetTorn, drip: s.drip, mate: keepMate ? null : s.mate };
     const known = s.floors[floor];
     delete s.floors[floor];
     s.floor = floor;
@@ -515,8 +520,35 @@ export class Game {
     s.stashes = known?.stashes ?? rollStashes(s.seed, floor, s.size, `stash:${floor}`);
     s.sheetTorn = known?.sheetTorn ?? false;
     s.drip = known?.drip ?? DRIP_HOURS;
-    if (!follows) s.mate = known?.mate ?? createCellmate(s.seed, ++s.mates, s.clock.day);
+    if (!keepMate) s.mate = known?.mate ?? createCellmate(s.seed, ++s.mates, s.clock.day);
     Object.assign(s.lift, { phase: 'away', t: 0, cargo: [] });
+  }
+
+  // Gas in the night: an endless run wakes you somewhere else, deeper as the weeks pass.
+  relocate() {
+    const s = this.state;
+    s.relocate = false;
+    const week = Math.floor((s.clock.day - 1) / ENDLESS.days);
+    const low = Math.min(80, 5 + week * 12);
+    const rng = createRng(s.seed, 'relocate', week);
+    let floor = rng.int(low, Math.min(s.size, low + 30));
+    if (floor === s.floor) floor = floor < s.size ? floor + 1 : floor - 1;
+    s.moveDay = (week + 1) * ENDLESS.days + 1;
+    this.cancelPath();
+    s.sleeping = null;
+    this.swapCell(floor, alive(s.mate));
+    Object.assign(s, { room: 'cell', inspection: false, inspectionT: 0, encounter: null });
+    Object.assign(s.player, { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false });
+    this.emit('relocated', floor);
+  }
+
+  // Another floor, another cell. A cellmate who trusts your deal climbs with you.
+  changeFloor(floor) {
+    const s = this.state;
+    const down = floor > s.floor;
+    const m = s.mate;
+    const follows = alive(m) && m.pact && m.trust >= 20;
+    this.swapCell(floor, follows);
     this.passTime(2, false);
     if (s.dead) return;
 
@@ -807,6 +839,7 @@ export class Game {
       s.clock.hour -= 24;
       s.clock.day += 1;
       this.emit('newDay', s.clock.day);
+      if (s.endless && s.clock.day >= s.moveDay) s.relocate = true;
       newDay(this);
       s.suspicion = Math.max(0, s.suspicion - 0.15);
       const event = eventOn(s);
@@ -837,6 +870,8 @@ export class Game {
     const s = this.state;
     if (s.dead || s.ended) return;
     s.time += seconds;
+    if (s.relocate && !s.fight && !s.action) this.relocate();
+    if (s.inspection && inCell(s)) s.inspectionT = Math.min(INSPECT.arrives, s.inspectionT + seconds);
     this.checkHazards();
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };

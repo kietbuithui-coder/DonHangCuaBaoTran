@@ -80,7 +80,7 @@ export class Hud {
     $('map').hidden = inCell(state);
     $('map').setAttribute('aria-label', T.action.map);
     this.once('clock', `${event}${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
-      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>${event ? `<span class="event">${T.msg[event]}</span>` : ''}`;
+      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>${state.endless ? `<span class="endless">${T.ui.endlessShort} · ${T.ui.movesIn(Math.max(0, state.moveDay - clock.day))}</span>` : ''}${event ? `<span class="event">${T.msg[event]}</span>` : ''}`;
       $('gear').setAttribute('aria-label', T.ui.settings);
     });
 

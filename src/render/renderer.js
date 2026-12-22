@@ -7,6 +7,7 @@ import { canvas, glow, ellipse, rrect } from './util.js';
 import { drawItem } from './items.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
+import { alive } from '../systems/cellmate.js';
 
 export class Renderer {
   constructor(el) {
@@ -70,6 +71,11 @@ export class Renderer {
         if (item && d < 34 && (!best || d < best.d)) best = { kind: 'cargo', slot: i, d };
       });
       if (best) return best;
+    }
+    const m = state.mate;
+    if (m) {
+      const down = m.state !== 'idle';
+      if (down ? Math.hypot(p.x - m.x, (p.y - m.y + 10) * 1.6) < 80 : Math.abs(p.x - m.x) < 38 && p.y > m.y - 205 && p.y < m.y + 10) return { kind: 'mate' };
     }
     for (const [id, o] of Object.entries(OBJECTS)) {
       const { x, y, w, h } = o.hit;
@@ -159,12 +165,42 @@ export class Renderer {
         }
       : null;
 
+    const m = state.mate;
+    const mate = () => {
+      const scale = 1.02 + ((m.y - 430) / 470) * 0.2;
+      if (m.state !== 'idle') {
+        // Lying down: asleep, collapsed or gone.
+        ctx.save();
+        ctx.translate(m.x, m.y - 12);
+        ctx.rotate(-Math.PI / 2 + 0.06);
+        if (m.state === 'dead') ctx.filter = 'grayscale(0.85) brightness(0.6)';
+        drawCharacter(ctx, 0, 90, m.character, { face: 'down', t: m.state === 'asleep' ? 0.05 : 0, weak: 1, scale: scale * 0.92 });
+        ctx.restore();
+        return;
+      }
+      const pose = m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle';
+      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem });
+      if (m.demand > 0) {
+        rrect(ctx, m.x - 40, m.y - 262, 80, 10, 5, 'rgba(8,14,16,0.85)');
+        rrect(ctx, m.x - 38, m.y - 260, 76 * Math.min(1, m.demand / 9), 6, 3, '#d0524a', null);
+      }
+    };
+    const bedroll = () => {
+      ellipse(ctx, 1145, 815, 108, 30, 'rgba(0,0,0,0.3)');
+      rrect(ctx, 1052, 782, 184, 54, 14, '#59503f');
+      rrect(ctx, 1188, 790, 40, 38, 10, '#8f8a74');
+      rrect(ctx, 1060, 790, 100, 38, 8, '#4a4038', '#10171a', 2);
+      if (m?.pocket.length) rrect(ctx, 1048, 768, 34, 28, 10, '#6f6a55');
+    };
+
     // Painter's order by depth (the y where each thing touches the floor).
     const layers = [
       [690, () => room.drawCot(ctx, sleeper)],
       [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],
       [838, () => room.drawCrate(ctx, !state.stashes.crate.length)],
       [player.y, person],
+      [700, bedroll],
+      ...(m ? [[m.y, mate]] : []),
     ];
     layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
 
@@ -183,6 +219,7 @@ export class Renderer {
     }
 
     this.drawLight(state, lamp);
+    if (m && alive(m)) glow(ctx, m.x, m.y - 110, 130, '150,140,100', 0.07);
     room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
 
     // Item / object name under the pointer (name only; the picture is the thing itself).
@@ -190,7 +227,7 @@ export class Renderer {
     if (label) {
       ctx.font = '600 22px system-ui, sans-serif';
       const q = this.hover.kind === 'cargo' ? liftSlotPos(this.hover.slot) : null;
-      const at = q ? { x: q.x, y: q.y - 46 } : { x: OBJECTS[this.hover.id].hit.x + OBJECTS[this.hover.id].hit.w / 2, y: OBJECTS[this.hover.id].hit.y - 14 };
+      const at = q ? { x: q.x, y: q.y - 46 } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: OBJECTS[this.hover.id].hit.x + OBJECTS[this.hover.id].hit.w / 2, y: OBJECTS[this.hover.id].hit.y - 14 };
       const tw = ctx.measureText(label).width + 24;
       const lx = Math.min(WORLD.w - tw / 2 - 8, Math.max(tw / 2 + 8, at.x));
       rrect(ctx, lx - tw / 2, at.y - 18, tw, 34, 8, 'rgba(9,18,21,0.92)', '#8a8c70', 2);

@@ -42,6 +42,8 @@ export class Input {
         dy += axis[1];
       }
     }
+    // Double-tap running belongs to that tap's walk; keyboard movement ends it.
+    if (dx || dy) this.doubleTap = false;
     return { dx, dy, run: this.held.has('Shift') || this.doubleTap };
   }
 }

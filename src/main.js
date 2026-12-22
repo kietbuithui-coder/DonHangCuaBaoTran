@@ -7,6 +7,10 @@ import { OBJECTS, liftSlotPos } from './data/room.js';
 import { Renderer } from './render/renderer.js';
 import { Audio } from './audio/audio.js';
 import { Hud } from './ui/hud.js';
+import { PERSONALITIES } from './data/cellmates.js';
+import { LINES } from './data/dialogue.js';
+import { socialActions } from './systems/social.js';
+import { alive } from './systems/cellmate.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -47,6 +51,21 @@ function onEvent(type, data) {
     case 'found': hud.toast(msg.found, data); audio.play('pickup'); break;
     case 'pickup': audio.play('pickup'); save(); break;
     case 'drop': audio.play('drop'); break;
+    case 'say': {
+      const m = game.state.mate;
+      const set = (LINES[settings.lang] ?? LINES.vi)[data.key];
+      const lines = set[data.type] ?? set.any;
+      const line = lines[data.n % lines.length];
+      hud.bubble(null, line);
+      audio.speak(PERSONALITIES[data.type].voice, m.voicePitch, line.length);
+      break;
+    }
+    case 'gave': hud.toast(msg.gave, [data]); audio.play('pickup'); save(); break;
+    case 'mateGrab': hud.toast(msg.mateGrab, [data]); audio.play('pickup'); break;
+    case 'stolen': hud.toast(msg.stolen, [data]); audio.play('deny'); break;
+    case 'shove': audio.play('shove'); break;
+    case 'mateDied': case 'mateCollapsed': hud.toast(msg[type]); audio.play('drop'); break;
+    case 'newcomer': hud.toast(msg.newcomer); audio.play('door'); break;
     case 'actionStart': if (data !== 'grab' && data !== 'faint' && data !== 'listen') audio.play(data); break;
     case 'consumed': save(); break;
     case 'bell': hud.toast(msg.bell); audio.play('bell'); break;
@@ -109,7 +128,10 @@ function toggleSettings() {
 
 // The thing the player is standing next to, if any.
 function nearby() {
-  const { player, lift } = game.state;
+  const { player, lift, mate } = game.state;
+  const toMate = mate ? Math.hypot(player.x - mate.x, player.y - mate.y) : Infinity;
+  // A demand or an open offer stays on screen wherever you are.
+  if (alive(mate) && (mate.demand > 0 || mate.offer)) return { kind: 'mate' };
   if (lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
     let best = null;
     lift.cargo.forEach((item, i) => {
@@ -118,6 +140,7 @@ function nearby() {
     });
     if (best) return best;
   }
+  if (alive(mate) && toMate < 112) return { kind: 'mate' };
   for (const [id, o] of Object.entries(OBJECTS)) {
     if (Math.hypot(player.x - o.stand.x, (player.y - o.stand.y) * 1.3) < 62) return { kind: 'object', id };
   }
@@ -127,6 +150,17 @@ function nearby() {
 function actionsFor(target) {
   if (!target) return null;
   const t = T();
+  if (target.kind === 'mate') {
+    const m = game.state.mate;
+    const list = socialActions(game.state);
+    if (!list.length) return null;
+    return {
+      key: `m${list.join()}${settings.lang}`,
+      at: { x: m.x, y: m.y + (m.state === 'idle' ? 16 : 50) },
+      below: true,
+      actions: list.map((a) => ({ label: t.action[a], run: () => game.social(a, hud.selected) })),
+    };
+  }
   if (target.kind === 'cargo') {
     const item = game.state.lift.cargo[target.slot];
     if (!item) return null;
@@ -147,6 +181,10 @@ renderer.labelFor = (hover) => {
   const near = !game.busy && !game.state.player.moving && nearby();
   if (near && near.kind === hover.kind && near.id === hover.id && near.slot === hover.slot) return null;
   if (hover.kind === 'object') return T().object[hover.id];
+  if (hover.kind === 'mate') {
+    const m = game.state.mate;
+    return `${m.character.name}, ${m.character.age}`;
+  }
   if (hover.kind === 'cargo') {
     const item = game.state.lift.cargo[hover.slot];
     return item && (item.fresh === 0 ? `${T().item[item.id]} (${T().spoiled})` : T().item[item.id]);
@@ -166,6 +204,11 @@ const input = new Input(canvasEl, {
     const p = renderer.toWorld(x, y);
     const hit = renderer.pick(game.state, p);
     if (hit?.kind === 'cargo') return game.interact('lift', hit.slot);
+    if (hit?.kind === 'mate') {
+      const m = game.state.mate;
+      // Walking up reveals the choices; the dead can only be searched.
+      return alive(m) ? game.goTo(game.besideMate()) : game.goTo({ x: m.x - 80, y: m.y });
+    }
     if (hit?.kind === 'object') {
       const o = OBJECTS[hit.id];
       // Single-action things are used directly; otherwise walk there and choose.
@@ -198,7 +241,9 @@ function frame(now) {
   const paused = menus.isOpen();
   const state = game.state;
   if (!paused) {
-    game.update(dt, input.vector());
+    const intent = input.vector();
+    if (state.sleeping && (intent.dx || intent.dy)) game.wake();
+    game.update(dt, intent);
     saveClock += dt;
     if (saveClock > 4) {
       saveClock = 0;
@@ -209,6 +254,9 @@ function frame(now) {
   hud.update(state);
   const prompt = !paused && !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
+  const mate = state.mate;
+  if (mate) hud.bubble(renderer.toScreen(mate.x, mate.y - (mate.state === 'idle' ? 270 : 130)));
+  hud.offer(paused ? null : mate?.offer);
   audio.setMood(mood());
   audio.update(dt, { moving: !paused && state.player.moving, running: state.player.running, wet: Math.hypot(state.player.x - 1085, state.player.y - 540) < 70 });
   requestAnimationFrame(frame);

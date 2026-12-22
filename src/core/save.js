@@ -1,14 +1,18 @@
 // Versioned, checksummed saves with a one-step backup. Storage is injectable for tests.
 import { hashSeed } from './rng.js';
+import { createCellmate } from '../systems/cellmate.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
 const SETTINGS = 'horong.settings';
 
 // Add an entry here whenever SAVE_VERSION increases: MIGRATIONS[n] upgrades n -> n+1.
-const MIGRATIONS = {};
+const MIGRATIONS = {
+  // Phase 1 runs had no cellmate: one moves in. Meta and settings pass through untouched.
+  1: (data) => (data.clock ? { ...data, mate: createCellmate(data.seed, 0, data.clock.day), missing: [] } : data),
+};
 
 const memory = () => {
   const m = new Map();

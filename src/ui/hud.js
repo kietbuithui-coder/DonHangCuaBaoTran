@@ -24,12 +24,17 @@ export class Hud {
     $('gear').innerHTML = GEAR;
     $('gear').addEventListener('click', onSettings);
     this.cache = {};
+    this.queue = [];
+    this.showing = null;
   }
 
   reset() {
     this.selected = null;
     this.cache = {};
-    for (const id of ['say', 'toast']) $(id).classList.remove('on');
+    this.queue = [];
+    this.showing = null;
+    clearTimeout(this.queueTimer);
+    for (const id of ['say', 'toast', 'bubble']) $(id).classList.remove('on');
   }
 
   // Only touch the DOM when the content changed, so buttons stay clickable.
@@ -112,14 +117,17 @@ export class Hud {
       el.replaceChildren(...prompt.actions.map((a, i) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.innerHTML = `<kbd>${i ? 'Q' : 'E'}</kbd>${a.label}`;
+        b.innerHTML = `${i < 2 ? `<kbd>${i ? 'Q' : 'E'}</kbd>` : ''}${a.label}`;
         b.addEventListener('click', a.run);
         return b;
       }));
     });
     const half = el.offsetWidth / 2 + 6;
     el.style.left = `${Math.max(half, Math.min(innerWidth - half, prompt.x))}px`;
-    el.style.top = `${Math.max(120, prompt.y)}px`;
+    el.classList.toggle('below', !!prompt.below);
+    // Stay clear of the top HUD and the bag.
+    const bagTop = $('bag').getBoundingClientRect().top;
+    el.style.top = `${prompt.below ? Math.min(prompt.y, bagTop - el.offsetHeight - 6) : Math.max(120, prompt.y)}px`;
   }
 
   flash(id, html, ms) {
@@ -130,8 +138,46 @@ export class Hud {
     this[`${id}Timer`] = setTimeout(() => el.classList.remove('on'), ms);
   }
 
+  // Toasts queue, so one event never hides another.
   toast(text, items = []) {
-    this.flash('toast', `${text}${items.map((id) => `<img alt="${this.t().item[id]}" title="${this.t().item[id]}" src="${itemIcon(id)}">`).join('')}`, 2200);
+    const html = `${text}${items.map((id) => `<img alt="${this.t().item[id]}" title="${this.t().item[id]}" src="${itemIcon(id)}">`).join('')}`;
+    if (this.queue.at(-1) === html || this.showing === html) return;
+    this.queue.push(html);
+    if (!this.showing) this.nextToast();
+  }
+
+  nextToast() {
+    this.showing = this.queue.shift() ?? null;
+    if (!this.showing) return;
+    this.flash('toast', this.showing, 1700);
+    this.queueTimer = setTimeout(() => this.nextToast(), 2000);
+  }
+
+  // The cellmate's words float above their head.
+  bubble(at, text) {
+    const el = $('bubble');
+    if (text !== undefined) {
+      el.textContent = text;
+      el.classList.add('on');
+      clearTimeout(this.bubbleTimer);
+      this.bubbleTimer = setTimeout(() => el.classList.remove('on'), 3200);
+    }
+    if (!at) return;
+    const half = el.offsetWidth / 2 + 6;
+    el.style.left = `${Math.max(half, Math.min(innerWidth - half, at.x))}px`;
+    el.style.top = `${Math.max(110, at.y)}px`;
+  }
+
+  // Both sides of a barter, as pictures.
+  offer(offer) {
+    const el = $('offer');
+    el.hidden = !offer;
+    if (!offer) return;
+    const T = this.t();
+    this.once('offer', `${offer.give}${offer.take}${offer.fresh}${T.ui.day}`, () => {
+      const side = (id, fresh) => `<figure><img alt="" src="${itemIcon(id, fresh)}"><figcaption>${fresh === 0 ? `${T.item[id]} (${T.spoiled})` : T.item[id]}</figcaption></figure>`;
+      el.innerHTML = `${side(offer.give, null)}<span>⇄</span>${side(offer.take, offer.fresh)}`;
+    });
   }
 
   say(text) {

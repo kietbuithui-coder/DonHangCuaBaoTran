@@ -7,15 +7,15 @@ const vi = {
     water: 'Nước sạch', dirtyWater: 'Nước bẩn', bottle: 'Chai rỗng', medicine: 'Thuốc',
   },
   spoiled: 'ôi',
-  object: { bed: 'Giường', locker: 'Tủ sắt', scratches: 'Vết khắc', basin: 'Ống rỉ nước', stove: 'Lò dây điện', door: 'Cửa thép', crate: 'Thùng gỗ', vent: 'Ống thông gió', lift: 'Lồng tiếp tế' },
+  object: { bed: 'Giường', locker: 'Tủ sắt', scratches: 'Vết khắc', basin: 'Ống rỉ nước', stove: 'Lò dây điện', door: 'Cửa thép', crate: 'Thùng gỗ', bedroll: 'Đệm của bạn tù', vent: 'Ống thông gió', lift: 'Lồng tiếp tế' },
   action: {
     nap: 'Chợp mắt', sleep: 'Ngủ', search: 'Lục tìm', read: 'Nhìn', fill: 'Hứng nước', cook: 'Nấu / đun', listen: 'Áp tai', grab: 'Lấy',
-    eat: 'Ăn', drink: 'Uống', use: 'Dùng', drop: 'Bỏ', close: 'Đóng',
+    eat: 'Ăn', drink: 'Uống', use: 'Dùng', drop: 'Bỏ', close: 'Đóng', rifle: 'Lục đồ', talk: 'Nói', give: 'Đưa', trade: 'Đổi', ask: 'Xin', pact: 'Chia đôi', threaten: 'Đe dọa', refuse: 'Từ chối', accept: 'Đồng ý', decline: 'Thôi',
   },
   msg: {
     full: 'Không mang thêm được.', tired: 'Kiệt sức.', empty: 'Trống rỗng.', noBottle: 'Cần chai rỗng.', noWater: 'Ống chưa đọng đủ.',
     noCook: 'Không có gì để nấu.', sick: 'Bụng quặn lại…', cured: 'Cơn sốt dịu xuống.', faint: 'Trước mắt tối sầm…', bell: 'Chuông reo.',
-    found: 'Tìm thấy:', spoiledGone: 'Lồng đã đi.', liftHere: 'Lồng đang ở đây.',
+    found: 'Tìm thấy:', stolen: 'Mất:', gave: 'Đã đưa:', mateGrab: 'Họ lấy:', nothingToGive: 'Chẳng có gì để đưa.', chooseFirst: 'Chọn một món trong túi trước.', mateDied: 'Họ không dậy nữa.', mateCollapsed: 'Có người ngã xuống.', newcomer: 'Cửa thép mở. Một người bị đẩy vào.', spoiledGone: 'Lồng đã đi.', liftHere: 'Lồng đang ở đây.',
   },
   hints: [
     'Đừng để dành nước cho ngày mai.',
@@ -45,15 +45,15 @@ const en = {
     water: 'Clean water', dirtyWater: 'Dirty water', bottle: 'Empty bottle', medicine: 'Medicine',
   },
   spoiled: 'spoiled',
-  object: { bed: 'Cot', locker: 'Locker', scratches: 'Scratches', basin: 'Leaking pipe', stove: 'Coil stove', door: 'Steel door', crate: 'Crate', vent: 'Vent', lift: 'Supply cage' },
+  object: { bed: 'Cot', locker: 'Locker', scratches: 'Scratches', basin: 'Leaking pipe', stove: 'Coil stove', door: 'Steel door', crate: 'Crate', bedroll: 'Their bedroll', vent: 'Vent', lift: 'Supply cage' },
   action: {
     nap: 'Nap', sleep: 'Sleep', search: 'Search', read: 'Look', fill: 'Collect', cook: 'Cook / boil', listen: 'Listen', grab: 'Take',
-    eat: 'Eat', drink: 'Drink', use: 'Use', drop: 'Drop', close: 'Close',
+    eat: 'Eat', drink: 'Drink', use: 'Use', drop: 'Drop', close: 'Close', rifle: 'Rummage', talk: 'Talk', give: 'Give', trade: 'Trade', ask: 'Ask', pact: 'Split halves', threaten: 'Threaten', refuse: 'Refuse', accept: 'Agree', decline: 'No',
   },
   msg: {
     full: 'Can’t carry more.', tired: 'Exhausted.', empty: 'Nothing.', noBottle: 'Need an empty bottle.', noWater: 'Not enough has dripped yet.',
     noCook: 'Nothing to cook.', sick: 'Your gut twists…', cured: 'The fever eases.', faint: 'Everything goes dark…', bell: 'The bell rings.',
-    found: 'Found:', spoiledGone: 'The cage is gone.', liftHere: 'The cage is here.',
+    found: 'Found:', stolen: 'Missing:', gave: 'You gave:', mateGrab: 'They take:', nothingToGive: 'Nothing to give.', chooseFirst: 'Pick something in your bag first.', mateDied: 'They don’t get up.', mateCollapsed: 'Someone falls.', newcomer: 'The steel door opens. Someone is shoved in.', spoiledGone: 'The cage is gone.', liftHere: 'The cage is here.',
   },
   hints: ['Don’t save water for tomorrow.', 'Bell rings. Don’t be slow.', 'Pipe water — boil it first.', 'Green mould: leave it.', 'Someone hid things behind the grate.', 'The deeper, the lighter the tray.', 'An empty bottle is still wealth.'],
   voices: ['“…anything left? Anything?”', '“It’s gone quiet down there.”', '“Don’t look at my share.”', '“Up there they throw bread away.”', '“Sleep. Hunger is easier asleep.”'],

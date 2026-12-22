@@ -11,6 +11,8 @@ import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
+import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, alive } from './cellmate.js';
+import { SOCIAL, socialActions, rifle } from './social.js';
 
 const WALK_SPEED = 215;
 const RUN_SPEED = 340;
@@ -45,6 +47,8 @@ export function createRun({ seed, floor, difficulty = 'standard' } = {}) {
     drip: DRIP_HOURS, // start with one bottle's worth collected
     rolls: 0, // consumption/faint rolls so far, so reloading cannot reroll outcomes
     hintIndex: 0,
+    mate: createCellmate(seed),
+    missing: [], // taken from your bag while you slept
     action: null,
     sleeping: null,
     dead: null,
@@ -105,9 +109,47 @@ export class Game {
         if (lift.phase !== 'docked' || lift.cargo[slot] !== item) return this.emit('message', 'spoiledGone');
         if (!addItem(this.state.inventory, item.id, item.fresh)) return this.emit('message', 'full');
         lift.cargo[slot] = null;
+        youTookFromCage(this);
         this.emit('pickup', item.id);
       });
     });
+  }
+
+  // Walk up to the cellmate, then talk, give, barter... `selected` is the bag slot in hand.
+  social(action, selected = null) {
+    const m = this.state.mate;
+    if (this.busy || !socialActions(this.state).includes(action)) return;
+    const run = () => {
+      if (!socialActions(this.state).includes(action)) return;
+      this.state.player.face = this.state.mate.x < this.state.player.x ? 'left' : 'right';
+      if (m.state === 'idle') {
+        m.face = this.state.player.x < m.x ? 'left' : 'right';
+        m.path = [];
+        m.task = { type: 'attend', t: 2.5 };
+      }
+      SOCIAL[action](this, selected);
+    };
+    const p = this.state.player;
+    if (Math.hypot(p.x - m.x, p.y - m.y) < 130) {
+      this.cancelPath();
+      return run();
+    }
+    // Stop them so they are still there when you arrive.
+    if (m.state === 'idle' && m.demand <= 0 && !m.cage.active) m.task = { type: 'attend', t: 4 };
+    m.path = [];
+    this.goTo(this.besideMate(), run);
+  }
+
+  besideMate() {
+    const m = this.state.mate;
+    const side = this.state.player.x < m.x ? -85 : 85;
+    const options = [{ x: m.x + side, y: m.y }, { x: m.x - side, y: m.y }, { x: m.x, y: m.y + 60 }, { x: m.x, y: m.y - 60 }];
+    return options.find((p) => walkable(p.x, p.y)) ?? options[0];
+  }
+
+  do_rifle() {
+    if (!this.state.mate?.pocket.length) return this.emit('message', 'empty');
+    this.startAction('search', 1.6, () => rifle(this));
   }
 
   startAction(type, seconds, done, extra = {}) {
@@ -214,6 +256,7 @@ export class Game {
     if (!this.state.sleeping) return;
     this.state.sleeping = null;
     this.emit('wake');
+    for (const id of this.state.missing.splice(0)) this.emit('stolen', id);
   }
 
   useSlot(index) {
@@ -264,6 +307,7 @@ export class Game {
       s.action = null;
       s.sleeping = null;
       this.cancelPath();
+
       this.emit('death', s.dead);
     }
   }
@@ -273,10 +317,12 @@ export class Game {
     const s = this.state;
     if (s.dead) return;
     const hours = seconds / TIME.secondsPerHour;
-    const ctx = { seed: s.seed, floor: s.floor, difficulty: s.difficulty };
+    const ctx = { seed: s.seed, floor: s.floor, difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
       if ((t === 'bell' || t === 'liftArriving') && s.sleeping) this.wake();
       this.emit(t, d);
+      if (t === 'liftDocked') cageArrived(this);
+      if (t === 'liftLeaving') cageLeft(this);
     };
 
     if (s.sleeping) {
@@ -287,6 +333,7 @@ export class Game {
         budget -= step;
         s.sleeping.left -= step;
         this.passTime(step, true);
+        tickCellmate(this, 0, step);
         tickLift(s.lift, 0, s.clock, ctx, emit);
         regenStamina(s.body, step * TIME.secondsPerHour, false);
         if (s.sleeping && s.sleeping.left <= 1e-6) this.wake();
@@ -298,6 +345,7 @@ export class Game {
     this.passTime(hours, false);
     if (s.dead) return;
     tickLift(s.lift, seconds, s.clock, ctx, emit);
+    tickCellmate(this, seconds, hours);
 
     const p = s.player;
     p.moving = false;

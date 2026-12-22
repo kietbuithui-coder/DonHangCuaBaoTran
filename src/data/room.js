@@ -4,6 +4,8 @@ export const FLOOR = { backY: 430, frontY: 900, backLeft: 200, backRight: 1400, 
 export const WALK = { minY: 462, maxY: 862, pad: 36 };
 export const SPAWN = { x: 800, y: 660 };
 
+export const BEDROLL = { x: 1140, y: 805 };
+
 export const OBSTACLES = [
   { x1: 170, y1: 505, x2: 350, y2: 705 }, // cot
   { x1: 1300, y1: 560, x2: 1480, y2: 655 }, // stove table
@@ -18,6 +20,7 @@ export const OBJECTS = {
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },
   door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['listen'] },
   stove: { stand: { x: 1265, y: 615 }, face: 'right', hit: { x: 1300, y: 510, w: 180, h: 145 }, actions: ['cook'] },
+  bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },
   crate: { stand: { x: 480, y: 805 }, face: 'left', hit: { x: 290, y: 715, w: 150, h: 125 }, actions: ['search'] },
   vent: { stand: { x: 1462, y: 775 }, face: 'right', hit: { x: 1490, y: 620, w: 75, h: 150 }, actions: ['search'] },
 };

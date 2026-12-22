@@ -121,10 +121,20 @@ export class Audio {
       case 'liftLeaving': this.clang(95, 0.22); this.tone(55, 2.6, { to: 30, gain: 0.2, type: 'sawtooth' }); break;
       case 'door': this.clang(140, 0.16); break;
       case 'voice': for (let i = 0; i < 7; i++) this.tone(105 + Math.random() * 60, 0.17, { to: 90, gain: 0.05, type: 'sawtooth', when: 0.4 + i * 0.16 }); break;
+      case 'shove': this.noise(0.18, { freq: 180, gain: 0.6 }); this.tone(90, 0.25, { to: 45, gain: 0.3, type: 'square' }); break;
       case 'sick': this.tone(140, 0.7, { to: 70, gain: 0.18, type: 'square' }); break;
       case 'deny': this.tone(150, 0.14, { gain: 0.1, type: 'square' }); break;
       case 'death': this.tone(80, 4, { to: 28, gain: 0.3, type: 'sawtooth', attack: 0.3 }); break;
       case 'ui': this.tone(900, 0.04, { gain: 0.05, type: 'triangle' }); break;
+    }
+  }
+
+  // A wordless murmur shaped by who is speaking.
+  speak({ pitch, rate, wave }, tune = 1, length = 24) {
+    const syllables = Math.max(2, Math.min(11, Math.round(length / 4)));
+    for (let i = 0; i < syllables; i++) {
+      const f = pitch * tune * (0.9 + Math.random() * 0.25);
+      this.tone(f, rate * 0.9, { to: f * 0.86, gain: wave === 'sine' || wave === 'triangle' ? 0.11 : 0.045, type: wave, when: i * rate, attack: 0.02 });
     }
   }
 

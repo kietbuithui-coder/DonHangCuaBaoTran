@@ -7,6 +7,8 @@ npm start      # http://localhost:5173  (no dependencies, no build step; Node 18
 npm test       # logic, reachability, save/load and bot-played balance tests
 ```
 
+**Play without installing anything:** download `HoRong.html` and open it in Chrome, Edge or Firefox. After changing the source, run `npm run build`.
+
 ## Controls
 
 | Action | Keyboard / mouse | Touch |

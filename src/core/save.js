@@ -2,8 +2,9 @@
 import { hashSeed } from './rng.js';
 import { createCellmate } from '../systems/cellmate.js';
 import { noInjuries } from '../systems/survival.js';
+import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -26,6 +27,8 @@ const MIGRATIONS = {
   },
   // Phase 3 runs never left the cell of a 100-floor prison.
   3: (data) => (data.clock ? { ...data, size: 100, room: 'cell', loot: {}, opened: {}, floors: {}, mates: data.mate?.generation ?? 0 } : data),
+  // Phase 4 floors were empty of people.
+  4: (data) => (data.clock ? { ...data, factions: createFactions(), turf: {}, people: {} } : data),
 };
 
 const memory = () => {

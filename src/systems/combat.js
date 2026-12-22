@@ -2,6 +2,8 @@
 // state.fight, input arrives as fightMove() calls and a held `block` flag.
 import { MOVES, DODGE, PERFECT_BLOCK, COUNTER_WINDOW, ESCAPE, FISTS } from '../data/combat.js';
 import { ITEMS, isFood } from '../data/items.js';
+import { roomOf } from './floorgen.js';
+import { speak, adjustRep, personById } from './factions.js';
 import { walkable } from '../data/room.js';
 import { equippedWeapon, addItem, removeAt, canAdd } from './inventory.js';
 import { weakness, moveFactor } from './survival.js';
@@ -11,12 +13,18 @@ const fighter = () => ({ move: null, t: 0, hit: false, cd: 0, dodge: 0, dodgeCd:
 
 export const inFight = (s) => !!s.fight;
 
-export function startFight(game, by) {
+// Whoever is on the other side: a faction member, or else your cellmate.
+export const foe = (s) => (s.fight?.npc ? personById(s, s.fight.npc) : s.mate);
+
+// Their line, whichever kind of person they are.
+const line = (game, who, mateKey, npcKey) => (who.faction ? speak(game, who, npcKey) : say(game, mateKey));
+
+export function startFight(game, by, person = null) {
   const s = game.state;
-  const m = s.mate;
+  const m = person ?? s.mate;
   if (s.fight || !alive(m) || m.state === 'collapsed') return;
   const surprised = m.state === 'asleep';
-  s.fight = { by, you: fighter(), them: fighter(), far: 0, time: 0, surprised };
+  s.fight = { npc: person?.id ?? null, by, you: fighter(), them: fighter(), far: 0, time: 0, surprised };
   // The attacker's blow is telegraphed; give the other side a beat to react.
   s.fight.them.cd = by === 'mate' ? 0.8 : surprised ? 1.4 : 0.5;
   m.state = 'idle';
@@ -25,8 +33,11 @@ export function startFight(game, by) {
   m.demand = 0;
   m.offer = null;
   if (by === 'player') {
-    m.pact = false;
-    remember(game, 'attacked', -35);
+    if (person) adjustRep(s, person.faction, -25);
+    else {
+      m.pact = false;
+      remember(game, 'attacked', -35);
+    }
   }
   s.sleeping = null;
   s.action = null;
@@ -42,17 +53,17 @@ export function endFight(game, how) {
 
 const strength = (body, person) => person.build * person.height * (1 - weakness(body) * 0.4) * (body.injuries.arm > 0 ? 0.7 : 1);
 
-const weaponOf = (s, who) => (who === 'you' ? equippedWeapon(s.inventory) : s.mate.weapon);
-const bodyOf = (s, who) => (who === 'you' ? s.body : s.mate.body);
-const posOf = (s, who) => (who === 'you' ? s.player : s.mate);
-export const distance = (s) => Math.hypot(s.player.x - s.mate.x, (s.player.y - s.mate.y) * 1.4);
+const weaponOf = (s, who) => (who === 'you' ? equippedWeapon(s.inventory) : foe(s).weapon);
+const bodyOf = (s, who) => (who === 'you' ? s.body : foe(s).body);
+const posOf = (s, who) => (who === 'you' ? s.player : foe(s));
+export const distance = (s) => Math.hypot(s.player.x - foe(s).x, (s.player.y - foe(s).y) * 1.4);
 
-function slide(p, dx, dy) {
+function slide(p, dx, dy, room) {
   // Move as far as the room allows; returns how much of the push was blocked.
   let done = 0;
   const steps = 10;
   for (let i = 0; i < steps; i++) {
-    if (!walkable(p.x + dx / steps, p.y + dy / steps)) break;
+    if (!walkable(p.x + dx / steps, p.y + dy / steps, room)) break;
     p.x += dx / steps;
     p.y += dy / steps;
     done++;
@@ -95,7 +106,7 @@ export function dodge(game, who, dx, dy) {
   f.dodge = DODGE.time;
   f.dodgeCd = DODGE.cooldown;
   // Cornered? Roll along the wall instead.
-  if (slide(me, (dx / len) * DODGE.distance, (dy / len) * DODGE.distance) > 0.5) slide(me, (-dy / len) * DODGE.distance, (dx / len) * DODGE.distance);
+  if (slide(me, (dx / len) * DODGE.distance, (dy / len) * DODGE.distance, roomOf(s)) > 0.5) slide(me, (-dy / len) * DODGE.distance, (dx / len) * DODGE.distance, roomOf(s));
   game.emit('dodge');
   return true;
 }
@@ -106,7 +117,7 @@ function wear(game, who) {
   if (!w) return;
   if (--w.dur > 0) return;
   if (who === 'you') s.inventory[s.inventory.indexOf(w)] = null;
-  else s.mate.weapon = null;
+  else foe(s).weapon = null;
   game.emit('broke', w.id);
 }
 
@@ -134,7 +145,7 @@ function land(game, who) {
 
   const body = bodyOf(s, other);
   const weapon = move === 'shove' ? null : weaponOf(s, who);
-  const person = who === 'you' ? s.character : s.mate.character;
+  const person = who === 'you' ? s.character : foe(s).character;
   let damage = spec.damage * (weapon ? ITEMS[weapon.id].damage : 1) * strength(bodyOf(s, who), person);
   if (att.counter > 0) {
     damage *= 1.6;
@@ -171,7 +182,7 @@ function land(game, who) {
   }
   if (spec.push) {
     const len = Math.hypot(d.x - a.x, d.y - a.y) || 1;
-    const stopped = slide(d, ((d.x - a.x) / len) * spec.push, ((d.y - a.y) / len) * spec.push);
+    const stopped = slide(d, ((d.x - a.x) / len) * spec.push, ((d.y - a.y) / len) * spec.push, roomOf(s));
     // Slammed into a wall or the furniture: use the room.
     if (stopped > 0.3) {
       body.health = Math.max(0, body.health - 9 * stopped);
@@ -187,14 +198,14 @@ function land(game, who) {
 
 // --- Outcomes ------------------------------------------------------------------
 
-export function takeFromYou(game, count) {
+export function takeFromYou(game, count, m = foe(game.state)) {
   const s = game.state;
-  const m = s.mate;
   for (let n = 0; n < count; n++) {
     const i = s.inventory.findIndex((it) => it && isFood(it.id));
     if (i < 0 || m.pocket.length >= POCKET) return;
     const unit = removeAt(s.inventory, i);
-    mateGain(game, unit.id, unit.fresh);
+    if (m.faction) m.pocket.push({ id: unit.id, fresh: unit.fresh });
+    else mateGain(game, unit.id, unit.fresh);
     game.emit('stolen', unit.id);
   }
 }
@@ -202,36 +213,43 @@ export function takeFromYou(game, count) {
 // You are beaten down. Only a blade in the hands of real hatred finishes the job.
 function knockOut(game) {
   const s = game.state;
-  const m = s.mate;
-  const lethal = m.weapon?.id === 'shiv' && m.traits.aggression > 0.8 && m.trust <= -70;
+  const m = foe(s);
+  const hate = m.faction ? s.factions[m.faction].rep : m.trust;
+  const lethal = m.weapon?.id === 'shiv' && m.traits.aggression > 0.8 && hate <= -70;
   endFight(game, 'knockedOut');
   if (lethal) return;
   s.body.health = Math.max(6, s.body.health);
-  takeFromYou(game, 2);
-  s.mate.demandDay = s.clock.day;
+  takeFromYou(game, 2, m);
+  if (m.faction) m.paidDay = s.clock.day; // they took their due
+  else m.demandDay = s.clock.day;
   game.startAction('faint', 5, () => {});
 }
 
-function yieldMate(game) {
-  const m = game.state.mate;
+function yieldFoe(game) {
+  const m = foe(game.state);
   endFight(game, 'yielded');
   m.state = 'yield';
   m.task = null;
   m.path = [];
   m.yieldFor = 20;
-  say(game, 'yield');
+  line(game, m, 'yield', 'yield');
 }
 
 function checkOutcome(game) {
   const s = game.state;
-  const m = s.mate;
+  const m = foe(s);
   if (m.body.health <= 0) {
+    if (m.faction) {
+      m.state = 'dead';
+      adjustRep(s, m.faction, -40);
+      s.kills += 1;
+    }
     endFight(game, 'killed');
     return;
   }
   if (s.body.health <= 14) return knockOut(game);
   // The frightened give up early, the violent fight nearly to the end.
-  if (m.body.health < 18 + m.traits.fear * 40 - m.traits.aggression * 10) return yieldMate(game);
+  if (m.body.health < 18 + m.traits.fear * 40 - m.traits.aggression * 10) return yieldFoe(game);
 }
 
 // --- Player input --------------------------------------------------------------
@@ -248,7 +266,7 @@ export function fightMove(game, move, dir = { dx: 0, dy: 0 }) {
 
 function think(game, seconds) {
   const s = game.state;
-  const m = s.mate;
+  const m = foe(s);
   const me = s.fight.them;
   const you = s.fight.you;
   if (me.stagger > 0 || me.dodge > 0 || me.move) return;
@@ -277,7 +295,7 @@ function think(game, seconds) {
     const dx = (s.player.x - m.x) * dir;
     const dy = (s.player.y - m.y) * dir;
     const len = Math.hypot(dx, dy) || 1;
-    if (slide(m, (dx / len) * speed, (dy / len) * speed) > 0.9) slide(m, (-dy / len) * speed, (dx / len) * speed);
+    if (slide(m, (dx / len) * speed, (dy / len) * speed, roomOf(s)) > 0.9) slide(m, (-dy / len) * speed, (dx / len) * speed, roomOf(s));
     m.moving = true;
   }
   if (!winded && d <= MOVES.light.reach && me.cd <= 0) {
@@ -290,7 +308,7 @@ function think(game, seconds) {
 export function tickFight(game, seconds, input) {
   const s = game.state;
   const fight = s.fight;
-  const m = s.mate;
+  const m = foe(s);
   if (!fight) return;
   if (!alive(m) || m.body.health <= 0) return endFight(game, 'killed');
   fight.time += seconds;
@@ -310,7 +328,7 @@ export function tickFight(game, seconds, input) {
   const gap = m.x - p.x;
   if (Math.abs(gap) < 82 && Math.abs(m.y - p.y) < 40) {
     const push = Math.min(82 - Math.abs(gap), 240 * seconds) * (gap < 0 ? -1 : 1);
-    if (slide(m, push, 0) > 0.5) slide(p, -push, 0);
+    if (slide(m, push, 0, roomOf(s)) > 0.5) slide(p, -push, 0, roomOf(s));
   }
   for (const who of ['you', 'them']) {
     if (!s.fight) return;
@@ -334,9 +352,9 @@ export function tickFight(game, seconds, input) {
   if (!s.fight) return;
   fight.far = distance(s) > ESCAPE.distance ? fight.far + seconds : 0;
   if (fight.far >= ESCAPE.seconds) {
-    remember(game, 'fled', 0);
+    if (!m.faction) remember(game, 'fled', 0);
     endFight(game, 'escaped');
-    say(game, 'hostile');
+    line(game, m, 'hostile', 'hostile');
   }
 }
 
@@ -346,34 +364,49 @@ export const PARLEY = {
   // Ask to stop. The hurt, the fearful and those who do not hate you listen.
   truce(game) {
     const s = game.state;
-    const m = s.mate;
-    const want = (100 - m.body.health) / 100 + m.traits.fear * 0.6 + m.trust / 120 + s.fight.time / 40 - m.traits.aggression * 0.6 + (s.fight.by === 'mate' && m.body.hunger < 30 ? -0.4 : 0);
+    const m = foe(s);
+    const trust = m.faction ? s.factions[m.faction].rep : m.trust;
+    const want = (100 - m.body.health) / 100 + m.traits.fear * 0.6 + trust / 120 + s.fight.time / 40 - m.traits.aggression * 0.6 + (s.fight.by === 'mate' && m.body.hunger < 30 ? -0.4 : 0);
     if (want + game.roll() * 0.4 > 0.55) {
       endFight(game, 'truce');
-      say(game, 'truceYes');
-    } else say(game, 'truceNo');
+      line(game, m, 'truceYes', 'paid');
+    } else line(game, m, 'truceNo', 'refused');
   },
 
   // Buy peace with food.
   appease(game) {
     const s = game.state;
+    const m = foe(s);
     const i = s.inventory.findIndex((it) => it && isFood(it.id) && it.fresh !== 0);
     if (i < 0) return game.emit('message', 'nothingToGive');
     const unit = removeAt(s.inventory, i);
-    mateGain(game, unit.id, unit.fresh);
+    if (m.faction) {
+      m.pocket.push({ id: unit.id, fresh: unit.fresh });
+      m.paidDay = s.clock.day;
+      adjustRep(s, m.faction, 10);
+    } else {
+      mateGain(game, unit.id, unit.fresh);
+      remember(game, 'appeased', 12);
+    }
     game.emit('gave', unit.id);
-    remember(game, 'appeased', 12);
     endFight(game, 'appeased');
-    say(game, 'thanks');
+    line(game, m, 'thanks', 'thanks');
   },
 
   // Give up: they help themselves, nobody gets hurt further.
   surrender(game) {
+    const s = game.state;
+    const m = foe(s);
     endFight(game, 'surrendered');
-    takeFromYou(game, 2);
-    game.state.mate.demandDay = game.state.clock.day;
-    remember(game, 'youYielded', 8);
-    say(game, 'gloat');
+    takeFromYou(game, 2, m);
+    if (m.faction) {
+      m.paidDay = s.clock.day;
+      adjustRep(s, m.faction, 8);
+    } else {
+      m.demandDay = s.clock.day;
+      remember(game, 'youYielded', 8);
+    }
+    line(game, m, 'gloat', 'paid');
   },
 };
 

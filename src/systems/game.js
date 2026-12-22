@@ -14,7 +14,8 @@ import { findPath } from './pathfinding.js';
 import { roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
-import { tickFight, fightMove, startFight } from './combat.js';
+import { tickFight, fightMove } from './combat.js';
+import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
 const RUN_SPEED = 340;
@@ -45,6 +46,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100 } =
     opened: {}, // locks you have forced
     floors: {}, // cells you left behind on other floors
     mates: 0, // cellmates generated so far
+    factions: createFactions(),
+    turf: {}, // who holds each floor
+    people: {}, // faction members, by floor
     clock: { day: 1, hour: TIME.runStartHour },
     body: createBody(),
     inventory,
@@ -167,6 +171,33 @@ export class Game {
     return options.find((p) => walkable(p.x, p.y)) ?? options[0];
   }
 
+  // Walk up to a faction member, then deal with them.
+  deal(id, action, selected = null) {
+    const s = this.state;
+    const p = personById(s, id);
+    const allowed = () => p && p.room === s.room && personActions(s, p).includes(action);
+    if (!allowed()) return;
+    if (s.fight) return s.action || s.dead ? undefined : DEALINGS[action](this, p, selected);
+    if (this.busy) return;
+    const run = () => {
+      if (!allowed()) return;
+      s.player.face = p.x < s.player.x ? 'left' : 'right';
+      DEALINGS[action](this, p, selected);
+    };
+    if (p.demand > 0 || Math.hypot(s.player.x - p.x, s.player.y - p.y) < 130) {
+      this.cancelPath();
+      return run();
+    }
+    this.goTo(this.beside(p), run);
+  }
+
+  beside(p) {
+    const room = roomOf(this.state);
+    const side = this.state.player.x < p.x ? -85 : 85;
+    const options = [{ x: p.x + side, y: p.y }, { x: p.x - side, y: p.y }, { x: p.x, y: p.y + 60 }, { x: p.x, y: p.y - 60 }];
+    return options.find((o) => walkable(o.x, o.y, room)) ?? options[0];
+  }
+
   fightMove(move, dir) {
     fightMove(this, move, dir);
   }
@@ -272,6 +303,16 @@ export class Game {
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
     this.cancelPath();
     this.emit('enterRoom', to);
+    if (to !== 'cell') greet(this);
+  }
+
+  // Walking away from someone collecting a toll is a refusal. False if they stop you.
+  walkOut() {
+    for (const p of peopleHere(this.state)) {
+      p.offer = null;
+      if (p.demand > 0) refuseToll(this, p);
+    }
+    return !this.state.fight;
   }
 
   do_leave() {
@@ -287,6 +328,7 @@ export class Game {
   }
 
   do_enter(target) {
+    if (!this.walkOut()) return;
     this.goRoom(roomOf(this.state).objects[target].to);
   }
 
@@ -305,7 +347,7 @@ export class Game {
         this.emit('broke', used.id);
       }
       this.emit('forced');
-      if (roomOf(s).objects[target].cellDoor) return this.goRoom('cell');
+      if (roomOf(s).objects[target].cellDoor) return this.walkOut() && this.goRoom('cell');
       s.opened[objectKey(s, target)] = true;
     });
   }
@@ -319,7 +361,7 @@ export class Game {
   }
 
   climb(direction, stamina) {
-    if (!this.spend(stamina)) return;
+    if (!this.walkOut() || !this.spend(stamina)) return;
     this.startAction('pry', 3.5, () => this.changeFloor(this.state.floor + direction));
   }
 
@@ -472,6 +514,7 @@ export class Game {
       s.clock.hour -= 24;
       s.clock.day += 1;
       this.emit('newDay', s.clock.day);
+      newDay(this);
     }
     tickBody(s.body, hours, { asleep, drain: DIFFICULTY[s.difficulty].drain });
     if (roomOf(s).variant === 'foul') {
@@ -496,7 +539,7 @@ export class Game {
     const s = this.state;
     if (s.dead) return;
     const hours = seconds / TIME.secondsPerHour;
-    const ctx = { seed: s.seed, floor: s.floor, depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
+    const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
       if ((t === 'bell' || t === 'liftArriving') && s.sleeping) this.wake();
       this.emit(t, d);
@@ -530,6 +573,7 @@ export class Game {
     if (!inCell(s) && hourBefore < 21 && s.clock.hour >= 21) this.emit('message', 'lockSoon');
     tickLift(s.lift, seconds, s.clock, ctx, emit);
     tickCellmate(this, seconds, hours);
+    tickPeople(this, seconds);
     tickFight(this, seconds, input);
     // A death in a fight is on your hands.
     if (wasAlive && s.mate.body.health <= 0 && s.mate.body.lastHarm === 'violence') {

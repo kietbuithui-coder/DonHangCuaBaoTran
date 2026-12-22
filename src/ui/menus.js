@@ -1,3 +1,4 @@
+import { holderOf, standing } from '../systems/factions.js';
 // Settings (pauses the game) and the death screen. Everything wordy lives here, not in the HUD.
 const overlay = () => document.getElementById('overlay');
 const panel = () => document.getElementById('panel');
@@ -14,6 +15,7 @@ export function openSettings({ T, settings, state, persistent, onChange, onNewRu
   panel().innerHTML = `
     <h1>${u.settings}</h1>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
+    <p>${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
     ${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
     <label>${u.language}<select data-set="lang">${option('vi', 'Tiếng Việt', settings.lang)}${option('en', 'English', settings.lang)}</select></label>

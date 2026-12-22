@@ -3,11 +3,12 @@
 ```
 src/
   core/      rng (seeded streams) · save (versioned, checksummed, backup) · input (keyboard/mouse/touch -> intents)
-  data/      items · floors (per-tier supply tables) · room geometry · names · strings (vi/en) · config · cellmates · dialogue · combat (tuning) · rooms (types, props, loot)
+  data/      items · floors (per-tier supply tables) · room geometry · names · strings (vi/en) · config · cellmates · dialogue · combat (tuning) · rooms (types, props, loot) · factions
   systems/   game (orchestrator) · survival · food · inventory · supply (cage) · character · pathfinding
              cellmate (needs, autonomy, memory) · social (your actions toward them)
              combat (real-time fight, injuries, parley; headless)
              floorgen (seeded floor plan, locks, loot; only changes are saved)
+             factions (reputation, turf, people in the rooms, tolls, barter)
   render/    renderer (camera, depth sort, lighting) · room · props (furniture, doors, decor) · character rig · item art
   audio/     synthesised SFX, ambience and mood music
   ui/        HUD and bag · settings and death screens
@@ -24,4 +25,4 @@ src/
 
 ## Not yet split out
 
-Personalities live in `data/cellmates.js`, spoken lines in `data/dialogue.js`. Faction and event modules will be added in their phases; there are no placeholder files for them.
+Personalities live in `data/cellmates.js`, spoken lines in `data/dialogue.js`. Event modules will be added in their phase; there are no placeholder files for them.

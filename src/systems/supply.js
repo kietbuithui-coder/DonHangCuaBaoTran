@@ -6,7 +6,7 @@ import { TIME, DIFFICULTY } from '../data/config.js';
 
 export const LIFT_SLOTS = 12;
 
-export function rollCargo(seed, floor, day, difficulty = 'standard', occupants = 1, depth = floor) {
+export function rollCargo(seed, floor, day, difficulty = 'standard', occupants = 1, depth = floor, skim = 0) {
   const rng = createRng(seed, 'cargo', floor, day);
   const tier = tierForFloor(depth);
   const cargo = Array(LIFT_SLOTS).fill(null);
@@ -14,7 +14,9 @@ export function rollCargo(seed, floor, day, difficulty = 'standard', occupants =
   if (day > 1 && rng.chance(tier.emptyChance)) return cargo;
   // A shared cell is sent more, though not double.
   const share = DIFFICULTY[difficulty].supply * (occupants > 1 ? 1.5 : 1);
-  const count = Math.max(1, Math.min(LIFT_SLOTS, Math.round(rng.int(...tier.count) * share)));
+  let count = Math.max(1, Math.min(LIFT_SLOTS, Math.round(rng.int(...tier.count) * share)));
+  // Whoever holds the floor helps themselves, but leaves you something.
+  if (count > 3) count = Math.max(3, count - skim);
   const ids = tier.guaranteed.slice(0, count);
   while (ids.length < count) ids.push(rng.weighted(tier.table));
   const slots = [...Array(LIFT_SLOTS).keys()];
@@ -39,7 +41,7 @@ export function tickLift(lift, seconds, clock, ctx, emit) {
       lift.servedDay = clock.day;
       lift.phase = 'arriving';
       lift.t = 0;
-      lift.cargo = rollCargo(ctx.seed, ctx.floor, clock.day, ctx.difficulty, ctx.occupants, ctx.depth);
+      lift.cargo = rollCargo(ctx.seed, ctx.floor, clock.day, ctx.difficulty, ctx.occupants, ctx.depth, ctx.skim);
       emit('liftArriving');
     }
     return;

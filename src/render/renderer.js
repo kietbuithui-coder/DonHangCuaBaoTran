@@ -10,8 +10,10 @@ import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { alive } from '../systems/cellmate.js';
+import { peopleHere, holderOf } from '../systems/factions.js';
+import { FACTIONS } from '../data/factions.js';
 import { roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
-import { drawDoor, drawProp, drawDecor, drawWater, drawFumes } from './props.js';
+import { drawDoor, drawProp, drawDecor, drawWater, drawFumes, drawMark } from './props.js';
 
 // Which stance a fighter is in this instant.
 function fightPose(f) {
@@ -98,11 +100,10 @@ export class Renderer {
       });
       if (best) return best;
     }
-    const m = state.mate;
-    if (here && m) {
-      const down = m.state !== 'idle';
-      if (down ? Math.hypot(p.x - m.x, (p.y - m.y + 10) * 1.6) < 80 : Math.abs(p.x - m.x) < 38 && p.y > m.y - 205 && p.y < m.y + 10) return { kind: 'mate' };
-    }
+    const under = (m) => (m.state !== 'idle' && m.state !== 'yield' ? Math.hypot(p.x - m.x, (p.y - m.y + 10) * 1.6) < 80 : Math.abs(p.x - m.x) < 38 && p.y > m.y - 205 && p.y < m.y + 10);
+    if (here && state.mate && under(state.mate)) return { kind: 'mate' };
+    const person = peopleHere(state).find(under);
+    if (person) return { kind: 'person', id: person.id };
     for (const [id, o] of Object.entries(roomOf(state).objects)) {
       const { x, y, w, h } = o.hit;
       if (!actionsOf(state, id).length) continue;
@@ -173,6 +174,11 @@ export class Renderer {
         else if (!o.at) drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t });
       }
     }
+    if (place.type === 'corridor') {
+      const holder = holderOf(state);
+      drawMark(ctx, 485, 290, holder, FACTIONS[holder].color);
+      drawMark(ctx, 1110, 290, holder, FACTIONS[holder].color);
+    }
     const lamp = place.variant === 'dark' ? 0.04 : this.lampLevel(state);
     room.drawLamp(ctx, lamp);
     if (place.variant === 'flooded') drawWater(ctx, t);
@@ -211,7 +217,7 @@ export class Renderer {
       : null;
 
     const m = state.mate;
-    const mate = () => {
+    const actor = (m, fighting) => () => {
       const scale = 1.02 + ((m.y - 430) / 470) * 0.2;
       if (m.state !== 'idle' && m.state !== 'yield') {
         // Lying down: asleep, collapsed or gone.
@@ -223,9 +229,9 @@ export class Renderer {
         ctx.restore();
         return;
       }
-      const pose = m.state === 'yield' ? 'yield' : fightPose(state.fight?.them) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
+      const pose = m.state === 'yield' ? 'yield' : fightPose(fighting ? state.fight.them : null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
       drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
-      if (state.fight) {
+      if (fighting) {
         // Their remaining strength, and a tell before every blow.
         rrect(ctx, m.x - 44, m.y - 258, 88, 11, 5, 'rgba(8,14,16,0.85)');
         rrect(ctx, m.x - 42, m.y - 256, Math.max(3, 84 * m.body.health / 100), 7, 3, '#d0524a', null);
@@ -253,13 +259,14 @@ export class Renderer {
     const layers = !here ? [
       ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
       [player.y, person],
+      ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
     ] : [
       [690, () => room.drawCot(ctx, sleeper)],
       [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],
       [838, () => room.drawCrate(ctx, !state.stashes.crate.length)],
       [player.y, person],
       [700, bedroll],
-      ...(m ? [[m.y, mate]] : []),
+      ...(m ? [[m.y, actor(m, !!state.fight && !state.fight.npc)]] : []),
     ];
     layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
 
@@ -304,11 +311,13 @@ export class Renderer {
     room.drawForeground(ctx, (WORLD.w / 2 - cam.x) * 0.18);
 
     // Item / object name under the pointer (name only; the picture is the thing itself).
-    const label = (this.hover?.kind === 'object' && !place.objects[this.hover.id]) ? null : this.labelFor?.(this.hover);
+    const gone = (this.hover?.kind === 'object' && !place.objects[this.hover.id]) || (this.hover?.kind === 'person' && !peopleHere(state).some((o) => o.id === this.hover.id));
+    const label = gone ? null : this.labelFor?.(this.hover);
     if (label) {
       ctx.font = '600 22px system-ui, sans-serif';
       const q = this.hover.kind === 'cargo' ? liftSlotPos(this.hover.slot) : null;
-      const at = q ? { x: q.x, y: q.y - 46 } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: place.objects[this.hover.id].hit.x + place.objects[this.hover.id].hit.w / 2, y: place.objects[this.hover.id].hit.y - 14 };
+      const who = this.hover.kind === 'person' ? peopleHere(state).find((o) => o.id === this.hover.id) : null;
+      const at = q ? { x: q.x, y: q.y - 46 } : who ? { x: who.x, y: who.y - (who.state === 'dead' ? 80 : 250) } : this.hover.kind === 'mate' ? { x: m.x, y: m.y - (m.state === 'idle' ? 250 : 80) } : { x: place.objects[this.hover.id].hit.x + place.objects[this.hover.id].hit.w / 2, y: place.objects[this.hover.id].hit.y - 14 };
       const tw = ctx.measureText(label).width + 24;
       const lx = Math.min(WORLD.w - tw / 2 - 8, Math.max(tw / 2 + 8, at.x));
       rrect(ctx, lx - tw / 2, at.y - 18, tw, 34, 8, 'rgba(9,18,21,0.92)', '#8a8c70', 2);

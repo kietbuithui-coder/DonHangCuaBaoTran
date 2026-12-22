@@ -46,6 +46,13 @@ While you are away the cage still comes, and your cellmate takes from it. Locked
 The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.
 Prison size (30 / 50 / 75 / 100 floors) is chosen in Settings when starting a new run.
 
+## Factions
+
+Five groups hold the floors: Gatherers, Ration Council, Protectors, Deep Cult and Free Ones. Their mark is painted in the corridor and their people wear their colour.
+Outside the cell you meet a trader, a guard and a wanderer. Talk, barter (select a bag slot first), give, pay a toll or refuse it, or attack.
+Each faction remembers how you treat its people: enemies attack on sight, friends hand you things and leave your cage alone.
+Power shifts day by day and floors change hands. Your standing with each faction is listed in Settings.
+
 ## Docs
 
 - [Architecture](docs/ARCHITECTURE.md)

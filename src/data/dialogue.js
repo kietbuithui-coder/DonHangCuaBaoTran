@@ -67,3 +67,29 @@ export const LINES = {
     lieCaught: { any: ['Don’t lie to me.', 'I saw you take it.'] },
   },
 };
+
+// Faction voices. `any` is shared; each faction overrides what makes it sound like itself.
+export const FACTION_LINES = {
+  vi: {
+    any: {
+      meet: ['Mặt mới à.'], idle: ['Sống được tới giờ là giỏi.'], demand: ['Đi qua thì phải nộp.'], paid: ['Được. Đi đi.'], refused: ['Nhớ mặt mày rồi.'],
+      hostile: ['Mày không được chào đón.'], thanks: ['Ghi nhận.'], offer: ['Cái này, đổi cái kia.'], deal: ['Xong.'], noDeal: ['Chừng đó không đủ.'], yield: ['Thôi! Tao chịu.'], gift: ['Cầm lấy. Người nhà cả.'],
+    },
+    gatherers: { meet: ['Cái gì trong túi đó?'], idle: ['Ai nhanh thì no.', 'Mâm trên mang xuống, tao nhặt trước.'], demand: ['Hành lang của bọn tao. Nộp đồ ăn.'] },
+    council: { meet: ['Tên, tầng, khẩu phần.'], idle: ['Chia đều thì còn sống. Chia đều theo sổ của bọn tao.'], demand: ['Đóng góp khẩu phần. Theo lệ.'] },
+    protectors: { meet: ['Bị thương không?'], idle: ['Đừng bỏ ai nằm lại.', 'Còn vải thì giữ cho người chảy máu.'] },
+    cult: { meet: ['Dưới kia đang đói.'], idle: ['Cái hố nhớ từng miếng mày ăn.'], demand: ['Dâng một phần cho Đáy.'] },
+    free: { meet: ['Đừng hỏi tao theo ai.'], idle: ['Không sổ, không thủ lĩnh. Chỉ đổi chác.'] },
+  },
+  en: {
+    any: {
+      meet: ['A new face.'], idle: ['Still breathing. Good for you.'], demand: ['You pass, you pay.'], paid: ['Fine. Go.'], refused: ['I’ll remember your face.'],
+      hostile: ['You’re not welcome.'], thanks: ['Noted.'], offer: ['This for that.'], deal: ['Done.'], noDeal: ['Not for that much.'], yield: ['Enough! I’m done.'], gift: ['Take it. You’re one of ours.'],
+    },
+    gatherers: { meet: ['What’s in the bag?'], idle: ['Fast ones eat.', 'Whatever comes down, I get first.'], demand: ['Our corridor. Hand over food.'] },
+    council: { meet: ['Name, floor, ration.'], idle: ['Fair shares keep us alive. Fair by our ledger.'], demand: ['Your ration due. It’s the rule.'] },
+    protectors: { meet: ['Are you hurt?'], idle: ['Leave no one lying.', 'Save cloth for whoever’s bleeding.'] },
+    cult: { meet: ['They hunger below.'], idle: ['The pit remembers every bite.'], demand: ['A share for the Deep.'] },
+    free: { meet: ['Don’t ask whose I am.'], idle: ['No ledger, no boss. Just trade.'] },
+  },
+};

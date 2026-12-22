@@ -325,3 +325,20 @@ const DECOR = {
 };
 
 export const drawDecor = (ctx, type) => DECOR[type]?.(ctx);
+
+// The mark of whoever holds the floor, stencilled on the corridor wall.
+const MARKS = {
+  gatherers(ctx) { line(ctx, [[-20, -18], [0, 14], [20, -18]], '#d9cfa8', 8); line(ctx, [[0, 14], [0, 24]], '#d9cfa8', 8); },
+  council(ctx) { line(ctx, [[-20, -8], [20, -8]], '#d9cfa8', 8); line(ctx, [[-20, 10], [20, 10]], '#d9cfa8', 8); },
+  protectors(ctx) { poly(ctx, [[-20, -20], [20, -20], [18, 6], [0, 24], [-18, 6]], 'rgba(0,0,0,0)', '#d9cfa8', 7); },
+  cult(ctx) { ellipse(ctx, 0, 0, 22, 22, 'rgba(0,0,0,0)', '#d9cfa8', 7); poly(ctx, [[-10, -6], [10, -6], [0, 14]], '#d9cfa8'); },
+  free(ctx) { line(ctx, [[-18, 18], [18, -18]], '#d9cfa8', 8); line(ctx, [[2, -20], [20, -20], [20, -2]], '#d9cfa8', 7); },
+};
+
+export function drawMark(ctx, x, y, faction, color) {
+  ellipse(ctx, x, y, 38, 38, color, INK, 4);
+  ctx.save();
+  ctx.translate(x, y);
+  MARKS[faction](ctx);
+  ctx.restore();
+}

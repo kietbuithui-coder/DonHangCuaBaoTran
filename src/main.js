@@ -9,7 +9,9 @@ import { Renderer } from './render/renderer.js';
 import { Audio } from './audio/audio.js';
 import { Hud } from './ui/hud.js';
 import { PERSONALITIES } from './data/cellmates.js';
-import { LINES } from './data/dialogue.js';
+import { LINES, FACTION_LINES } from './data/dialogue.js';
+import { peopleHere, personById, personActions, holderOf, standing } from './systems/factions.js';
+import { foe } from './systems/combat.js';
 import { socialActions } from './systems/social.js';
 import { alive } from './systems/cellmate.js';
 import * as menus from './ui/menus.js';
@@ -23,6 +25,8 @@ const renderer = new Renderer(canvasEl);
 const T = () => STRINGS[settings.lang] ?? STRINGS.vi;
 
 let game;
+let speaker = null; // faction member who spoke last, if any
+let lastFoe = null;
 let saveClock = 0;
 
 const hud = new Hud({
@@ -56,6 +60,17 @@ function onEvent(type, data) {
     case 'pickup': audio.play('pickup'); save(); break;
     case 'drop': audio.play('drop'); break;
     case 'say': {
+      if (data.npc) {
+        const who = personById(game.state, data.npc);
+        const set = FACTION_LINES[settings.lang] ?? FACTION_LINES.vi;
+        const lines = set[data.faction][data.key] ?? set.any[data.key];
+        const text = lines[data.n % lines.length];
+        speaker = data.npc;
+        hud.bubble(null, text);
+        audio.speak(PERSONALITIES[who.character.voiceType].voice, who.voicePitch, text.length);
+        break;
+      }
+      speaker = null;
       const m = game.state.mate;
       const set = (LINES[settings.lang] ?? LINES.vi)[data.key];
       const lines = set[data.type] ?? set.any;
@@ -81,13 +96,14 @@ function onEvent(type, data) {
     case 'swing': case 'dodge': audio.play(type); break;
     case 'hit': case 'blocked': case 'parry': case 'slam': {
       // `data` is whoever was on the receiving end.
-      const at = data === 'you' ? game.state.player : game.state.mate;
+      const at = data === 'you' ? game.state.player : (lastFoe ?? game.state.mate);
       renderer.impact(at.x, at.y - 130, type === 'hit' ? '#ff6a4a' : type === 'slam' ? '#ffb060' : '#e8f0ff', type === 'slam' ? 60 : 34);
       audio.play(type);
       break;
     }
     case 'broke': hud.toast(msg.broke, [data]); audio.play('broke'); break;
-    case 'fightStart': audio.play('shove'); break;
+    case 'fightStart': audio.play('shove'); lastFoe = foe(game.state); break;
+    case 'turf': hud.toast(`${msg.turf} ${T().faction[data]}`); break;
     case 'fightEnd':
       if (data === 'escaped' || data === 'knockedOut') hud.toast(msg[data]);
       save();
@@ -159,6 +175,11 @@ function nearby() {
   const { player, lift, mate } = game.state;
   const here = inCell(game.state);
   const toMate = mate && here ? Math.hypot(player.x - mate.x, player.y - mate.y) : Infinity;
+  const people = peopleHere(game.state);
+  const pressing = people.find((p) => p.demand > 0 || p.offer || game.state.fight?.npc === p.id);
+  if (pressing) return { kind: 'person', id: pressing.id };
+  const closest = people.find((p) => Math.hypot(player.x - p.x, player.y - p.y) < 112);
+  if (closest) return { kind: 'person', id: closest.id };
   // A demand, an open offer or a fight stays on screen wherever you are.
   if (here && alive(mate) && (mate.demand > 0 || mate.offer || game.state.fight)) return { kind: 'mate' };
   if (here && lift.phase === 'docked' && player.y < 500 && player.x > 580 && player.x < 1020) {
@@ -193,6 +214,19 @@ function actionsFor(target) {
       actions: list.map((a) => ({ label: t.action[a], run: () => game.social(a, hud.selected) })),
     };
   }
+  if (target.kind === 'person') {
+    const p = personById(game.state, target.id);
+    const list = p ? personActions(game.state, p) : [];
+    if (!list.length) return null;
+    return {
+      key: `p${p.id}${list.join()}${settings.lang}`,
+      at: { x: p.x, y: p.y + (p.state === 'dead' ? 50 : 16) },
+      below: true,
+      keys: !game.state.fight,
+      parley: !!game.state.fight,
+      actions: list.map((a) => ({ label: t.action[a], run: () => game.deal(p.id, a, hud.selected) })),
+    };
+  }
   if (target.kind === 'cargo') {
     const item = game.state.lift.cargo[target.slot];
     if (!item) return null;
@@ -222,6 +256,10 @@ renderer.labelFor = (hover) => {
   if (hover.kind === 'mate') {
     const m = game.state.mate;
     return `${m.character.name}, ${m.character.age}`;
+  }
+  if (hover.kind === 'person') {
+    const p = personById(game.state, hover.id);
+    return p && `${p.character.name} · ${T().faction[p.faction]} (${T().standing[standing(game.state, p.faction)]})`;
   }
   if (hover.kind === 'cargo') {
     const item = game.state.lift.cargo[hover.slot];
@@ -264,7 +302,7 @@ const input = new Input(canvasEl, {
     const hit = renderer.pick(game.state, p);
     if (game.state.fight) {
       // Click them to strike; click the floor to move.
-      return hit?.kind === 'mate' ? game.fightMove('light') : game.goToInFight(p);
+      return hit?.kind === 'mate' || hit?.kind === 'person' ? game.fightMove('light') : game.goToInFight(p);
     }
     if (hit?.kind === 'cargo') return game.interact('lift', hit.slot);
     if (hit?.kind === 'mate') {
@@ -272,6 +310,7 @@ const input = new Input(canvasEl, {
       // Walking up reveals the choices; the dead can only be searched.
       return alive(m) ? game.goTo(game.besideMate()) : game.goTo({ x: m.x - 80, y: m.y });
     }
+    if (hit?.kind === 'person') return game.goTo(game.beside(personById(game.state, hit.id)));
     if (hit?.kind === 'object') {
       const o = roomOf(game.state).objects[hit.id];
       const list = actionsOf(game.state, hit.id);
@@ -330,9 +369,10 @@ function frame(now) {
   const prompt = paused ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  if (mate && inCell(state)) hud.bubble(renderer.toScreen(mate.x, mate.y - (mate.state === 'idle' ? 270 : 130)));
-  if (!inCell(state)) hud.bubble({ x: -999, y: -999 });
-  hud.offer(paused || !inCell(state) ? null : mate?.offer);
+  const talker = speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) ? mate : null;
+  if (talker) hud.bubble(renderer.toScreen(talker.x, talker.y - (talker.state === 'idle' ? 270 : 130)));
+  if (!talker) hud.bubble({ x: -999, y: -999 });
+  hud.offer(paused ? null : inCell(state) ? mate?.offer : peopleHere(state).find((p) => p.offer)?.offer);
   audio.setMood(mood());
   audio.update(dt, { moving: !paused && state.player.moving, running: state.player.running, wet: inCell(state) ? Math.hypot(state.player.x - 1085, state.player.y - 540) < 70 : roomOf(state).variant === 'flooded' });
   requestAnimationFrame(frame);

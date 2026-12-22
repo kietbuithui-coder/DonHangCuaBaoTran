@@ -320,7 +320,7 @@ export function tickCellmate(game, seconds, hours) {
     game.emit('mateDied');
     return;
   }
-  if (s.fight) return; // combat.js drives them while fighting
+  if (s.fight && !s.fight.npc) return; // combat.js drives them while fighting
   if (m.state === 'yield') {
     m.yieldFor -= seconds;
     if (m.yieldFor <= 0 || s.sleeping) m.state = 'idle';

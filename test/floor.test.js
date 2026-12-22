@@ -1,3 +1,4 @@
+import { peopleOn } from '../src/systems/factions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
@@ -34,6 +35,7 @@ function setup(seed = 'floor', options = {}) {
 }
 const go = (game, to) => {
   const s = game.state;
+  for (const p of peopleOn(s)) Object.assign(p, { paidDay: 1e9, demand: 0 }); // tolls are covered in faction.test.js
   const id = find(s, (o) => o.to === to);
   assert.ok(id, `no door to ${to} in ${s.room} at ${s.player.x},${s.player.y} stamina ${s.body.stamina} lift ${s.lift.phase}`);
   if (actionsOf(s, id)[0] === 'pry') act(game, (o) => o.to === to, 'pry');

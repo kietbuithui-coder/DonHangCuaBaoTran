@@ -30,24 +30,27 @@ chain; a fourth puzzle; steam and shock traps; daily floor events; map; people w
 Saved with migration.
 
 ## Next
-- **Phase 7 (basic, done):** endless mode. Still open: polish.
+- **Phase 7 (basic, done):** endless mode, polish.
+- Since then (basic): errands, faction membership, a cellmate who comes out with you, riot days, fifteen happenings,
+  a board of best runs, a visible cell search, a random-play crash test.
+- Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
 - The inspector walks the cell after you answer, but what he finds is decided by odds, not by where he walks. Fifteen one-off happenings and one three-part story; they repeat in a long run.
-- Endless mode has no events of its own and no leaderboard beyond the best day count.
+- Endless mode has no events of its own; the record board lives only in this browser.
 - Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Faction people never take from your chest; NPCs still do not deal with each other.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
-- No riot or event rooms.
-- Faction people do not deal with each other. Errands are fetch-and-carry only, one at a time; there is no joining a faction.
+- Riots change behaviour and leave things lying about; there are no special event rooms.
+- Faction people do not deal with each other. Errands are fetch-and-carry only, one at a time; membership has no missions or ranks of its own.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
 - A cellmate who follows you out does not loot, carry or talk out there, and has no pathfinding.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
-- Meta progression stores only run count and best day count.
+- Meta progression stores only run count, endings seen and the five longest runs.
 - Fights are one against one.
 - Fleeing a cellmate means keeping your distance inside the cell.
 - Fight tuning comes from simulated players only; it has not been felt by a human.

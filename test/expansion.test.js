@@ -113,6 +113,8 @@ test('people catch you stealing: a warning, then trouble', () => {
   use(game, (o) => o.kind === 'lockers', 'search', 4);
   assert.equal(p.thefts, 1);
   assert.equal(s.fight, null);
+  const table = Object.entries(roomOf(s).objects).find(([, o]) => o.kind === 'table')[0];
+  s.loot[`${s.floor}:${s.room}:${table}`] = ['bread']; // something there to be caught taking
   use(game, (o) => o.kind === 'table', 'search', 8);
   assert.ok(events.some((e) => e.type === 'say' && e.data.key === 'thief'));
   assert.equal(s.fight?.npc, p.id);

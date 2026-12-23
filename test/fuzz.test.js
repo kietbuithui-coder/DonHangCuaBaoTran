@@ -5,7 +5,7 @@ import { createRun, Game } from '../src/systems/game.js';
 import { actionsOf, roomOf, inCell } from '../src/systems/floorgen.js';
 import { socialActions } from '../src/systems/social.js';
 import { peopleHere, personActions } from '../src/systems/factions.js';
-import { encounterChoices, inspectionChoices } from '../src/systems/schemes.js';
+import { inspectionChoices } from '../src/systems/schemes.js';
 import { totalWeight, addItem } from '../src/systems/inventory.js';
 import { INVENTORY } from '../src/data/config.js';
 import { createRng } from '../src/core/rng.js';
@@ -26,12 +26,7 @@ function monkey(seed, floor, steps) {
     Object.assign(s.body, { health: 100, hunger: 80, thirst: 80 });
     if (step % 200 === 0) for (const id of ['saw', 'wedge', 'rope', 'laced', 'stew', 'cloth', 'tin', 'wire']) addItem(s.inventory, id);
     if (s.dead || s.ended) break;
-    if (s.inspection && inCell(s) && rng() < 0.2) game.resolveInspection(rng.pick(inspectionChoices(s)));
-    else if (s.encounter && rng() < 0.5) {
-      const open = encounterChoices(s).filter((c) => c.open);
-      if (open.length) game.resolveEncounter(rng.pick(open).id);
-      else s.encounter = null;
-    } else {
+    if (s.inspection && inCell(s) && rng() < 0.2) game.resolveInspection(rng.pick(inspectionChoices(s))); else {
       const roll = rng();
       const person = peopleHere(s)[0];
       const things = Object.keys(roomOf(s).objects).filter((id) => actionsOf(s, id).length);

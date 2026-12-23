@@ -145,10 +145,7 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 #panel .spot .slot i { position: absolute; right: 2px; bottom: 0; font: 700 11px system-ui; }
 #panel .choices { display: grid; gap: 6px; }
 #clock .endless { display: block; }
-#goal { font-size: 13px; color: var(--lamp); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; text-align: center; max-width: 92vw; }
 #job { font-size: 12px; color: var(--text); background: var(--panel); border: 1px dashed var(--line); border-radius: 8px; padding: 3px 10px; text-align: center; max-width: 92vw; }
-#panel .help dt { color: var(--lamp); font-weight: 700; font-size: 13px; }
-#panel .help dd { color: var(--text); font-size: 14px; margin-bottom: 6px; }
 #panel h2 { font-size: 14px; color: var(--lamp); margin-top: 8px; }
 #panel .board { padding-left: 20px; font-size: 13px; color: var(--muted); }
 
@@ -169,7 +166,6 @@ button, input, select { touch-action: manipulation; }
 @media (pointer: coarse) { #prompts button, #card button, #panel button { min-height: 44px; } }
 @media (max-width: 640px) {
   #pad { bottom: calc(var(--bottom, 190px) + 18px); zoom: 1; }
-  #goal { font-size: 11px; }
   /* The clock takes its own line, the round buttons sit under it. */
   #top { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 130px); gap: 5px; }
   #clock { flex-basis: 100%; max-width: none; }
@@ -198,7 +194,7 @@ button, input, select { touch-action: manipulation; }
   .slot img { width: 34px; height: 34px; }
   .slot .name, #weight { display: none; }
   .slot .dur { bottom: 3px; }
-  #goal, #job { font-size: 11px; padding: 2px 8px; }
+  #job { font-size: 11px; padding: 2px 8px; }
   #pad { left: max(8px, env(safe-area-inset-left)); transform: none; bottom: calc(var(--bottom, 60px) + 8px); grid-template-columns: repeat(3, calc(58px * var(--pad, 1))); gap: 5px; }
   #pad button { height: calc(44px * var(--pad, 1)); }
   #toast { top: 8px; }
@@ -209,3 +205,10 @@ button, input, select { touch-action: manipulation; }
 }
 /* A speaker near the edge still gets a line wide enough to read. */
 #bubble { width: max-content; }
+
+/* What goes through your head. */
+#thought { position: fixed; transform: translate(-50%, -100%); width: max-content; max-width: min(300px, 90vw); background: rgba(16, 28, 32, .82); color: #dfe6da; border: 1px dashed #8a8c70; border-radius: 18px; padding: 6px 14px; text-align: center; font: italic 16px/1.35 Georgia, serif; pointer-events: none; opacity: 0; transition: opacity .6s; }
+#thought.on { opacity: 1; }
+/* The sheet on the wall. */
+#panel .rules { padding-left: 22px; font: 14px/1.45 Georgia, serif; }
+#panel .chalk { border-top: 1px dashed var(--line); padding-top: 8px; color: var(--lamp); }

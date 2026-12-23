@@ -146,6 +146,21 @@ export function floorPlan(seed, floor, size) {
   return cache.get(key);
 }
 
+// The one area of the day, the same for everyone on the floor. Posted on the wall and lit over the door.
+export const AREAS = ['common', 'storage', 'washroom', 'medical', 'workshop'];
+export const allowedArea = (s) => {
+  const rooms = floorPlan(s.seed, s.floor, s.size);
+  return createRng(s.seed, 'area', s.floor, s.clock.day).pick(AREAS.filter((id) => rooms[id]));
+};
+
+// The corridor, today's area and whatever rooms you must cross to get there.
+export function isAllowed(s, room) {
+  if (room === 'cell' || room === 'corridor') return true;
+  const rooms = floorPlan(s.seed, s.floor, s.size);
+  for (let at = allowedArea(s); rooms[at]; at = rooms[at].objects.door0.to) if (at === room) return true;
+  return false;
+}
+
 export const roomOf = (s) => (!s.room || s.room === 'cell' ? CELL_ROOM : floorPlan(s.seed, s.floor, s.size)[s.room]);
 export const inCell = (s) => !s.room || s.room === 'cell';
 export const objectKey = (s, id) => `${s.floor}:${s.room}:${id}`;
@@ -164,8 +179,9 @@ export const ladderBarred = (s, id) => depthOf(s.floor, s.size) > GRATE_DEPTH &&
 
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
+  if (o.when) return s.happening?.id === o.when ? o.actions : [];
   if (inCell(s) && id === 'chain') return chainActions(s);
-  if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock', 'listen'];
+  if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock'];
   if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.
@@ -174,6 +190,8 @@ export const actionsOf = (s, id) => {
   if (o.kind === 'hatch' && s.floor >= s.size) return s.endless ? [] : ['delve'];
   return o.actions;
 };
+
+export const LOOT_LEFT = 0.5;
 
 // What is inside a container. Rolled the same way every time until it is first opened.
 export function lootOf(s, id) {
@@ -189,6 +207,10 @@ export function lootOf(s, id) {
   if (room.variant === 'ransacked') n -= 1;
   if (depth > 55 && rng.chance(depth > 85 ? 0.5 : 0.25)) n -= 1;
   const found = Array.from({ length: Math.max(0, n) }, () => rng.weighted(def.table));
+  // Others have been through before you: about half of it is already gone.
+  const left = createRng(s.seed, 'picked', s.floor, s.room, id);
+  const kept = found.filter((_, i) => (i === 0 && def.action === 'fill') || left.chance(LOOT_LEFT));
+  found.splice(0, found.length, ...kept);
   const lack = famine(depth);
   return lack ? found.filter((id) => !isFood(id) || !rng.chance(0.85 * lack)) : found;
 }

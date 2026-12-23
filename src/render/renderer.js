@@ -11,12 +11,14 @@ import { equippedWeapon } from '../systems/inventory.js';
 import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
+import { drawHappening, drawSignal, drawRiot } from './happenings.js';
+import { smoking } from '../systems/warden.js';
 import { alive } from '../systems/cellmate.js';
 import { groundHere } from '../systems/game.js';
 import { peopleHere, holderOf } from '../systems/factions.js';
 import { FACTIONS } from '../data/factions.js';
 import { escort } from '../systems/companion.js';
-import { isDark, hazardState, roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
+import { isDark, hazardState, roomOf, inCell, isLocked, objectKey, actionsOf, eventOn, allowedArea } from '../systems/floorgen.js';
 import { drawDoor, drawProp, drawDecor, drawWater, drawFumes, drawMark, drawHazard } from './props.js';
 
 // Which stance a fighter is in this instant.
@@ -137,6 +139,33 @@ export class Renderer {
     return [at.y, () => drawCharacter(ctx, at.x, at.y, who, { pose: at.moving ? 'walk' : 'idle', face: at.moving ? 'left' : 'down', t, weak: 0, scale: 1.02 + ((at.y - 430) / 470) * 0.2, weapon: 'pipe' })];
   }
 
+  // The guard who walks you: cap on, pipe in hand, and now and then a cigarette with his back to you.
+  warden(ctx, state, t) {
+    const w = state.warden;
+    const resting = smoking(state);
+    const look = (this.guard ??= {});
+    const who = (look[`${state.seed}:${state.floor}`] ??= { ...createCharacter(`${state.seed}:${state.floor}:warden`), shirt: '#3f4a33', pants: '#20241c', height: 1.08, build: 1.2 });
+    const scale = 1.02 + ((w.y - 430) / 470) * 0.2;
+    const fighting = state.fight && state.fight.time > 5;
+    drawCharacter(ctx, w.x, w.y, who, { pose: w.moving ? 'walk' : fighting || w.armed ? 'windup' : 'idle', face: w.face, t, weak: 0, scale, weapon: 'pipe' });
+    const top = w.y - 212 * scale;
+    rrect(ctx, w.x - 26, top - 4, 52, 16, 7, '#252b1e', '#10171a', 3);
+    rrect(ctx, w.x - 6 + (w.face === 'right' ? 16 : -16), top + 8, 24, 6, 3, '#10171a');
+    ellipse(ctx, w.x, top + 3, 5, 5, '#d5b84a');
+    if (resting) {
+      const mouth = w.x + (w.face === 'right' ? 22 : -22);
+      ellipse(ctx, mouth, top + 40, 4, 4, '#ff9a3c');
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.6 + i / 3) % 1;
+        ellipse(ctx, mouth + Math.sin(k * 6 + i) * 9, top + 34 - k * 70, 6 + k * 12, 6 + k * 12, `rgba(210,214,200,${0.55 * (1 - k)})`);
+      }
+    } else if (w.armed || fighting) {
+      glow(ctx, w.x, top - 34, 30, '255,90,60', 0.9);
+      rrect(ctx, w.x - 4, top - 50, 8, 22, 3, '#ff6a50', '#10171a', 2);
+      ellipse(ctx, w.x, top - 20, 5, 5, '#ff6a50', '#10171a', 2);
+    }
+  }
+
   draw(state, dt, settings) {
     this.t += dt;
     const t = this.t;
@@ -182,14 +211,14 @@ export class Renderer {
     if (here) {
       const hoursLeft = hoursUntilLift(lift, state.clock);
       room.drawOpeningFrame(ctx, t, lift, lift.phase === 'away' && hoursLeft <= TIME.liftWarningHours, hoursLeft);
-      room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, hintSeen: state.hintIndex > 0 });
+      room.drawWallProps(ctx, t, { lockerEmpty: !state.stashes.locker.length, drip: state.drip, dripMax: DRIP_HOURS * 2, rulesRead: state.rulesRead });
       room.drawVent(ctx, !state.stashes.vent.length);
       const at = (id) => this.hover?.kind === 'object' && this.hover.id === id;
       room.drawRatRun(ctx, trapsHere(state).length, trapsHere(state).filter((t) => trapReady(state, t)).length, at('ratrun'));
       room.drawHideout(ctx, at('hideout'));
     } else {
       for (const [id, o] of props) {
-        if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id) });
+        if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id), today: o.to === allowedArea(state) });
         else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
       }
     }
@@ -198,13 +227,19 @@ export class Renderer {
       drawMark(ctx, 485, 290, holder, FACTIONS[holder].color);
       drawMark(ctx, 1110, 290, holder, FACTIONS[holder].color);
     }
-    const lamp = isDark(state) ? 0.04 : this.lampLevel(state);
+    const event = eventOn(state);
+    if (here) {
+      drawSignal(ctx, 1300, 128, event, t);
+    } else drawSignal(ctx, 800, 150, event, t);
+    const lamp = isDark(state) ? 0.04 : here && event === 'blackout' ? 0.08 : this.lampLevel(state);
     room.drawLamp(ctx, lamp);
     if (place.variant === 'flooded') drawWater(ctx, t);
 
     const action = state.action;
     const weak = weakness(body);
     const depthScale = 1.02 + ((player.y - 430) / 470) * 0.2;
+    if (!here && event === 'riot') drawRiot(ctx, t);
+    if (here && state.happening) drawHappening(ctx, state.happening.id, place.objects[state.happening.id], t, state, hot(state.happening.id));
     const person = () => {
       if (state.sleeping && here) return;
       if (action?.type === 'faint' || state.dead || state.sleeping) {
@@ -301,6 +336,7 @@ export class Renderer {
       ...litter,
       ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
       ...(escort(state) ? [[m.y, actor(m, false)]] : []),
+      ...(state.warden?.room === state.room ? [[state.warden.y, () => this.warden(ctx, state, t)]] : []),
     ] : [
       [690, () => room.drawCot(ctx, sleeper)],
       [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],

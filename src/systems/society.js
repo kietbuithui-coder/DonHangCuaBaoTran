@@ -37,7 +37,6 @@ export function maybeBrawl(game, chance = BRAWL_CHANCE[eventOn(game.state)] ?? 0
   host.face = spot.x < host.x ? 'left' : 'right';
   raider.face = spot.x < host.x ? 'right' : 'left';
   speak(game, raider, 'brawl');
-  game.emit('message', 'brawl');
   return true;
 }
 

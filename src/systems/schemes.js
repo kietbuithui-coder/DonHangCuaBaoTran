@@ -4,7 +4,6 @@ import { CELL_ROOM } from '../data/room.js';
 import { createRng } from '../core/rng.js';
 import { ITEMS, isFood } from '../data/items.js';
 import { RECIPES, CRAFT_HOURS, HIDES, TRAPS, INSPECT } from '../data/recipes.js';
-import { ENCOUNTERS, THREAD } from '../data/encounters.js';
 import { addItem, removeAt, canAdd } from './inventory.js';
 import { depthOf, inCell, objectKey, actionsOf } from './floorgen.js';
 import { alive } from './cellmate.js';
@@ -396,57 +395,10 @@ export function resolveInspection(game, choice) {
   return { outcome, taken };
 }
 
-// --- Strange things ------------------------------------------------------------
-
-export function encounterChoices(s) {
-  if (!s.encounter) return [];
-  return Object.entries(ENCOUNTERS[s.encounter]).filter(([, c]) => !c.mate || alive(s.mate)).map(([id, c]) => {
-    const open = c.cost === 'food' ? s.inventory.some((i) => i && isFood(i.id))
-      : typeof c.cost === 'string' ? find(s.inventory, c.cost) >= 0
-      : !c.cost || s.body.stamina >= c.cost;
-    return { id, cost: c.cost, open };
-  });
-}
-
-export function resolveEncounter(game, choice) {
-  const s = game.state;
-  if (!encounterChoices(s).some((c) => c.id === choice && c.open)) return null;
-  const { cost, outcomes } = ENCOUNTERS[s.encounter][choice];
-  if (cost === 'food') removeAt(s.inventory, s.inventory.findIndex((i) => i && isFood(i.id)));
-  else if (typeof cost === 'string') removeAt(s.inventory, find(s.inventory, cost));
-  else if (cost) s.body.stamina -= cost;
-  let at = createRng(s.seed, 'encounter', s.floor, s.clock.day, choice)() * outcomes.reduce((n, o) => n + o[0], 0);
-  const [, key, fx] = outcomes.find((o) => (at -= o[0]) < 0) ?? outcomes.at(-1);
-  const got = [];
-  for (const id of fx.give ?? []) {
-    if (addItem(s.inventory, id)) got.push(id);
-    else dropAtFeet(s, id);
-  }
-  if (fx.health) s.body.health = Math.max(1, s.body.health + fx.health);
-  if (fx.sick) s.body.sick = Math.min(36, s.body.sick + fx.sick);
-  if (fx.bleed) s.body.injuries.bleed = Math.max(s.body.injuries.bleed, fx.bleed);
-  if (fx.suspicion) s.suspicion = Math.max(0, Math.min(1, s.suspicion + fx.suspicion));
-  if (fx.rep) adjustRep(s, ...fx.rep);
-  if (fx.trust) s.mate.trust = Math.max(0, Math.min(100, s.mate.trust + fx.trust));
-  if (fx.thread) {
-    s.thread += 1;
-    s.threadDay = s.clock.day;
-  }
-  if (fx.pins) {
-    for (const target of ['door']) s.pins[`${s.floor}:${s.room}:${target}`] = { day: s.clock.day, set: [pinOrder(s, target)[0]] };
-  }
-  s.encounter = null;
-  return { key, got, tip: fx.tip ? nextInspection(s) : null };
-}
-
-function dropAtFeet(s, id) {
-  (s.ground[`${s.floor}:${s.room}`] ??= []).push({ id, qty: 1, fresh: ITEMS[id].spoilHours ? 1 : null, x: s.player.x, y: s.player.y });
-}
-
-// Called as time passes: knocks on the door, and whatever else turns up.
+// Called as time passes: the key in the door on inspection days.
 export function tickSchemes(game) {
   const s = game.state;
-  if (!inCell(s) || s.fight || s.dead || s.inspection || s.encounter) return;
+  if (!inCell(s) || s.fight || s.dead || s.inspection) return;
   const { day, hour } = s.clock;
   if (inspectionDay(s) && s.inspected < day && hour >= INSPECT.hour && hour < 22) {
     s.inspection = true;
@@ -455,15 +407,4 @@ export function tickSchemes(game) {
     game.cancelPath();
     return game.emit('inspection');
   }
-  if (day < 2 || s.encounterDay >= day || s.sleeping) return;
-  const rng = createRng(s.seed, 'strange', s.floor, day);
-  if (hour < 8 + rng() * 12) return;
-  s.encounterDay = day;
-  if (!rng.chance(0.55)) return;
-  // What the last prisoner left behind comes a piece at a time.
-  const next = THREAD[s.thread];
-  const loose = Object.keys(ENCOUNTERS).filter((id) => !THREAD.includes(id) && (alive(s.mate) || !Object.values(ENCOUNTERS[id]).every((c) => c.mate)));
-  s.encounter = next && day - s.threadDay >= 2 && rng.chance(0.4) ? next : rng.pick(loose);
-  game.cancelPath();
-  game.emit('encounter');
 }

@@ -4,7 +4,7 @@ import { createSaveStore } from './core/save.js';
 import { Input } from './core/input.js';
 import { STRINGS } from './data/strings.js';
 import { liftSlotPos } from './data/room.js';
-import { roomOf, inCell, actionsOf, doorsOpen, floorPlan } from './systems/floorgen.js';
+import { roomOf, inCell, actionsOf, doorsOpen, floorPlan, allowedArea } from './systems/floorgen.js';
 import { Renderer } from './render/renderer.js';
 import { Audio } from './audio/audio.js';
 import { Hud } from './ui/hud.js';
@@ -17,12 +17,11 @@ import { alive } from './systems/cellmate.js';
 import { endingsAt } from './systems/story.js';
 import { createCharacter } from './systems/character.js';
 import { RECIPES, INSPECT } from './data/recipes.js';
-import { ENCOUNTER_TEXT } from './data/encounters.js';
-import { lockState, countOf, canCraft, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
+import { lockState, countOf, canCraft, hidesHere, findChance, nextInspection, inspectionChoices, bribePrice } from './systems/schemes.js';
 import { addRecord } from './systems/records.js';
 import { escort } from './systems/companion.js';
 import { fit, canFullscreen, toggleFullscreen, watchBottom } from './ui/screen.js';
-import { nextGoal } from './systems/guide.js';
+import { nextThought } from './systems/thoughts.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
 
@@ -35,7 +34,9 @@ const renderer = new Renderer(canvasEl);
 const T = () => STRINGS[settings.lang] ?? STRINGS.vi;
 
 let game;
-let speaker = null; // faction member who spoke last, if any
+let speaker = null; // faction member or guard who spoke last, if any
+const mind = {}; // when you last thought of what
+let clockNow = 0;
 let lastFoe = null;
 let saveClock = 0;
 
@@ -78,7 +79,7 @@ function onEvent(type, data) {
     case 'moved': audio.play('stash'); save(); break;
     case 'chestOpen': hud.chestOpen = true; hud.selected = null; audio.play('door'); break;
     case 'burn': hud.toast(msg[`burn_${data}`]); audio.play('slam'); break;
-    case 'floorEvent': hud.toast(msg[data]); audio.play('bell'); break;
+    case 'floorEvent': if (data !== 'truce') audio.play('bell'); break;
     case 'taken': audio.play('pickup'); break;
     case 'puzzle': showPuzzle(data); break;
     case 'note':
@@ -123,14 +124,11 @@ function onEvent(type, data) {
       audio.play('gas');
       save();
       break;
-    case 'encounter': audio.play('knock'); save(); break;
-    case 'newDay': {
-      const day = nextInspection(game.state);
+    case 'happening': audio.play(data === 'rats' || data === 'leak' ? 'slip' : 'knock'); save(); break;
+    case 'warden': speaker = 'warden'; hud.bubble(null, T().warden[data]); audio.play(data === 'weapon' ? 'deny' : 'voice'); save(); break;
+    case 'newDay':
       if (game.state.endless && data === game.state.moveDay - 1) hud.toast(msg.moveSoon);
-      if (day === data) hud.toast(msg.inspectDay);
-      else if (day === data + 1) hud.toast(msg.inspectTomorrow);
       break;
-    }
     case 'unlocked': hud.toast(msg.unlocked); audio.play('door'); save(); break;
     case 'shock': hud.toast(msg.shock); audio.play('slam'); save(); break;
     case 'say': {
@@ -184,19 +182,14 @@ function onEvent(type, data) {
       break;
     case 'mateDied': case 'mateCollapsed': hud.toast(msg[type]); audio.play('drop'); break;
     case 'newcomer': hud.toast(msg.newcomer); audio.play('door'); break;
-    case 'actionStart': if (data !== 'grab' && data !== 'faint' && data !== 'listen') audio.play(data); break;
+    case 'actionStart': if (data !== 'grab' && data !== 'faint') audio.play(data); break;
     case 'consumed': save(); break;
     case 'bell': hud.toast(msg.bell); audio.play('bell'); break;
     case 'liftArriving': case 'liftDocked': case 'liftLeaving': audio.play(type); break;
-    case 'hint': hud.say(T().hints[data]); audio.play('ui'); break;
-    case 'listen': {
-      audio.play('door');
-      audio.play('voice');
-      hud.say(T().voices[data.line]);
-      // Time to the next cage, told through the sound you hear.
-      if (data.hours > 0) hud.toast(`${T().object.lift}: ~${Math.ceil(data.hours)}h`);
+    case 'rules':
+      audio.play('ui');
+      menus.openRules({ T: T(), area: T().room[allowedArea(game.state)], search: nextInspection(game.state), onClose: menus.closeMenu });
       break;
-    }
     case 'death':
       if (game.state.endless) meta.bestEndless = Math.max(meta.bestEndless ?? 0, data.days);
       else meta.bestDays = Math.max(meta.bestDays, data.days);
@@ -216,6 +209,8 @@ function start(state) {
   game.on(onEvent);
   hud.reset();
   menus.closeMenu();
+  mind.born = mind.last = mind.seen = undefined;
+  speaker = null;
   if (state.dead) menus.openDeath({ T: T(), state, meta, onNewRun: newRun });
 }
 
@@ -226,7 +221,7 @@ function newRun(options) {
 }
 
 // Something is waiting for an answer, so no other menu may take its place.
-const asked = () => !!(game.state.encounter || (game.state.inspection && game.state.inspectionT >= INSPECT.arrives));
+const asked = () => !!(game.state.inspection && game.state.inspectionT >= INSPECT.arrives);
 
 function toggleSettings() {
   if (game.state.dead || game.state.ended) return;
@@ -247,18 +242,6 @@ function toggleSettings() {
     },
     onNewRun: newRun,
     onResume: menus.closeMenu,
-    onHelp: showHelp,
-  });
-}
-
-function showHelp() {
-  menus.openHelp({
-    T: T(),
-    onClose: () => {
-      settings.seenHelp = true;
-      store.saveSettings(settings);
-      menus.closeMenu();
-    },
   });
 }
 
@@ -322,7 +305,7 @@ function toggleCraft() {
   show();
 }
 
-// Someone at the door, or something that wants an answer: it stays until you give one.
+// The man with the keys waits for an answer.
 function showPending() {
   const s = game.state;
   if (s.dead || s.ended || menus.isOpen()) return;
@@ -340,18 +323,7 @@ function showPending() {
         menus.openResult({ T: t, title: t.inspect.title, text: t.inspect.result[r.outcome], label: t.inspect.lost, items: r.taken, onClose: menus.closeMenu });
       },
     });
-  } else if (s.encounter) {
-    const text = ENCOUNTER_TEXT[settings.lang] ?? ENCOUNTER_TEXT.vi;
-    const id = s.encounter;
-    menus.openEncounter({
-      T: t, text: text[id], choices: encounterChoices(s),
-      onChoose: (choice) => {
-        const r = game.resolveEncounter(choice);
-        save();
-        const tip = r.tip ? ` ${t.encounter.tip(r.tip)}` : '';
-        menus.openResult({ T: t, title: text[id].title, text: text.result[r.key] + tip, label: t.encounter.got, items: r.got, onClose: menus.closeMenu });
-      },
-    });
+
   }
 }
 
@@ -583,12 +555,10 @@ function frame(now) {
   renderer.chestOpen = hud.chestOpen;
   renderer.draw(state, paused ? 0 : dt, settings);
   hud.update(state);
-  const goal = settings.guide && !paused && !hud.chestOpen && hud.selected === null ? nextGoal(state) : null;
-  const line = document.getElementById('goal');
-  line.hidden = !goal;
-  // Fingers have no J or Space to press.
-  const words = goal && T().goal[goal === 'fight' && touch.matches ? 'fightTouch' : goal];
-  if (goal && line.textContent !== words) line.textContent = words;
+  const thought = paused ? null : nextThought(state, mind, (clockNow += dt));
+  if (thought) hud.think(T().thoughts[thought]);
+  if (paused || state.dead) hud.think('');
+  else hud.think(undefined, renderer.toScreen(state.player.x, state.player.y - 262));
   showJob(paused);
   const fighting = !!state.fight && !paused;
   pad.hidden = !fighting;
@@ -601,7 +571,7 @@ function frame(now) {
   const prompt = paused || hud.chestOpen ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  const talker = speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
+  const talker = speaker === 'warden' ? (state.warden && { ...state.warden, state: 'idle' }) : speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
   if (talker) hud.bubble(renderer.toScreen(talker.x, talker.y - (talker.state === 'idle' ? 270 : 130)));
   if (!talker) hud.bubble({ x: -999, y: -999 });
   hud.offer(paused ? null : inCell(state) ? mate?.offer : peopleHere(state).find((p) => p.offer)?.offer);
@@ -626,7 +596,6 @@ document.addEventListener('visibilitychange', () => document.hidden && save());
 applySettings();
 const saved = store.loadRun();
 start(saved ?? createRun({ difficulty: settings.difficulty }));
-if (!settings.seenHelp && !game.state.dead) showHelp();
 requestAnimationFrame(frame);
 
 // Read-only handle for automated browser tests.

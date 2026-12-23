@@ -1,7 +1,7 @@
 // DOM HUD: four bars, clock, bag grid, one item card, contextual action buttons.
 import { ITEMS, isConsumable } from '../data/items.js';
 import { INVENTORY } from '../data/config.js';
-import { eventOn, inCell } from '../systems/floorgen.js';
+import { inCell } from '../systems/floorgen.js';
 import { totalWeight } from '../systems/inventory.js';
 import { staminaCap } from '../systems/survival.js';
 import { itemIcon } from '../render/items.js';
@@ -75,12 +75,11 @@ export class Hud {
     const h = Math.floor(clock.hour);
     const m = Math.floor((clock.hour - h) * 6) * 10;
     const time = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-    const event = eventOn(state);
     $('craft').setAttribute('aria-label', T.action.craft_menu);
     $('map').hidden = inCell(state);
     $('map').setAttribute('aria-label', T.action.map);
-    this.once('clock', `${event}${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
-      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>${state.endless ? `<span class="endless">${T.ui.endlessShort} · ${T.ui.movesIn(Math.max(0, state.moveDay - clock.day))}</span>` : ''}${event ? `<span class="event">${T.msg[event]}</span>` : ''}`;
+    this.once('clock', `${clock.day}${time}${state.floor}${state.room}${T.ui.day}`, () => {
+      $('clock').innerHTML = `<b>${time}</b><span>${T.ui.day} ${clock.day} · ${T.ui.floor} ${state.floor}${state.room && state.room !== 'cell' ? ` · ${T.room[state.room]}` : ''}</span>${state.endless ? `<span class="endless">${T.ui.endlessShort} · ${T.ui.movesIn(Math.max(0, state.moveDay - clock.day))}</span>` : ''}`;
       $('gear').setAttribute('aria-label', T.ui.settings);
     });
 
@@ -274,6 +273,28 @@ export class Hud {
       const side = (id, fresh) => `<figure><img alt="" src="${itemIcon(id, fresh)}"><figcaption>${fresh === 0 ? `${T.item[id]} (${T.spoiled})` : T.item[id]}</figcaption></figure>`;
       el.innerHTML = `${side(offer.give, null)}<span>⇄</span>${side(offer.take, offer.fresh)}`;
     });
+  }
+
+  // A thought hangs over your own head for a few seconds.
+  think(text, at) {
+    const el = $('thought');
+    if (text !== undefined) {
+      clearTimeout(this.thoughtTimer);
+      if (text) el.textContent = text;
+      el.classList.toggle('on', !!text);
+      if (text) this.thoughtTimer = setTimeout(() => el.classList.remove('on'), 4200);
+    }
+    if (!at) return;
+    const half = el.offsetWidth / 2 + 6;
+    el.style.left = `${Math.min(innerWidth - half, Math.max(half, at.x))}px`;
+    let top = at.y;
+    // Someone talking right there goes first: the thought sits above their words.
+    const spoken = $('bubble');
+    if (spoken.classList.contains('on')) {
+      const b = spoken.getBoundingClientRect();
+      if (b.left < at.x + half && b.right > at.x - half && b.top < top && b.bottom > top - el.offsetHeight) top = b.top - 6;
+    }
+    el.style.top = `${Math.max(el.offsetHeight + 6, top)}px`;
   }
 
   say(text) {

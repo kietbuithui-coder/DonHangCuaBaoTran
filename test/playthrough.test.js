@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
 import { roomOf, floorPlan, actionsOf, inCell, depthOf, GRATE_DEPTH } from '../src/systems/floorgen.js';
 import { lockState, pinOrder } from '../src/systems/schemes.js';
+import { smoking } from '../src/systems/warden.js';
 import { endingsAt } from '../src/systems/story.js';
 import { addItem } from '../src/systems/inventory.js';
 import { ENDING_IDS, TRUTH_NEEDS } from '../src/data/story.js';
@@ -16,6 +17,8 @@ function player(seed, floor, size = 100) {
   const where = () => `seed ${seed} floor ${s.floor}/${s.size} ${s.room} day ${s.clock.day}`;
 
   const care = () => {
+    s.unseen = 0;
+    while (!smoking(s) || !smoking({ ...s, time: s.time + 1 })) s.time += 0.5; // move only while the guard looks away
     Object.assign(s.body, { health: 100, hunger: 90, thirst: 90, stamina: 100, awake: 0 });
     for (const id of FACTION_IDS) s.factions[id].rep = 60;
     s.clock.hour = 14;

@@ -15,12 +15,19 @@ export const OBSTACLES = [
 
 // stand: where the character stands to use it. hit: clickable rectangle on screen.
 export const OBJECTS = {
+  // Only there while it is happening (see systems/happenings.js). First, so they are picked over what is behind.
+  hand: { when: 'hand', stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1262, y: 200, w: 80, h: 70 }, actions: ['offer'] },
+  parcel: { when: 'parcel', stand: { x: 1222, y: 484 }, face: 'right', hit: { x: 1240, y: 436, w: 90, h: 46 }, actions: ['openParcel'] },
+  bag: { when: 'bag', stand: { x: 1040, y: 470 }, face: 'up', hit: { x: 1008, y: 232, w: 56, h: 110 }, actions: ['swap'] },
+  rats: { when: 'rats', stand: { x: 770, y: 590 }, face: 'down', hit: { x: 660, y: 540, w: 220, h: 70 }, actions: ['catch'] },
+  leak: { when: 'leak', stand: { x: 885, y: 560 }, face: 'right', hit: { x: 905, y: 520, w: 100, h: 70 }, actions: ['collect'] },
+  brick: { when: 'brick', stand: { x: 1200, y: 470 }, face: 'up', hit: { x: 1186, y: 318, w: 46, h: 52 }, actions: ['takeBrick'] },
   bed: { stand: { x: 378, y: 610 }, face: 'left', hit: { x: 150, y: 470, w: 200, h: 235 }, actions: ['nap', 'sleep', 'tear', 'pull'] },
   locker: { stand: { x: 300, y: 470 }, face: 'up', hit: { x: 250, y: 175, w: 105, h: 265 }, actions: ['search'] },
-  scratches: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 190, w: 170, h: 150 }, actions: ['read'] },
+  rules: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 180, w: 170, h: 170 }, actions: ['read'] },
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },
   chain: { stand: { x: 590, y: 470 }, face: 'up', hit: { x: 572, y: 180, w: 48, h: 260 }, actions: ['examine'] },
-  door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['leave', 'listen'] },
+  door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['leave'] },
   stove: { stand: { x: 1265, y: 615 }, face: 'right', hit: { x: 1300, y: 510, w: 180, h: 145 }, actions: ['cook'] },
   bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },
   crate: { stand: { x: 480, y: 805 }, face: 'left', hit: { x: 290, y: 715, w: 150, h: 125 }, actions: ['search'] },

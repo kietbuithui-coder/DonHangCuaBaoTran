@@ -15,18 +15,17 @@ const size = (key, label, v) => `<label>${label}<input type="range" data-set="${
 const check = (key, label, v) => `<label>${label}<input type="checkbox" data-set="${key}" ${v ? 'checked' : ''}></label>`;
 const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
 
-export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume, onHelp }) {
+export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume }) {
   const u = T.ui;
   const story = STORY[settings.lang] ?? STORY.vi;
   const journal = [...state.notes].sort((a, b) => a - b).map((i) => `<p class="scrap">${i + 1}. ${story.fragments[i]}</p>`).join('');
   panel().innerHTML = `
     <h1>${u.settings}</h1>
-    <p>${story.ui.goal}</p>
     <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
     <p>${state.member ? `${u.member} ${T.faction[state.member]} · ${u.ranks[rankOf(state)]}${rankOf(state) < 2 ? ` (${state.deeds}/${RANK_AT[rankOf(state) + 1]})` : ''}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
-    ${check('guide', T.help.toggle, settings.guide)}${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
+    ${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
     ${size('buttonSize', u.buttonSize, settings.buttonSize)}
     ${canFullscreen() ? `<div class="row"><button type="button" id="panel-full">${u.fullscreen}</button></div>` : `<p>${u.addToHome}</p>`}
     <label>${u.language}<select data-set="lang">${option('vi', 'Tiếng Việt', settings.lang)}${option('en', 'English', settings.lang)}</select></label>
@@ -39,7 +38,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <label>${u.endless}<input id="new-endless" type="checkbox" ${state.endless ? 'checked' : ''}></label>
     <label>${u.difficulty}<select data-set="difficulty">${['gentle', 'standard', 'harsh'].map((d) => option(d, u[d], settings.difficulty)).join('')}</select></label>
     <p>${u.newWarn}</p>
-    <div class="row"><button type="button" id="help">${T.help.open}</button><button type="button" id="new-run">${u.newRun}</button><button type="button" id="resume">${u.resume}</button></div>`;
+    <div class="row"><button type="button" id="new-run">${u.newRun}</button><button type="button" id="resume">${u.resume}</button></div>`;
   overlay().hidden = false;
   for (const el of panel().querySelectorAll('[data-set]')) {
     el.addEventListener('input', () => {
@@ -51,7 +50,6 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value), endless: panel().querySelector('#new-endless').checked });
   });
   panel().querySelector('#panel-full')?.addEventListener('click', () => toggleFullscreen());
-  panel().querySelector('#help').addEventListener('click', onHelp);
   panel().querySelector('#resume').addEventListener('click', onResume);
   panel().querySelector('#resume').focus();
 }
@@ -165,11 +163,6 @@ function open(html, handlers) {
   for (const [selector, fn] of Object.entries(handlers)) for (const el of panel().querySelectorAll(selector)) el.addEventListener('click', () => fn(el.dataset));
 }
 
-export function openHelp({ T, onClose }) {
-  const u = T.help;
-  open(`<h1>${u.title}</h1><dl class="help">${u.lines.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="row"><button type="button" id="resume">${u.start}</button></div>`, { '#resume': onClose });
-}
-
 export function openLock({ T, lock, note, onPin, onClose }) {
   const u = T.lock;
   open(`<h1>${u.title}</h1><p>${u.help}</p>
@@ -203,17 +196,17 @@ export function openHides({ T, bag, hides, risk, next, selected, onSelect, onMov
   });
 }
 
-// A search and a strange happening cannot be dismissed: you have to answer.
+// A search cannot be dismissed: you have to answer.
 export function openInspection({ T, name, mood, price, choices, onChoose }) {
   const u = T.inspect;
   open(`<h1>${u.title}</h1><p class="scrap">${name}: “${u.greet[mood]}”</p><p>${u.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c}">${u[c]}${c === 'bribe' ? ` ${u.price(price)}` : ''}</button>`).join('')}</div>`,
     { '[data-choice]': (d) => onChoose(d.choice) });
 }
 
-export function openEncounter({ T, text, choices, onChoose }) {
-  const u = T.encounter;
-  open(`<h1>${text.title}</h1><p class="scrap">${text.text}</p><div class="choices">${choices.map((c) => `<button type="button" data-choice="${c.id}" ${c.open ? '' : 'disabled'}>${text[c.id]}${c.cost ? `<small>${u.cost[typeof c.cost === 'number' ? 'stamina' : c.cost] ?? u.costItem(T.item[c.cost])}</small>` : ''}</button>`).join('')}</div>`,
-    { '[data-choice]': (d) => onChoose(d.choice) });
+export function openRules({ T, area, search, onClose }) {
+  const u = T.rules;
+  open(`<h1>${u.title}</h1><ol class="rules">${u.lines.map((l) => `<li>${l}</li>`).join('')}</ol><p class="chalk">${u.today}: <b>${area}</b><br>${u.search(search)}</p><div class="row"><button type="button" id="leave">${u.close}</button></div>`,
+    { '#leave': onClose });
 }
 
 export function openResult({ T, title, text, label, items, onClose }) {

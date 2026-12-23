@@ -8,17 +8,26 @@ import { walkable, CELL_ROOM } from '../src/data/room.js';
 import { PRISON_SIZES } from '../src/data/floors.js';
 import { ITEMS } from '../src/data/items.js';
 import { PROPS } from '../src/data/rooms.js';
+import { smoking } from '../src/systems/warden.js';
 import { createSaveStore } from '../src/core/save.js';
 import { hashSeed } from '../src/core/rng.js';
 import { STRINGS } from '../src/data/strings.js';
 
+// Tests move while the guard looks away; he has tests of his own.
+const slip = (s) => {
+  while (!smoking(s) || !smoking({ ...s, time: s.time + 1 })) s.time += 0.5;
+};
 const run = (game, seconds) => {
-  for (let t = 0; t < seconds; t += 1 / 30) game.update(1 / 30);
+  for (let t = 0; t < seconds; t += 1 / 30) {
+    slip(game.state);
+    game.update(1 / 30);
+  }
 };
 const find = (s, pred) => Object.entries(roomOf(s).objects).find(([, o]) => pred(o))?.[0];
 const act = (game, pred, action, seconds = 8) => {
   const id = find(game.state, pred);
   assert.ok(id, `nothing to ${action} in ${game.state.room}`);
+  slip(game.state);
   game.interact(id, action);
   run(game, seconds);
 };
@@ -144,7 +153,7 @@ test('climbing the shaft gives a new cell; the old one is remembered', () => {
   assert.equal(s.floor, 31);
   assert.equal(s.room, 'technical');
   assert.equal(s.mate.generation, 1);
-  assert.equal(s.stashes.locker.length, 3);
+  assert.equal(s.stashes.locker.length, 2);
   assert.deepEqual(actionsOf(s, find(s, (o) => o.to === 'common')), ['enter']);
   s.body.stamina = 100;
   act(game, (o) => o.kind === 'ladder', 'climbUp', 14);

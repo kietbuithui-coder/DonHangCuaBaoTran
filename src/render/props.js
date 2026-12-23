@@ -47,7 +47,7 @@ const SIGNS = {
   technical(ctx) { poly(ctx, [[3, -16], [-11, 3], [-2, 3], [-4, 16], [11, -4], [2, -4]], '#e0bd58'); },
 };
 
-export function drawDoor(ctx, obj, { locked, hot }) {
+export function drawDoor(ctx, obj, { locked, hot, today }) {
   const { x, y, w, h } = obj.hit;
   const cx = x + w / 2;
   if (hot) glow(ctx, cx, y + h / 2, 160, '255,235,160', 0.2);
@@ -78,6 +78,11 @@ export function drawDoor(ctx, obj, { locked, hot }) {
   ctx.translate(cx, y - 17);
   SIGNS[obj.to]?.(ctx);
   ctx.restore();
+  // Today's area: a green lamp burns over the way in.
+  if (today) {
+    glow(ctx, cx, y - 52, 70, '120,220,130', 0.55);
+    ellipse(ctx, cx, y - 48, 10, 10, '#9be39a', PAL.ink, 3);
+  }
 }
 
 const PROP_ART = {

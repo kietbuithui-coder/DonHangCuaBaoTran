@@ -31,7 +31,7 @@ export const STORY = {
       swallowed: ['Bị nuốt', 'Bạn xuống tới nơi và chỉ thấy máy móc, bóng tối, cùng tiếng nhai đều đặn của nó.'],
     },
     locked: { chain: 'Cần dây thừng và đủ sức.', exodus: 'Cần dây thừng, và ít nhất hai phe coi bạn là bạn.', keeper: 'Phải trụ được bảy ngày không có lồng.', truth: 'Bạn chưa hiểu đủ để kể lại.', together: 'Không có ai đi cùng bạn.', shutdown: 'Bạn không biết phải tắt cái gì.', faithful: 'Giáo Phái Đáy chưa coi bạn là người nhà.' },
-    ui: { note: 'Mảnh ghi chép', journal: 'Sổ tay', goal: 'Mục tiêu: leo lên tầng 1, hoặc xuống tầng đáy.', close: 'Cất đi', topTitle: 'Cửa trên cùng', shaftTitle: 'Giếng lồng trống', bottomTitle: 'Đáy', warn: 'Chọn một đường là kết thúc lượt này.', back: 'Chưa', ending: 'Kết thúc', seen: 'Kết thúc đã thấy' },
+    ui: { note: 'Mảnh ghi chép', journal: 'Sổ tay', close: 'Cất đi', topTitle: 'Cửa trên cùng', shaftTitle: 'Giếng lồng trống', bottomTitle: 'Đáy', warn: 'Chọn một đường là kết thúc lượt này.', back: 'Chưa', ending: 'Kết thúc', seen: 'Kết thúc đã thấy' },
   },
   en: {
     fragments: [
@@ -59,6 +59,6 @@ export const STORY = {
       swallowed: ['Swallowed', 'You reach the bottom and find only machinery, dark, and the steady sound of it chewing.'],
     },
     locked: { chain: 'You need a rope and your strength.', exodus: 'You need a rope, and two factions on your side.', keeper: 'Last seven days without the cage first.', truth: 'You do not understand enough to tell it.', together: 'No one came with you.', shutdown: 'You do not know what to switch off.', faithful: 'The Deep Cult does not count you as kin.' },
-    ui: { note: 'Scrap of paper', journal: 'Journal', goal: 'Goal: climb to floor 1, or go down to the lowest floor.', close: 'Put it away', topTitle: 'The top door', shaftTitle: 'The empty shaft', bottomTitle: 'The bottom', warn: 'Choosing a way ends this run.', back: 'Not yet', ending: 'Ending', seen: 'Endings seen' },
+    ui: { note: 'Scrap of paper', journal: 'Journal', close: 'Put it away', topTitle: 'The top door', shaftTitle: 'The empty shaft', bottomTitle: 'The bottom', warn: 'Choosing a way ends this run.', back: 'Not yet', ending: 'Ending', seen: 'Endings seen' },
   },
 };

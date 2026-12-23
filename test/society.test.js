@@ -92,7 +92,7 @@ test('thieves take from an unwatched chest; a trap or a loyal cellmate stops the
 test('the new words exist in both languages and a brawl survives saving', () => {
   for (const lang of ['vi', 'en']) {
     for (const key of ['brawl', 'won', 'backed']) assert.ok(FACTION_LINES[lang].any[key]);
-    for (const key of ['brawl', 'promoted', 'raided', 'raidCaught']) assert.ok(STRINGS[lang].msg[key]);
+    for (const key of ['promoted', 'raided', 'raidCaught']) assert.ok(STRINGS[lang].msg[key]);
     assert.equal(STRINGS[lang].ui.ranks.length, 3);
     assert.ok(STRINGS[lang].action.back);
   }

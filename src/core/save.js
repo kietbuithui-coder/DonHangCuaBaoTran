@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -46,6 +46,12 @@ const MIGRATIONS = {
   11: (data) => (data.clock ? { job: null, spilled: {}, member: null, doleDay: 0, companion: false, sweep: null, chain: { cuts: 0, day: 0, broken: 0, wedged: 0 }, porter: [], ...data } : data),
   // Faction ranks, brawls and cell thieves.
   12: (data) => (data.clock ? { ...data, deeds: 0, brawls: {}, raid: null } : data),
+  // Text encounters gave way to things you can see; a guard walks you outside; the rules are on the wall.
+  13: (data) => {
+    if (!data.clock) return data;
+    const { encounter, encounterDay, hintIndex, ...rest } = data;
+    return { ...rest, happening: null, happeningDay: data.clock.day, warden: null, unseen: 0, rulesRead: false };
+  },
 };
 
 const memory = () => {
@@ -109,7 +115,7 @@ export function createSaveStore(storage) {
     loadMeta: () => decode(s.getItem(META)) ?? { runs: 0, bestDays: 0, discovered: [], endings: [] },
     saveMeta: (meta) => write(META, encode(meta)),
     loadSettings: () => ({
-      master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard', guide: true, seenHelp: false, buttonSize: 1,
+      master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard', buttonSize: 1,
       ...decode(s.getItem(SETTINGS)),
     }),
     saveSettings: (settings) => write(SETTINGS, encode(settings)),

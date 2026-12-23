@@ -242,7 +242,21 @@ export function drawOpeningFrame(ctx, t, lift, warning, hoursLeft) {
   }
 }
 
-export function drawWallProps(ctx, t, { lockerEmpty, drip, dripMax, hintSeen }) {
+// The prison rules, printed and pinned up, with today's area chalked underneath by someone.
+function drawRules(ctx, read) {
+  rrect(ctx, 392, 186, 156, 158, 4, '#4a3a2c');
+  rrect(ctx, 402, 196, 136, 138, 2, read ? '#cfc8a8' : '#e6dfbd', PAL.ink, 2);
+  ctx.fillStyle = '#7d241c';
+  rrect(ctx, 424, 204, 92, 11, 1, '#7d241c', null);
+  for (let i = 0; i < 8; i++) {
+    ellipse(ctx, 414, 228 + i * 12, 2.5, 2.5, '#35302a');
+    rrect(ctx, 422, 226 + i * 12, 104 - ((i * 37) % 34), 3, 1, '#4a453c', null);
+  }
+  ellipse(ctx, 516, 314, 15, 15, 'rgba(150,40,30,0.55)');
+  for (const x of [404, 536]) ellipse(ctx, x, 198, 4, 4, PAL.steelLight, PAL.ink, 1.5);
+}
+
+export function drawWallProps(ctx, t, { lockerEmpty, drip, dripMax, rulesRead }) {
   // Locker
   rrect(ctx, 252, 182, 100, 250, 5, PAL.steel);
   rrect(ctx, 260, 192, 84, 232, 3, lockerEmpty ? '#10191c' : '#51636a');
@@ -254,37 +268,7 @@ export function drawWallProps(ctx, t, { lockerEmpty, drip, dripMax, hintSeen }) 
     rrect(ctx, 326, 300, 8, 30, 3, '#b9a86a');
     ellipse(ctx, 300, 385, 16, 12, 'rgba(120,70,40,0.5)');
   }
-  // Scratched tally marks and a crude drawing of the cage
-  ctx.strokeStyle = hintSeen ? 'rgba(225,228,210,0.8)' : 'rgba(215,220,205,0.55)';
-  ctx.lineWidth = 2.6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  for (let g = 0; g < 4; g++) {
-    for (let i = 0; i < 4; i++) {
-      ctx.moveTo(398 + g * 38 + i * 6, 214);
-      ctx.lineTo(396 + g * 38 + i * 6, 244);
-    }
-    if (g < 3) {
-      ctx.moveTo(392 + g * 38, 238);
-      ctx.lineTo(422 + g * 38, 218);
-    }
-  }
-  ctx.rect(428, 268, 64, 38);
-  ctx.moveTo(460, 252);
-  ctx.lineTo(460, 268);
-  ctx.moveTo(452, 310);
-  ctx.lineTo(460, 328);
-  ctx.lineTo(468, 310);
-  ctx.moveTo(530, 312);
-  ctx.arc(520, 300, 9, 0, 7);
-  ctx.moveTo(520, 309);
-  ctx.lineTo(520, 332);
-  ctx.lineTo(510, 346);
-  ctx.moveTo(520, 332);
-  ctx.lineTo(530, 346);
-  ctx.moveTo(508, 320);
-  ctx.lineTo(532, 320);
-  ctx.stroke();
+  drawRules(ctx, rulesRead);
   // Leaking pipe + basin
   rrect(ctx, 1112, 286, 20, 18, 3, PAL.rustLight);
   const full = Math.min(1, drip / dripMax);

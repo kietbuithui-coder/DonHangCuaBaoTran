@@ -60,7 +60,7 @@ function act(game) {
 function hunt(game) {
   const s = game.state;
   if (s.inspection) return game.resolveInspection('comply');
-  s.encounter = null;
+  s.happening = null;
   if (s.fight || game.busy || game.pending) return act(game);
   const traps = trapsHere(s);
   if (countOf(s, 'ratCooked') && s.body.hunger < 70) return game.useSlot(s.inventory.findIndex((i) => i?.id === 'ratCooked'));

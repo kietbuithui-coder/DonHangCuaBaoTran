@@ -16,10 +16,12 @@ import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
 import { findPath } from './pathfinding.js';
-import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
+import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan, isAllowed } from './floorgen.js';
+import { mayPass, tickWarden, watched } from './warden.js';
+import { tickHappenings, HANDLE } from './happenings.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
-import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire, tickSweep } from './schemes.js';
+import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, pullWire, tickSweep } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
 import { examine, saw, wedge, createChain, giveOrDrop } from './chain.js';
 import { arrive, escort, helpSearch, carry, remark } from './companion.js';
@@ -37,9 +39,9 @@ function rollStashes(seed, floor, size, key = 'stash') {
   // Nobody at the bottom left anything to eat behind.
   if (famine(depthOf(floor, size)) > 0.5) return { locker: ['bottle', 'water'], crate: ['stick', 'bottle'], vent: ['medicine', 'pipe'] };
   return {
-    locker: ['bottle', 'biscuit', ...(rng.chance(0.5) ? ['water'] : ['bread'])],
-    crate: [rng.pick(['can', 'jerky']), 'potato', 'stick', ...(scarce ? ['can'] : [])],
-    vent: ['medicine', rng.pick(['ration', 'can', 'jerky']), 'pipe'],
+    locker: ['bottle', rng.chance(0.5) ? 'water' : 'bread'],
+    crate: [...(scarce ? ['can'] : ['potato']), 'stick'],
+    vent: ['medicine', ...(rng.chance(0.5) ? [rng.pick(['ration', 'can', 'jerky'])] : []), 'pipe'],
   };
 }
 
@@ -97,8 +99,11 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     brawls: {}, // the day a room last saw two sides fight
     raid: null, // thieves called while you were out
     spilled: {}, // rooms already picked over in a riot
-    encounter: null, // something is happening and waits for your answer
-    encounterDay: 0,
+    happening: null, // something that has turned up in the cell
+    happeningDay: 0,
+    warden: null, // the guard walking behind you
+    unseen: 0, // seconds he has been looking for you
+    rulesRead: false,
     notes: [], // story scraps read this run
     noteSpots: {}, // which note said what
     ended: null,
@@ -108,7 +113,6 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     stashes: rollStashes(seed, floor, size),
     drip: DRIP_HOURS, // start with one bottle's worth collected
     rolls: 0, // consumption/faint rolls so far, so reloading cannot reroll outcomes
-    hintIndex: 0,
     mate: createCellmate(seed),
     missing: [], // taken from your bag while you slept
     fight: null,
@@ -475,10 +479,6 @@ export class Game {
     return resolveInspection(this, choice);
   }
 
-  resolveEncounter(choice) {
-    return resolveEncounter(this, choice);
-  }
-
   do_leave() {
     const s = this.state;
     if (!doorsOpen(s.clock) || cellJammed(s)) return this.emit('message', 'locked');
@@ -506,13 +506,13 @@ export class Game {
     const s = this.state;
     const p = s.player;
     const doors = Object.entries(roomOf(s).objects)
-      .filter(([id, o]) => o.kind === 'door' && !o.cellDoor && actionsOf(s, id)[0] === 'enter')
+      .filter(([id, o]) => o.kind === 'door' && !o.cellDoor && actionsOf(s, id)[0] === 'enter' && (!watched(s) || isAllowed(s, o.to)))
       .sort(([, a], [, b]) => Math.hypot(a.stand.x - p.x, a.stand.y - p.y) - Math.hypot(b.stand.x - p.x, b.stand.y - p.y));
     return doors.length > 0 && this.flee(doors[0][0]);
   }
 
   do_enter(target) {
-    if (!this.walkOut()) return;
+    if (!mayPass(this, roomOf(this.state).objects[target].to) || !this.walkOut()) return;
     this.goRoom(roomOf(this.state).objects[target].to);
   }
 
@@ -537,10 +537,12 @@ export class Game {
   }
 
   do_climbUp() {
+    if (!mayPass(this, null)) return;
     this.climb(-1, 70);
   }
 
   do_climbDown() {
+    if (!mayPass(this, null)) return;
     this.climb(1, 30);
   }
 
@@ -577,7 +579,7 @@ export class Game {
     this.cancelPath();
     s.sleeping = null;
     this.swapCell(floor, alive(s.mate));
-    Object.assign(s, { room: 'cell', sweep: null, inspection: false, inspectionT: 0, encounter: null });
+    Object.assign(s, { room: 'cell', sweep: null, inspection: false, inspectionT: 0, happening: null, warden: null, unseen: 0 });
     Object.assign(s.player, { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false });
     this.emit('relocated', floor);
   }
@@ -650,15 +652,10 @@ export class Game {
   }
 
   do_read() {
-    const s = this.state;
-    this.emit('hint', s.hintIndex);
-    s.hintIndex = (s.hintIndex + 1) % Math.min(7, 2 + s.clock.day);
+    this.state.rulesRead = true;
+    this.emit('rules');
   }
 
-  do_listen() {
-    const s = this.state;
-    this.startAction('listen', 1.4, () => this.emit('listen', { line: Math.floor(this.roll() * 5), hours: hoursUntilLift(s.lift, s.clock) }));
-  }
 
   do_nap() {
     this.startSleep(3, false);
@@ -800,10 +797,12 @@ export class Game {
   }
 
   do_exit() {
+    if (!mayPass(this, null)) return;
     this.emit('crossroads', 'top');
   }
 
   do_delve() {
+    if (!mayPass(this, null)) return;
     this.emit('crossroads', 'bottom');
   }
 
@@ -936,6 +935,8 @@ export class Game {
     if (s.inspection && inCell(s)) s.inspectionT = Math.min(INSPECT.arrives, s.inspectionT + seconds);
     this.checkHazards();
     tickSweep(this, seconds);
+    tickWarden(this, seconds);
+    tickHappenings(this, seconds);
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
@@ -1061,3 +1062,5 @@ export class Game {
     then?.();
   }
 }
+
+for (const [name, fn] of Object.entries(HANDLE)) Game.prototype[`do_${name}`] = function () { fn(this); };

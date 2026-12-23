@@ -192,7 +192,7 @@ test('floor events are reproducible and the first day is quiet', () => {
     seen.add(eventOn(s));
     assert.equal(eventOn(s), eventOn(s));
   }
-  assert.deepEqual([...seen].sort(), ['blackout', 'tension', 'truce', null].sort());
+  assert.deepEqual([...seen].sort(), ['blackout', 'riot', 'tension', 'truce', null].sort());
 });
 
 test('the new reactions have lines in both languages', () => {

@@ -1,3 +1,4 @@
+import { addRecord } from '../src/systems/records.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
@@ -272,4 +273,23 @@ test('an endless run moves you every week, deeper over time, and has no way out'
   Object.assign(s, { floor: s.size, room: 'technical' });
   const hatch = Object.entries(roomOf(s).objects).find(([, o]) => o.kind === 'hatch')[0];
   assert.deepEqual(actionsOf(s, hatch), []);
+});
+
+test('every happening has text for every choice and outcome in both languages', () => {
+  for (const [id, choices] of Object.entries(ENCOUNTERS)) {
+    for (const lang of ['vi', 'en']) {
+      const text = ENCOUNTER_TEXT[lang];
+      assert.ok(text[id].title && text[id].text, `${lang} ${id}`);
+      for (const [choice, { outcomes }] of Object.entries(choices)) {
+        assert.ok(text[id][choice], `${lang} ${id} ${choice}`);
+        for (const [, key] of outcomes) assert.ok(text.result[key], `${lang} ${key}`);
+      }
+    }
+  }
+});
+
+test('records keep the five longest runs', () => {
+  let list;
+  for (const days of [3, 9, 1, 12, 7, 5]) list = addRecord(list, { days });
+  assert.deepEqual(list.map((r) => r.days), [12, 9, 7, 5, 3]);
 });

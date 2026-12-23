@@ -58,6 +58,8 @@ export function openDeath({ T, state, meta, onNewRun }) {
     <div class="big">${T.cause[state.dead.cause]}</div>
     <p>${u.survived} ${state.dead.days} ${u.days} · ${u.best}: ${state.endless ? `${meta.bestEndless ?? 0} (${u.endlessShort})` : meta.bestDays}</p>
     <p>${u.record(state.kills, state.notes.length, state.thread)}</p>
+    <h2>${u.board}</h2>
+    <ol class="board">${(meta.records ?? []).map((r) => `<li>${r.days} ${u.days} · ${u.floor} ${r.floor}/${r.size}${r.endless ? ` · ${u.endlessShort}` : ''}${T.cause[r.how] ? ` · ${T.cause[r.how]}` : ''}</li>`).join('')}</ol>
     <div class="row"><button type="button" id="new-run">${u.again}</button></div>`;
   overlay().hidden = false;
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size, endless: state.endless }));

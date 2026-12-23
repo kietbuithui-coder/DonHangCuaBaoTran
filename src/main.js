@@ -19,6 +19,7 @@ import { createCharacter } from './systems/character.js';
 import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
 import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
+import { addRecord } from './systems/records.js';
 import { nextGoal } from './systems/guide.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
@@ -92,6 +93,7 @@ function onEvent(type, data) {
       meta.endings = [...new Set([...(meta.endings ?? []), data.id])];
       meta.runs += 1;
       meta.bestDays = Math.max(meta.bestDays, data.days);
+      meta.records = addRecord(meta.records, record(data.days, data.id));
       store.saveMeta(meta);
       store.clearRun();
       audio.play('bell');
@@ -189,6 +191,7 @@ function onEvent(type, data) {
       if (game.state.endless) meta.bestEndless = Math.max(meta.bestEndless ?? 0, data.days);
       else meta.bestDays = Math.max(meta.bestDays, data.days);
       meta.runs += 1;
+      meta.records = addRecord(meta.records, record(data.days, data.cause));
       store.saveMeta(meta);
       store.clearRun();
       audio.play('death');
@@ -619,3 +622,5 @@ function showJob(paused) {
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;
 }
+
+const record = (days, how) => ({ days, how, floor: game.state.floor, size: game.state.size, endless: game.state.endless, seed: game.state.seed });

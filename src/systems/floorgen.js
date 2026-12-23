@@ -195,7 +195,7 @@ export function lootOf(s, id) {
 export function eventOn(s) {
   if (s.clock.day < 2) return null;
   const rng = createRng(s.seed, 'event', s.floor, s.clock.day);
-  return rng.chance(0.45) ? rng.pick(['blackout', 'tension', 'truce']) : null;
+  return rng.chance(0.45) ? rng.pick(['blackout', 'tension', 'truce', 'riot']) : null;
 }
 export const isDark = (s) => !inCell(s) && (roomOf(s).variant === 'dark' || eventOn(s) === 'blackout');
 

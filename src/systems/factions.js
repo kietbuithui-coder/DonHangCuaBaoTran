@@ -257,14 +257,30 @@ export const DEALINGS = {
 };
 
 // Called on stepping into a room: tolls, grudges and small kindnesses.
+// In a riot things get dropped and nobody comes back for them: one find per room per day.
+function spill(game) {
+  const s = game.state;
+  const key = `${s.floor}:${s.room}`;
+  if (inCell(s) || eventOn(s) !== 'riot' || s.spilled[key] === s.clock.day) return;
+  s.spilled[key] = s.clock.day;
+  const rng = createRng(s.seed, 'spill', key, s.clock.day);
+  const lying = (s.ground[key] ??= []);
+  for (let i = rng.int(1, 2); i > 0; i--) {
+    const id = rng.pick(['cloth', 'wire', 'tin', 'bottle', 'bread', 'medicine', 'stick']);
+    lying.push({ id, qty: 1, fresh: ITEMS[id].spoilHours ? 0.5 : null, dur: ITEMS[id].durability, x: rng.int(520, 1080), y: rng.int(620, 760) });
+  }
+}
+
 export function greet(game) {
   const s = game.state;
+  spill(game);
   for (const p of peopleHere(s)) {
     if (p.state !== 'idle') continue;
     const mood = standing(s, p.faction);
     p.offer = null;
     p.ask = null;
     const truce = eventOn(s) === 'truce';
+    const riot = eventOn(s) === 'riot'; // nobody is collecting tolls today
     if (!truce && hearNews(game, p)) {
       if (s.fight) return;
       continue;
@@ -273,7 +289,7 @@ export function greet(game) {
       speak(game, p, 'hostile');
       return startFight(game, 'mate', p);
     }
-    if (!truce && p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
+    if (!truce && !riot && p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
       p.demand = TOLL_SECONDS;
       speak(game, p, 'demand');
     } else if (mood === 'friendly' && p.giftDay < s.clock.day) {

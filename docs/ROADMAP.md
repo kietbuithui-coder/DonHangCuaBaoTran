@@ -1,0 +1,67 @@
+# Roadmap and status
+
+## Done and tested (Phase 0–6)
+One 2.5D cell, animated character, collision, click/keyboard/touch movement, interactions, hunger/thirst/health/stamina,
+food, water, spoilage, cooking, sickness and medicine, weight-limited bag, day cycle, sleep, supply cage with per-tier
+tables, permadeath, seeded runs, save/load, settings (vi/en), synthesised audio.
+
+Phase 2: one generated cellmate (six personalities), needs, cage competition, sharing, barter, split-halves promise,
+demands, shoves, night theft, collapse, rescue, death and replacement, memory and trust, saved with migration from Phase 1.
+
+Phase 3: real-time fights (light, heavy, guard and parry, dodge, shove into walls), fists/slat/pipe/shiv with durability,
+crafting a shiv, bleeding and limb/head injuries, bandages, knock-out, yield, truce, appeasing, surrender, escape,
+killing and its reputation. Saved with migration from Phase 2.
+
+Phase 4: seeded floor layouts (corridor, mess hall, storage, washroom, infirmary, workshop, service shaft, hidden cache),
+dark / flooded / bad-air / stripped / stocked variants, containers with finite loot, forced locks, door hours,
+climbing between floors with remembered state, prison sizes 30/50/75/100. Saved with migration from Phase 3.
+
+Phase 5 (basic version): five factions, turf that changes hands, a trader, guard and wanderer per floor, reputation, tolls,
+barter priced by need, depth and taste, gifts, cage skimming, fights with faction members. Saved with migration from Phase 4.
+
+Also: drag and drop between bag, floor and chest; a storage chest per cell; puzzle locks on the shaft and two rooms.
+Saved with migration from Phase 5.
+
+Phase 6 (basic version): ten story scraps, an exit on floor 1 and a way into the bottom, seven endings, journal, endings
+remembered across runs. Saved with migration.
+
+Expansion (see EXPANSION_PROMPT.md): back gallery with generator, guard post, archive, dormitory and kitchen; card/fuse/power
+chain; a fourth puzzle; steam and shock traps; daily floor events; map; people who pace and react; fleeing fights.
+Saved with migration.
+
+## Next
+- **Phase 7 (basic, done):** endless mode, polish.
+- Since then (basic): errands, faction membership, a cellmate who comes out with you, riot days, fifteen happenings,
+  a board of best runs, a visible cell search, a random-play crash test.
+- **Phase 8, a living prison (basic, done):** rivals brawl and you can back a side, three ranks inside a faction,
+  thieves who visit cells left unattended.
+- **Phase 9, watched (basic, done):** half as much to find; one permitted area a day with a guard walking behind you;
+  prison rules on the cell wall; no goal line, help screen or hints, only an occasional thought; the text events are
+  gone, replaced by things that appear in the cell.
+- Still needs people, not code: balance, sound, real phones, Safari/Firefox.
+
+## Known gaps
+- Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
+- Five things that can appear in a cell, plus a loose brick with three stages; they repeat quickly.
+- The guard walks in straight lines and only takes weapons, ends fights and stops you at doors. Other people do not react to him.
+- With no hints, crafting, traps and the chain have to be discovered; nobody new has tried that yet.
+- Loot was halved by a single figure (`LOOT_LEFT`); it has not been balanced by play.
+- Endless mode has no events of its own; the record board lives only in this browser.
+- Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
+- The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
+- Thieves are not seen at work: you only find what is gone. NPCs fight each other but do not barter.
+- Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
+- Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
+- Riots change behaviour and leave things lying about; there are no special event rooms.
+- Errands are fetch-and-carry only, one at a time. Brawls only happen while you walk in, one per room per day.
+- The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
+- The story is text only: no scenes, events or characters of its own. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
+  nobody has judged a full run for fairness.
+- Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
+- Meta progression stores only run count, endings seen and the five longest runs.
+- Fights are one against one.
+- Fleeing a cellmate means keeping your distance inside the cell.
+- Fight tuning comes from simulated players only; it has not been felt by a human.
+- No NPC-to-NPC relationships. No personal goals or deception in dialogue.
+- Voices are synthesised murmurs, not voice acting.
+- Not verified on real devices: audio mix, touch feel, Safari/Firefox.

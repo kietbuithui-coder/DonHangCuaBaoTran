@@ -1,0 +1,159 @@
+// The prison does not wait for you: rivals fight in front of you, rank in a faction
+// is earned, and people visit cells whose owners are out. No DOM here.
+import { createRng } from '../core/rng.js';
+import { isFood } from '../data/items.js';
+import { walkable } from '../data/room.js';
+import { roomOf, inCell, eventOn } from './floorgen.js';
+import { alive } from './cellmate.js';
+import { addItem, canAdd } from './inventory.js';
+import { startFight } from './combat.js';
+import { RIVAL, rankOf, deed, betray } from './membership.js';
+import { peopleOn, peopleHere, personById, createPerson, holderOf, standing, adjustRep, speak } from './factions.js';
+
+export const BRAWL_SECONDS = 9;
+const BRAWL_CHANCE = { riot: 0.45, tension: 0.3, truce: 0, blackout: 0.15 };
+const ALLY_EVERY = 2;
+
+// --- Two of them going at it ------------------------------------------------------
+
+// Stepping into a room can walk you into one. At most one per room per day.
+export function maybeBrawl(game, chance = BRAWL_CHANCE[eventOn(game.state)] ?? 0.12) {
+  const s = game.state;
+  const key = `${s.floor}:${s.room}`;
+  if (inCell(s) || s.fight || s.clock.day < 2 || s.brawls[key] === s.clock.day) return false;
+  const host = peopleHere(s).find((p) => p.state === 'idle' && p.role !== 'raider' && standing(s, p.faction) !== 'hostile');
+  if (!host || !createRng(s.seed, 'brawl', key, s.clock.day).chance(chance)) return false;
+  const room = roomOf(s);
+  const spot = [[95, 0], [-95, 0], [0, 80], [0, -80]].map(([dx, dy]) => ({ x: host.x + dx, y: host.y + dy })).find((o) => walkable(o.x, o.y, room));
+  if (!spot) return false;
+  const rival = RIVAL[host.faction] === host.faction ? 'free' : RIVAL[host.faction];
+  const list = peopleOn(s);
+  // An id of its own, so nothing remembered about an earlier stranger sticks to this one.
+  const raider = { ...createPerson(s, rival, 'raider', s.room, list.length), ...spot, id: `${s.floor}:r:${s.room}:${s.clock.day}` };
+  list.push(raider);
+  s.brawls[key] = s.clock.day;
+  Object.assign(host, { demand: 0, offer: null, ask: null, brawl: { with: raider.id, t: BRAWL_SECONDS } });
+  raider.brawl = { with: host.id, t: BRAWL_SECONDS };
+  host.face = spot.x < host.x ? 'left' : 'right';
+  raider.face = spot.x < host.x ? 'right' : 'left';
+  speak(game, raider, 'brawl');
+  return true;
+}
+
+// Left to themselves, the stronger side usually wins.
+function settle(game, host, other) {
+  const s = game.state;
+  const rng = createRng(s.seed, 'brawl-end', host.id, s.clock.day);
+  const weight = (p) => s.factions[p.faction].power * (p.weapon ? 1.4 : 1) * (p.body.health / 100);
+  const [winner, loser] = rng() * (weight(host) + weight(other)) < weight(host) ? [host, other] : [other, host];
+  delete host.brawl;
+  delete other.brawl;
+  loser.body.health = 30;
+  loser.state = rng.chance(0.2) ? 'dead' : 'yield';
+  loser.yieldFor = 30;
+  // What falls out of their pockets is anybody's.
+  const lying = (s.ground[`${s.floor}:${s.room}`] ??= []);
+  for (const it of loser.pocket.splice(0, 2)) lying.push({ ...it, qty: 1, x: loser.x, y: Math.min(860, loser.y + 34) });
+  const power = (id, d) => (s.factions[id].power = Math.max(1, Math.min(6, s.factions[id].power + d)));
+  power(winner.faction, 1);
+  power(loser.faction, -1);
+  speak(game, winner, 'won');
+}
+
+// Take their side: the fight becomes yours, with them at your shoulder.
+export function back(game, p) {
+  const s = game.state;
+  const other = p.brawl && personById(s, p.brawl.with);
+  if (!other) return;
+  delete p.brawl;
+  delete other.brawl;
+  adjustRep(s, p.faction, 12);
+  betray(game, other.faction);
+  p.backing = { against: other.id, t: ALLY_EVERY };
+  startFight(game, 'player', other);
+}
+
+function ally(game, p, seconds) {
+  const s = game.state;
+  const foe = personById(s, p.backing.against);
+  if (foe && s.fight?.npc === foe.id) {
+    if ((p.backing.t -= seconds) > 0 || Math.hypot(foe.x - p.x, foe.y - p.y) > 200) return;
+    p.backing.t = ALLY_EVERY;
+    foe.body.health = Math.max(8, foe.body.health - 4); // the finishing is yours
+    game.emit('allyHit');
+    return;
+  }
+  delete p.backing;
+  if (!foe || (foe.state !== 'yield' && foe.state !== 'dead') || p.state !== 'idle') return;
+  adjustRep(s, p.faction, 10);
+  const i = p.pocket.findIndex((it) => canAdd(s.inventory, it.id, it.fresh));
+  if (i >= 0) {
+    const [it] = p.pocket.splice(i, 1);
+    addItem(s.inventory, it.id, it.fresh);
+    game.emit('found', [it.id]);
+  }
+  speak(game, p, 'backed');
+  deed(game, p.faction);
+}
+
+export function tickSociety(game, seconds) {
+  const s = game.state;
+  for (const p of peopleHere(s)) {
+    if (p.brawl) {
+      const other = personById(s, p.brawl.with);
+      // Somebody else got involved: the quarrel is off.
+      if (!other || other.state !== 'idle' || p.state !== 'idle' || s.fight?.npc === p.id || s.fight?.npc === other.id) {
+        delete p.brawl;
+        continue;
+      }
+      if (p.role === 'raider') continue; // the host keeps the clock
+      const beat = Math.floor(p.brawl.t / 1.2);
+      p.brawl.t -= seconds;
+      other.brawl.t = p.brawl.t;
+      if (Math.floor(p.brawl.t / 1.2) !== beat) game.emit('scuffle');
+      if (p.brawl.t <= 0) settle(game, p, other);
+    } else if (p.backing) ally(game, p, seconds);
+    // A beaten intruder slinks off once able to stand.
+    else if (p.role === 'raider' && p.beaten && p.state === 'idle') p.state = 'gone';
+    if (p.role === 'raider' && p.state === 'yield') p.beaten = true;
+  }
+}
+
+// Strangers do not stay the night, unless you are still fighting one.
+export function clearRaiders(s) {
+  for (const entry of Object.values(s.people)) entry.list = entry.list.filter((p) => p.role !== 'raider' || s.fight?.npc === p.id);
+}
+
+// --- Visitors to your cell --------------------------------------------------------
+
+export const THIEF_CHANCE = { hostile: 0.12, neutral: 0.02, friendly: 0 };
+
+// Once an hour while you are out. A trusted cellmate at home, or rank among the holders, keeps them off.
+export function thieves(game, chance = null) {
+  const s = game.state;
+  if (inCell(s) || s.clock.day < 2) return;
+  const holder = holderOf(s);
+  if (s.member === holder && rankOf(s) >= 1) return;
+  if (!s.companion && alive(s.mate) && s.mate.state === 'idle' && s.mate.trust >= 50) return;
+  const rng = createRng(s.seed, 'thief', s.floor, s.clock.day, Math.floor(s.clock.hour));
+  if (!rng.chance(chance ?? THIEF_CHANCE[standing(s, holder)])) return;
+  const full = s.chest.map((it, i) => i).filter((i) => s.chest[i] && s.chest[i].id !== 'trap');
+  if (!full.length) return;
+  const takeOne = (i) => {
+    const { id, fresh, dur } = s.chest[i];
+    if (--s.chest[i].qty <= 0) s.chest[i] = null;
+    return { id, fresh, dur };
+  };
+  const trap = s.chest.findIndex((it) => it?.id === 'trap');
+  if (trap >= 0) {
+    takeOne(trap);
+    s.raid = { faction: holder, caught: true };
+    return;
+  }
+  const food = full.filter((i) => isFood(s.chest[i].id) && s.chest[i].fresh !== 0);
+  const it = takeOne(rng.pick(food.length ? food : full));
+  // It ends up with their trader, who may sell it back to you.
+  peopleOn(s).find((p) => p.role === 'trader')?.pocket.push({ id: it.id, fresh: it.fresh });
+  s.raided.push(it.id);
+  s.raid = { faction: holder, caught: false };
+}

@@ -64,12 +64,12 @@ function onEvent(type, data) {
   switch (type) {
     case 'message':
       hud.toast(msg[data]);
-      audio.play(data === 'sick' ? 'sick' : data === 'faint' || data === 'cured' ? 'ui' : 'deny');
+      audio.play(data === 'trapSet' || data === 'trapBroke' ? 'snap' : data === 'sick' ? 'sick' : data === 'faint' || data === 'cured' ? 'ui' : 'deny');
       break;
     case 'found': hud.toast(msg.found, data); audio.play('pickup'); break;
     case 'pickup': audio.play('pickup'); save(); break;
     case 'drop': audio.play('drop'); save(); break;
-    case 'moved': audio.play('pickup'); save(); break;
+    case 'moved': audio.play('stash'); save(); break;
     case 'chestOpen': hud.chestOpen = true; hud.selected = null; audio.play('door'); break;
     case 'burn': hud.toast(msg[`burn_${data}`]); audio.play('slam'); break;
     case 'floorEvent': hud.toast(msg[data]); audio.play('bell'); break;
@@ -98,17 +98,19 @@ function onEvent(type, data) {
       menus.openEnding({ T: T(), lang: settings.lang, state: game.state, onNewRun: newRun });
       break;
     case 'lockOpen': showLock(data); break;
-    case 'click': audio.play('pickup'); break;
+    case 'pin': audio.play('pin'); break;
+    case 'slip': audio.play('slip'); save(); break;
+    case 'crafted': audio.play('craft'); save(); break;
     case 'hideOpen': hideSelected = null; showHides(); break;
-    case 'inspection': hud.toast(msg.keys); audio.play('slam'); save(); break;
+    case 'inspection': hud.toast(msg.keys); audio.play('keys'); save(); break;
     case 'relocated':
       menus.closeMenu();
       hud.reset();
       hud.toast(msg.relocated);
-      audio.play('bell');
+      audio.play('gas');
       save();
       break;
-    case 'encounter': audio.play('voice'); save(); break;
+    case 'encounter': audio.play('knock'); save(); break;
     case 'newDay': {
       const day = nextInspection(game.state);
       if (game.state.endless && data === game.state.moveDay - 1) hud.toast(msg.moveSoon);
@@ -459,7 +461,7 @@ renderer.labelFor = (hover) => {
 };
 
 // Combat buttons: same intents for mouse and touch.
-const PAD = [['light', 'J'], ['heavy', 'K'], ['shove', 'H'], ['dodge', 'Space'], ['block', 'L']];
+const PAD = [['light', 'J'], ['heavy', 'K'], ['shove', 'H'], ['dodge', 'Space'], ['block', 'L'], ['flee', 'R']];
 const pad = document.getElementById('pad');
 function renderPad() {
   pad.replaceChildren(...PAD.map(([move, key]) => {
@@ -471,6 +473,7 @@ function renderPad() {
       e.preventDefault();
       if (menus.isOpen()) return;
       if (move === 'block') input.block = true;
+      else if (move === 'flee') game.fleeNearest();
       else game.fightMove(move, input.vector());
     });
     if (move === 'block') for (const up of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(up, () => (input.block = false));
@@ -516,6 +519,7 @@ const input = new Input(canvasEl, {
   key: (code) => {
     if (code === 'KeyM') return toggleMap();
     if (code === 'KeyC') return toggleCraft();
+    if (code === 'KeyR' && game.state.fight && !menus.isOpen()) return game.fleeNearest();
     if (code === 'Escape') {
       if (hud.chestOpen) return (hud.chestOpen = false);
       return toggleSettings();
@@ -569,6 +573,9 @@ function frame(now) {
   if (goal && line.textContent !== T().goal[goal]) line.textContent = T().goal[goal];
   const fighting = !!state.fight && !paused;
   pad.hidden = !fighting;
+  // There is nowhere to run from your own cellmate.
+  const runner = pad.querySelector('[data-move="flee"]');
+  if (runner) runner.hidden = !state.fight?.npc;
   if (fighting && pad.dataset.lang !== settings.lang) renderPad();
   if (!state.fight) input.block = false;
   hud.injuries(state.body.injuries);

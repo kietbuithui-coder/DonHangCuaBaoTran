@@ -5,6 +5,7 @@ import { generateFloor, actionsOf, roomOf, objectKey, eventOn, hazardState } fro
 import { peopleOn } from '../src/systems/factions.js';
 import { FACTION_LINES } from '../src/data/dialogue.js';
 import { walkable } from '../src/data/room.js';
+import { safeRoom } from '../src/systems/reactions.js';
 
 const run = (game, seconds) => {
   for (let t = 0; t < seconds; t += 1 / 60) game.update(1 / 60);
@@ -193,4 +194,16 @@ test('floor events are reproducible and the first day is quiet', () => {
 
 test('the new reactions have lines in both languages', () => {
   for (const lang of ['vi', 'en']) for (const k of ['caught', 'thief', 'weapon', 'grateful', 'heal', 'afraid', 'avenge', 'heard', 'chase']) assert.ok(FACTION_LINES[lang].any[k]?.length);
+});
+
+test('R runs for the nearest open door, and people keep off the traps', () => {
+  const { game } = setup('gallery', 90);
+  const room = roomOf(game.state);
+  const [h] = room.hazards;
+  assert.ok(!walkable(h.x, h.y, safeRoom(room, { x: 400, y: 500 })));
+  assert.equal(safeRoom(room, h), room, 'someone already on it can still step off');
+  assert.equal(game.fleeNearest(), false, 'nothing to flee from');
+  game.state.fight = { npc: peopleOn(game.state)[0].id };
+  assert.equal(game.fleeNearest(), true);
+  assert.ok(game.path.length);
 });

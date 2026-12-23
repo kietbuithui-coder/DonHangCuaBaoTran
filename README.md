@@ -1,6 +1,6 @@
 # Hố Rỗng: Cơn Đói
 
-2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–6, deeper floors and scarcity** — your cell, the floor around it, the supply cage, a cellmate with a will of their own, fights, and a shaft to other floors.
+2D / 2.5D survival roguelike in a vertical prison. **Current build: Phase 0–6, deeper floors, scarcity and endless mode** — your cell, the floor around it, the supply cage, a cellmate with a will of their own, fights, and a shaft to other floors.
 
 ```bash
 npm start      # http://localhost:5173  (no dependencies, no build step; Node 18+)

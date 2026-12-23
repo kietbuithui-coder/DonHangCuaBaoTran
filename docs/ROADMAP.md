@@ -36,7 +36,7 @@ Saved with migration.
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
 - The inspector walks in but does not physically search spots. Nine one-off happenings and one three-part story; they repeat in a long run.
 - Endless mode has no events of its own and no leaderboard beyond the best day count.
-- Faction people walk in straight lines inside one room and ignore traps; only one of them can chase you, one room at a time.
+- Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Faction people never take from your chest; NPCs still do not deal with each other.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
@@ -44,7 +44,6 @@ Saved with migration.
 - No riot or event rooms.
 - Faction people do not deal with each other. There are no quests or joining a faction.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- Fleeing a faction fight is by clicking an open door; there is no keyboard shortcut for it.
 - The cellmate never leaves the cell.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.

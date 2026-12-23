@@ -29,7 +29,7 @@ export function craft(game, gives) {
     game.emit('message', 'full');
     return false;
   }
-  game.emit('pickup', gives);
+  game.emit('crafted', gives);
   game.passTime(CRAFT_HOURS, false);
   return true;
 }
@@ -90,7 +90,7 @@ export function pushPin(game, target, pin) {
     const next = [...set, pin];
     if (next.length < pins) {
       s.pins[key] = { day, set: next };
-      game.emit('click');
+      game.emit('pin');
       return 'set';
     }
     delete s.pins[key];
@@ -107,7 +107,7 @@ export function pushPin(game, target, pin) {
     game.emit('broke', pick.id);
     return 'broke';
   }
-  game.emit('shock');
+  game.emit('slip');
   return 'slip';
 }
 

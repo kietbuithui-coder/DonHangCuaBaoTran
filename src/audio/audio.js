@@ -121,6 +121,14 @@ export class Audio {
       case 'liftDocked': this.clang(120, 0.3); break;
       case 'liftLeaving': this.clang(95, 0.22); this.tone(55, 2.6, { to: 30, gain: 0.2, type: 'sawtooth' }); break;
       case 'door': this.clang(140, 0.16); break;
+      case 'pin': this.tone(1500, 0.05, { gain: 0.09, type: 'square' }); this.noise(0.03, { freq: 3500, q: 6, gain: 0.12, when: 0.05 }); break;
+      case 'slip': for (let i = 0; i < 4; i++) this.noise(0.04, { freq: 2600 - i * 400, q: 8, gain: 0.2, when: i * 0.05 }); this.tone(130, 0.18, { to: 70, gain: 0.14, type: 'square', when: 0.2 }); break;
+      case 'snap': this.noise(0.06, { freq: 2000, q: 2, gain: 0.45 }); this.clang(430, 0.08, 0.03); break;
+      case 'keys': for (let i = 0; i < 7; i++) this.tone(2100 + Math.random() * 1400, 0.09, { gain: 0.05, type: 'triangle', when: i * 0.11 }); this.clang(160, 0.2, 0.9); for (let i = 0; i < 6; i++) this.noise(0.1, { freq: 180, gain: 0.3, when: 1.5 + i * 0.75 }); break;
+      case 'craft': for (let i = 0; i < 3; i++) this.noise(0.07, { freq: 1400 + i * 500, q: 3, gain: 0.18, when: i * 0.14 }); this.clang(520, 0.05, 0.42); break;
+      case 'stash': this.noise(0.22, { freq: 220, q: 1.2, gain: 0.3 }); this.noise(0.08, { freq: 900, gain: 0.12, when: 0.2 }); break;
+      case 'knock': for (let i = 0; i < 3; i++) this.tone(130, 0.09, { to: 60, gain: 0.4, when: i * 0.28 }); break;
+      case 'gas': this.noise(2.4, { freq: 5200, q: 0.5, gain: 0.12 }); this.tone(60, 3, { to: 38, gain: 0.18, type: 'sawtooth', attack: 0.8 }); break;
       case 'voice': for (let i = 0; i < 7; i++) this.tone(105 + Math.random() * 60, 0.17, { to: 90, gain: 0.05, type: 'sawtooth', when: 0.4 + i * 0.16 }); break;
       case 'swing': this.noise(0.13, { freq: 500, to: 1600, q: 2, gain: 0.14 }); break;
       case 'hit': this.noise(0.1, { freq: 300, gain: 0.55 }); this.tone(110, 0.16, { to: 55, gain: 0.3 }); break;

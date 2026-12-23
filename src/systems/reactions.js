@@ -64,6 +64,12 @@ function walkTo(p, goal, seconds, room) {
   return false;
 }
 
+// People know where the floor bites and walk round it, unless they are already standing in it.
+export function safeRoom(room, p) {
+  if (!room.hazards?.length || room.hazards.some((h) => Math.abs(p.x - h.x) < 70 && Math.abs(p.y - h.y) < 40)) return room;
+  return { ...room, obstacles: [...room.obstacles, ...room.hazards.map((h) => ({ x1: h.x - 70, x2: h.x + 70, y1: h.y - 40, y2: h.y + 40 }))] };
+}
+
 const facePlayer = (s, p) => {
   if (Math.abs(s.player.x - p.x) > 30) p.face = s.player.x < p.x ? 'left' : 'right';
   else p.face = s.player.y < p.y ? 'up' : 'down';
@@ -76,7 +82,7 @@ function pickAtFloor(game, p, seconds) {
   if (p.body.hunger >= 80) return false;
   const food = lying.find((g) => !g.offered && isFood(g.id) && g.fresh !== 0);
   if (!food) return false;
-  const got = walkTo(p, food, seconds, roomOf(s));
+  const got = walkTo(p, food, seconds, safeRoom(roomOf(s), p));
   if (got === null) return false;
   if (got || Math.hypot(food.x - p.x, food.y - p.y) < 24) {
     if (--food.qty <= 0) lying.splice(lying.indexOf(food), 1);
@@ -132,11 +138,11 @@ export function behave(game, p, seconds) {
   if (!p.goal) {
     const rng = createRng(s.seed, 'walk', p.id, (p.steps = (p.steps ?? 0) + 1));
     const goal = { x: rng.int(420, 1180), y: rng.int(540, 780) };
-    if (walkable(goal.x, goal.y, roomOf(s))) p.goal = goal;
+    if (walkable(goal.x, goal.y, safeRoom(roomOf(s), p))) p.goal = goal;
     else p.rest = 0.5;
     return;
   }
-  if (walkTo(p, p.goal, seconds, roomOf(s)) !== false) {
+  if (walkTo(p, p.goal, seconds, safeRoom(roomOf(s), p)) !== false) {
     p.goal = null;
     p.rest = 2 + (p.steps % 4);
   }

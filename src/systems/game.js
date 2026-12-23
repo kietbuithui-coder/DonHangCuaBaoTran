@@ -471,6 +471,16 @@ export class Game {
     return true;
   }
 
+  // The closest way out that is not locked.
+  fleeNearest() {
+    const s = this.state;
+    const p = s.player;
+    const doors = Object.entries(roomOf(s).objects)
+      .filter(([id, o]) => o.kind === 'door' && !o.cellDoor && actionsOf(s, id)[0] === 'enter')
+      .sort(([, a], [, b]) => Math.hypot(a.stand.x - p.x, a.stand.y - p.y) - Math.hypot(b.stand.x - p.x, b.stand.y - p.y));
+    return doors.length > 0 && this.flee(doors[0][0]);
+  }
+
   do_enter(target) {
     if (!this.walkOut()) return;
     this.goRoom(roomOf(this.state).objects[target].to);

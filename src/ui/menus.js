@@ -57,6 +57,7 @@ export function openDeath({ T, state, meta, onNewRun }) {
     <p>${state.character.name} · ${state.character.age} · ${u.floor} ${state.floor} · Seed ${state.seed}</p>
     <div class="big">${T.cause[state.dead.cause]}</div>
     <p>${u.survived} ${state.dead.days} ${u.days} · ${u.best}: ${state.endless ? `${meta.bestEndless ?? 0} (${u.endlessShort})` : meta.bestDays}</p>
+    <p>${u.record(state.kills, state.notes.length, state.thread)}</p>
     <div class="row"><button type="button" id="new-run">${u.again}</button></div>`;
   overlay().hidden = false;
   panel().querySelector('#new-run').addEventListener('click', () => onNewRun({ size: state.size, endless: state.endless }));

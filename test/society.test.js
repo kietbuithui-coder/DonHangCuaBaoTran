@@ -103,3 +103,23 @@ test('the new words exist in both languages and a brawl survives saving', () => 
   store.saveRun(s);
   assert.deepEqual(store.loadRun().people, JSON.parse(JSON.stringify(s.people)));
 });
+
+test('a fight that runs past midnight keeps the same opponent', () => {
+  for (let day = 3; day < 40; day++) {
+    for (const how of ['back', 'attack']) {
+      const { game, s, host } = scene();
+      s.clock.day = day;
+      if (how === 'back') maybeBrawl(game, 1);
+      game.deal(host.id, how);
+      const id = s.fight.npc;
+      const faction = peopleHere(s).find((p) => p.id === id).faction;
+      for (const f in s.factions) s.factions[f].power = f === 'cult' ? 6 : 1;
+      s.clock.hour = 23.999;
+      s.body.health = 100;
+      run(game, 0.3);
+      assert.equal(s.clock.day, day + 1);
+      assert.equal(s.fight?.npc, id, `${how} day ${day}`);
+      assert.equal(peopleOn(s).find((p) => p.id === id)?.faction, faction);
+    }
+  }
+});

@@ -9,11 +9,14 @@ import { encounterChoices, inspectionChoices } from '../src/systems/schemes.js';
 import { totalWeight, addItem } from '../src/systems/inventory.js';
 import { INVENTORY } from '../src/data/config.js';
 import { createRng } from '../src/core/rng.js';
+import { createSaveStore } from '../src/core/save.js';
 
 function monkey(seed, floor, steps) {
   const rng = createRng('monkey', seed);
-  const game = new Game(createRun({ seed, floor, endless: seed.endsWith('e') }));
-  const s = game.state;
+  let game = new Game(createRun({ seed, floor, endless: seed.endsWith('e') }));
+  let s = game.state;
+  const disk = new Map();
+  const store = createSaveStore({ getItem: (k) => disk.get(k) ?? null, setItem: (k, v) => disk.set(k, v), removeItem: (k) => disk.delete(k) });
   const slot = () => (rng() < 0.5 ? null : rng.int(0, INVENTORY.slots - 1));
   const rooms = new Set();
   const floors = new Set();
@@ -54,6 +57,12 @@ function monkey(seed, floor, steps) {
         game.changeFloor(Math.max(1, Math.min(s.size, s.floor + (rng() < 0.5 ? 1 : -1))));
       }
     }
+    // Close the tab and come back, in the middle of whatever is going on.
+    if (step % 97 === 96) {
+      store.saveRun(s);
+      game = new Game(store.loadRun());
+      s = game.state;
+    }
     for (let i = rng.int(1, 12); i > 0; i--) game.update(rng() < 0.02 ? 5 : 0.1, { dx: 0, dy: 0, run: false });
     rooms.add(s.room);
     floors.add(s.floor);
@@ -63,6 +72,7 @@ function monkey(seed, floor, steps) {
     assert.ok(totalWeight(s.inventory) <= INVENTORY.maxWeight + 1e-6, `${where}: bag too heavy`);
     for (const it of s.inventory) assert.ok(!it || it.qty > 0, `${where}: empty stack`);
     JSON.stringify(s);
+    if (s.fight?.npc) assert.ok(s.people[s.floor].list.some((p) => p.id === s.fight.npc), `${where}: fighting nobody`);
   }
   return { rooms: rooms.size, floors: floors.size, lives };
 }

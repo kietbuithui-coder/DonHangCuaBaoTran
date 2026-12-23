@@ -11,7 +11,7 @@ import { HAZARDS } from '../data/rooms.js';
 import { witness, forage, flee } from './reactions.js';
 import { readNote, endingsAt } from './story.js';
 import { makePuzzle, pressCell, TRIES_PER_CODE } from './puzzle.js';
-import { createBody, tickBody, regenStamina, moveFactor, actionFactor } from './survival.js';
+import { createBody, tickBody, regenStamina, staminaCap, moveFactor, actionFactor } from './survival.js';
 import { consume } from './food.js';
 import { createLift, tickLift, hoursUntilLift } from './supply.js';
 import { createCharacter } from './character.js';
@@ -319,7 +319,8 @@ export class Game {
   spend(stamina) {
     const { body } = this.state;
     if (body.stamina < stamina) {
-      this.emit('message', 'tired');
+      // Catching your breath helps with one; only sleep or food helps with the other.
+      this.emit('message', staminaCap(body) < stamina ? 'exhausted' : 'tired');
       return false;
     }
     body.stamina -= stamina;

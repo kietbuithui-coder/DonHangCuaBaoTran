@@ -366,7 +366,8 @@ export function newDay(game) {
     }
   }
   const before = holderOf(s);
-  if (rng.chance(0.2)) {
+  // Never under your feet mid-fight: a new holder means new people.
+  if (rng.chance(0.2) && !s.fight?.npc) {
     const after = pickHolder(s, rng);
     if (after !== before) {
       s.turf[s.floor] = after;

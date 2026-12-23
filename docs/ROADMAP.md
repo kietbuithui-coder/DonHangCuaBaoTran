@@ -49,7 +49,8 @@ Saved with migration.
 - Riots change behaviour and leave things lying about; there are no special event rooms.
 - Errands are fetch-and-carry only, one at a time. Brawls only happen while you walk in, one per room per day.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
+- The story is text only: no scenes, events or characters of its own. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
+  nobody has judged a full run for fairness.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count, endings seen and the five longest runs.
 - Fights are one against one.

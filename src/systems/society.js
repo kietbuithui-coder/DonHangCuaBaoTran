@@ -28,8 +28,8 @@ export function maybeBrawl(game, chance = BRAWL_CHANCE[eventOn(game.state)] ?? 0
   if (!spot) return false;
   const rival = RIVAL[host.faction] === host.faction ? 'free' : RIVAL[host.faction];
   const list = peopleOn(s);
-  const n = list.reduce((top, p) => Math.max(top, Number(p.id.split(':')[1])), 0) + 1;
-  const raider = { ...createPerson(s, rival, 'raider', s.room, n), ...spot };
+  // An id of its own, so nothing remembered about an earlier stranger sticks to this one.
+  const raider = { ...createPerson(s, rival, 'raider', s.room, list.length), ...spot, id: `${s.floor}:r:${s.room}:${s.clock.day}` };
   list.push(raider);
   s.brawls[key] = s.clock.day;
   Object.assign(host, { demand: 0, offer: null, ask: null, brawl: { with: raider.id, t: BRAWL_SECONDS } });
@@ -120,9 +120,9 @@ export function tickSociety(game, seconds) {
   }
 }
 
-// Strangers do not stay the night.
+// Strangers do not stay the night, unless you are still fighting one.
 export function clearRaiders(s) {
-  for (const entry of Object.values(s.people)) entry.list = entry.list.filter((p) => p.role !== 'raider');
+  for (const entry of Object.values(s.people)) entry.list = entry.list.filter((p) => p.role !== 'raider' || s.fight?.npc === p.id);
 }
 
 // --- Visitors to your cell --------------------------------------------------------

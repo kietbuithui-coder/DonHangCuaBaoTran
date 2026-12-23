@@ -34,7 +34,7 @@ Saved with migration.
 
 ## Known gaps
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
-- The inspector walks in but does not physically search spots. Nine one-off happenings and one three-part story; they repeat in a long run.
+- The inspector walks the cell after you answer, but what he finds is decided by odds, not by where he walks. Fifteen one-off happenings and one three-part story; they repeat in a long run.
 - Endless mode has no events of its own and no leaderboard beyond the best day count.
 - Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.

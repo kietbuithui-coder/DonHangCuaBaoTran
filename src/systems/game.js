@@ -19,7 +19,7 @@ import { findPath } from './pathfinding.js';
 import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan } from './floorgen.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
-import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire } from './schemes.js';
+import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire, tickSweep } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
 import { arrive, escort } from './companion.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
@@ -87,6 +87,7 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
     job: null, // one errand at a time
+    sweep: null, // the inspector going over the cell
     companion: false, // your cellmate is out with you
     member: null, doleDay: 0, // the faction you belong to
     spilled: {}, // rooms already picked over in a riot
@@ -553,7 +554,7 @@ export class Game {
     this.cancelPath();
     s.sleeping = null;
     this.swapCell(floor, alive(s.mate));
-    Object.assign(s, { room: 'cell', inspection: false, inspectionT: 0, encounter: null });
+    Object.assign(s, { room: 'cell', sweep: null, inspection: false, inspectionT: 0, encounter: null });
     Object.assign(s.player, { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false });
     this.emit('relocated', floor);
   }
@@ -889,6 +890,7 @@ export class Game {
     if (s.relocate && !s.fight && !s.action) this.relocate();
     if (s.inspection && inCell(s)) s.inspectionT = Math.min(INSPECT.arrives, s.inspectionT + seconds);
     this.checkHazards();
+    tickSweep(this, seconds);
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {

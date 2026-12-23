@@ -308,7 +308,7 @@ export class Renderer {
       [668, () => room.drawChest(ctx, this.chestOpen, hot('chest'))],
       ...litter,
       ...(m ? [[m.y, actor(m, !!state.fight && !state.fight.npc)]] : []),
-      ...(state.inspection ? [this.inspector(ctx, state, t)] : []),
+      ...(state.inspection || state.sweep ? [this.inspector(ctx, state, t)] : []),
     ];
     layers.sort((a, b) => a[0] - b[0]).forEach(([, fn]) => fn());
 

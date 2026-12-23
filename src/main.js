@@ -103,6 +103,7 @@ function onEvent(type, data) {
       break;
     case 'lockOpen': showLock(data); break;
     case 'pin': audio.play('pin'); break;
+    case 'rummage': audio.play('search'); break;
     case 'allyHit': audio.play('hit'); break;
     case 'slip': audio.play('slip'); save(); break;
     case 'crafted': audio.play('craft'); save(); break;

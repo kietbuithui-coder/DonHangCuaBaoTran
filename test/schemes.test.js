@@ -293,3 +293,16 @@ test('records keep the five longest runs', () => {
   for (const days of [3, 9, 1, 12, 7, 5]) list = addRecord(list, { days });
   assert.deepEqual(list.map((r) => r.days), [12, 9, 7, 5, 3]);
 });
+
+test('after the search the inspector walks the cell and then leaves', () => {
+  const game = new Game(createRun({ seed: 'sweep', floor: 30 }));
+  const s = game.state;
+  s.mate.state = 'collapsed';
+  s.inspection = true;
+  assert.ok(game.resolveInspection('comply'));
+  let rummaged = 0;
+  game.on((type) => type === 'rummage' && rummaged++);
+  for (let i = 0; i < 100; i++) game.update(0.1);
+  assert.equal(s.sweep, null);
+  assert.equal(rummaged, 4);
+});

@@ -1,3 +1,4 @@
+import { CELL_ROOM } from '../data/room.js';
 // Staying alive by your wits: crafting, lockpicking, rat traps, hiding places,
 // cell searches and the strange things that happen. No DOM here.
 import { createRng } from '../core/rng.js';
@@ -210,8 +211,30 @@ export const foodCarried = (s) => s.inventory.reduce((n, i) => n + (i && isFood(
 
 // From the door to the middle of the cell while the lock is still ringing in your ears.
 export function inspectorAt(s) {
+  if (s.sweep) return sweeperAt(s.sweep);
   const k = Math.min(1, s.inspectionT / (INSPECT.arrives * 0.75));
   return { x: 1300 - 300 * k, y: 480 + 150 * k, moving: k < 1 };
+}
+
+// Having heard you out, he goes over the room: the locker, the stove, the cot, then the door.
+const SWEEP = ['locker', 'stove', 'bed', 'crate', 'door'];
+const LEG = 1.6; // seconds from one place to the next
+function sweeperAt({ t }) {
+  const stops = [{ x: 1000, y: 630 }, ...SWEEP.map((id) => CELL_ROOM.objects[id].stand)];
+  const i = Math.min(SWEEP.length - 1, Math.floor(t / LEG));
+  const k = Math.min(1, (t / LEG - i) / 0.65); // walk, then stop and turn things over
+  const [a, b] = [stops[i], stops[i + 1]];
+  return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, moving: k < 1 };
+}
+
+export function tickSweep(game, seconds) {
+  const { sweep } = game.state;
+  if (!sweep) return;
+  const stop = () => Math.floor(sweep.t / LEG - 0.65);
+  const before = stop();
+  sweep.t += seconds;
+  if (stop() > before && stop() < SWEEP.length - 1) game.emit('rummage');
+  if (sweep.t >= SWEEP.length * LEG) game.state.sweep = null;
 }
 
 export function inspectionChoices(s) {
@@ -307,6 +330,7 @@ export function resolveInspection(game, choice) {
   }
   s.inspection = false;
   s.inspectionT = 0;
+  if (searchCell) s.sweep = { t: 0 };
   s.inspected = s.clock.day;
   return { outcome, taken };
 }

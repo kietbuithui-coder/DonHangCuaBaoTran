@@ -179,6 +179,7 @@ function onEvent(type, data) {
       break;
     }
     case 'broke': hud.toast(msg.broke, [data]); audio.play('broke'); break;
+    case 'backup': audio.play('door'); break;
     case 'fightStart': audio.play('shove'); lastFoe = foe(game.state); break;
     case 'turf': hud.toast(`${msg.turf} ${T().faction[data]}`); break;
     case 'fightEnd':

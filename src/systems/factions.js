@@ -333,7 +333,7 @@ export function tickPeople(game, seconds) {
   tickSociety(game, seconds);
   for (const p of peopleHere(s)) {
     if (p.state === 'dead') continue;
-    const fighting = s.fight?.npc === p.id;
+    const fighting = s.fight?.npc === p.id || s.fight?.side === p.id;
     regenStamina(p.body, fighting ? seconds * 0.5 : seconds, false);
     if (p.state === 'yield' && !fighting) {
       p.yieldFor -= seconds;

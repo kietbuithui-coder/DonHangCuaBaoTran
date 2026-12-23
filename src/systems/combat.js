@@ -49,7 +49,9 @@ export function startFight(game, by, person = null) {
 export function endFight(game, how) {
   // (also used when you get out of the room)
   if (!game.state.fight) return;
-  game.state.fight = null;
+  const s = game.state;
+  for (const id of [s.fight.side, s.fight.npc]) if (id) sendHome(s, personById(s, id));
+  s.fight = null;
   game.emit('fightEnd', how);
 }
 
@@ -136,6 +138,7 @@ function injure(game, body, weapon, move) {
 function land(game, who) {
   const s = game.state;
   const fight = s.fight;
+  if (who === 'you' && fight.side && away(s, sideOf(s)) < away(s, foe(s))) swap(s);
   const other = who === 'you' ? 'them' : 'you';
   const att = fight[who];
   const def = fight[other];
@@ -227,9 +230,19 @@ function knockOut(game) {
   game.startAction('faint', 5, () => {});
 }
 
+// The first is down; the second is still coming.
+function nextOne(game) {
+  const s = game.state;
+  if (!s.fight.side) return false;
+  swap(s);
+  s.fight.side = null;
+  s.fight.flank = null;
+  return true;
+}
+
 function yieldFoe(game) {
   const m = foe(game.state);
-  endFight(game, 'yielded');
+  if (!nextOne(game)) endFight(game, 'yielded');
   m.state = 'yield';
   m.task = null;
   m.path = [];
@@ -246,7 +259,7 @@ function checkOutcome(game) {
       adjustRep(s, m.faction, -40);
       s.kills += 1;
     }
-    endFight(game, 'killed');
+    if (!nextOne(game)) endFight(game, 'killed');
     return;
   }
   if (s.body.health <= 14) return knockOut(game);
@@ -264,6 +277,105 @@ export function fightMove(game, move, dir = { dx: 0, dy: 0 }) {
   if (move === 'dodge') return void dodge(game, 'you', dir.dx, dir.dy);
   s.action = null;
   begin(game, 'you', move);
+}
+
+// --- A second one ---------------------------------------------------------------
+// Start on one of them and another of theirs comes running. You face one at a time: whoever is
+// nearer when you swing is the one you are fighting; the other keeps hitting from the side.
+
+export const BACKUP_SECONDS = 3;
+const sideOf = (s) => (s.fight?.side ? personById(s, s.fight.side) : null);
+const away = (s, m) => Math.hypot(s.player.x - m.x, (s.player.y - m.y) * 1.4);
+
+function callBackup(game) {
+  const s = game.state;
+  const fight = s.fight;
+  if (fight.called || !fight.npc || fight.time < BACKUP_SECONDS) return;
+  fight.called = true;
+  const first = foe(s);
+  if (first.role === 'raider') return;
+  const friend = s.people[s.floor]?.list.find((p) => p.id !== first.id && p.faction === first.faction && p.role !== 'raider' && p.state === 'idle' && !p.brawl && p.body.health > 30);
+  if (!friend) return;
+  friend.home ??= { room: friend.room, x: friend.x, y: friend.y };
+  // In through the door furthest from you.
+  const room = roomOf(s);
+  const spots = [[300, 500], [1300, 500], [800, 480], [800, 830]].filter(([x, y]) => walkable(x, y, room));
+  const [x, y] = spots.sort((a, b) => away(s, { x: b[0], y: b[1] }) - away(s, { x: a[0], y: a[1] }))[0] ?? [first.x, first.y];
+  Object.assign(friend, { room: s.room, x, y, demand: 0, offer: null });
+  fight.side = friend.id;
+  fight.flank = { ...fighter(), cd: 1.2 };
+  game.emit('backup', friend.id);
+}
+
+// The one at your side becomes the one in front of you, and the other way round.
+function swap(s) {
+  const fight = s.fight;
+  [fight.npc, fight.side] = [fight.side, fight.npc];
+  [fight.them, fight.flank] = [fight.flank, fight.them];
+}
+
+function sendHome(s, p) {
+  if (!p?.home || p.state === 'dead') return;
+  Object.assign(p, p.home, { moving: false });
+  delete p.home;
+}
+
+function tickSide(game, seconds) {
+  const s = game.state;
+  const m = sideOf(s);
+  if (!m) return;
+  const f = s.fight.flank;
+  for (const k of ['cd', 'dodge', 'dodgeCd', 'stagger', 'counter', 'flash']) f[k] = Math.max(0, f[k] - seconds);
+  m.moving = false;
+  m.face = Math.abs(s.player.x - m.x) > Math.abs(s.player.y - m.y) ? (s.player.x > m.x ? 'right' : 'left') : s.player.y > m.y ? 'down' : 'up';
+  if (f.stagger > 0) {
+    f.move = null;
+    return;
+  }
+  if (!f.move) {
+    // He comes at you from the other side of the first.
+    const first = foe(s);
+    const side = first.x > s.player.x ? -1 : 1;
+    const to = { x: s.player.x + side * 100, y: s.player.y };
+    const d = Math.hypot(to.x - m.x, to.y - m.y);
+    if (d > 8) {
+      const step = Math.min(d, 125 * moveFactor(m.body) * seconds);
+      if (slide(m, ((to.x - m.x) / d) * step, ((to.y - m.y) / d) * step, roomOf(s)) > 0.9) slide(m, 0, step, roomOf(s));
+      m.moving = true;
+    }
+    if (away(s, m) <= MOVES.light.reach && f.cd <= 0) Object.assign(f, { move: 'light', t: 0, hit: false });
+    return;
+  }
+  const spec = MOVES[f.move];
+  f.t += seconds;
+  if (!f.hit && f.t >= spec.windup * 1.3) {
+    f.hit = true;
+    strikeFromSide(game, m);
+  }
+  if (f.t >= spec.windup * 1.3 + spec.recover) {
+    f.move = null;
+    f.cd = 1.1 + (1 - m.traits.aggression);
+  }
+}
+
+function strikeFromSide(game, m) {
+  const s = game.state;
+  const you = s.fight.you;
+  if (away(s, m) > MOVES.light.reach || you.dodge > 0) return game.emit('miss');
+  const weapon = m.weapon;
+  let damage = MOVES.light.damage * (weapon ? ITEMS[weapon.id].damage : 1) * strength(m.body, m.character);
+  if (you.block > 0) {
+    damage *= 0.2;
+    game.emit('blocked', 'you');
+  } else {
+    game.emit('hit', 'you');
+    injure(game, s.body, weapon, 'light');
+    s.action = null;
+  }
+  s.body.health = Math.max(0, s.body.health - damage);
+  s.body.lastHarm = 'violence';
+  you.flash = 0.25;
+  if (s.body.health <= 14) knockOut(game);
 }
 
 // --- Cellmate AI ---------------------------------------------------------------
@@ -327,7 +439,10 @@ export function tickFight(game, seconds, input) {
   fight.them.guard = Math.max(0, (fight.them.guard || 0) - seconds);
   fight.them.block = fight.them.guard > 0 && !fight.them.move ? fight.them.block + seconds : 0;
 
+  callBackup(game);
   think(game, seconds);
+  tickSide(game, seconds);
+  if (!s.fight) return;
   // Two bodies, not one: keep an arm's length so both can be read.
   const gap = m.x - p.x;
   if (Math.abs(gap) < 82 && Math.abs(m.y - p.y) < 40) {

@@ -120,3 +120,16 @@ test('a Phase 5 save gains a chest, the floor and locks', () => {
   assert.equal(loaded.chest.length, INVENTORY.chestSlots);
   run(new Game(loaded), 1);
 });
+
+test('a version 11 save from an earlier build gets the fields added since', () => {
+  const data = createRun({ seed: 'old' });
+  for (const k of ['spilled', 'member', 'doleDay', 'companion', 'sweep', 'chain', 'porter']) delete data[k];
+  data.job = { want: 'wire' };
+  const body = JSON.stringify(data);
+  const memory = new Map([['horong.run', JSON.stringify({ v: 11, sum: hashSeed(body), body })]]);
+  const store = createSaveStore({ getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v), removeItem: (k) => memory.delete(k) });
+  const s = store.loadRun();
+  assert.equal(s.chain.broken, 0);
+  assert.deepEqual(s.porter, []);
+  assert.deepEqual(s.job, { want: 'wire' }, 'what was there is kept');
+});

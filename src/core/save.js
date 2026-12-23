@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -42,6 +42,8 @@ const MIGRATIONS = {
   9: (data) => (data.clock ? { ...data, endless: false, moveDay: 0, relocate: false, thread: 0, threadDay: 0, inspector: { bribes: 0, defied: 0 }, inspectionT: 0 } : data),
   // Errands.
   10: (data) => (data.clock ? { ...data, job: null, spilled: {}, member: null, doleDay: 0, companion: false, sweep: null, chain: { cuts: 0, day: 0, broken: 0, wedged: 0 }, porter: [] } : data),
+  // Version 11 was handed out while these were still being added, so fill only what is missing.
+  11: (data) => (data.clock ? { job: null, spilled: {}, member: null, doleDay: 0, companion: false, sweep: null, chain: { cuts: 0, day: 0, broken: 0, wedged: 0 }, porter: [], ...data } : data),
 };
 
 const memory = () => {

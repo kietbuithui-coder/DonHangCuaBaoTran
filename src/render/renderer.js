@@ -329,7 +329,10 @@ export class Renderer {
 
     if (!here) for (const h of place.hazards) drawHazard(ctx, h, hazardState(state, h), t);
     const found = here ? null : incidentHere(state);
-    if (found) drawIncident(ctx, found, place.objects.incident, t, hot('incident'));
+    const spot = () => drawIncident(ctx, found, place.objects.incident, t, hot('incident'), state.seed);
+    // A man stands among the others; a thing lies under their feet.
+    const standing = found?.startsWith('elder_') && found !== 'elder_gone';
+    if (found && !standing) spot();
     // A note lies flat on the floor, under everything.
     for (const [id, o] of props) if (o.kind === 'note') drawProp(ctx, o, { empty: false, hot: hot(id), t });
 
@@ -338,6 +341,7 @@ export class Renderer {
       ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
       [player.y, person],
       ...litter,
+      ...(standing ? [[place.objects.incident.hit.y + 74, spot]] : []),
       ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
       ...(escort(state) ? [[m.y, actor(m, false)]] : []),
       ...(state.warden?.room === state.room ? [[state.warden.y, () => this.warden(ctx, state, t)]] : []),

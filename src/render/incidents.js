@@ -1,6 +1,50 @@
 // The things lying outside the cell. Each has to read at a glance, with no caption.
 import { PAL, glow, ellipse, rrect, poly } from './util.js';
 import { drawItem } from './items.js';
+import { drawCharacter } from './character.js';
+import { createCharacter } from '../systems/character.js';
+
+// The same old man for the whole run.
+const elders = new Map();
+const elder = (seed) => {
+  if (!elders.has(seed)) elders.set(seed, { ...createCharacter(`${seed}:elder`), gender: 'male', hairStyle: 'bald', hairColor: '#cfccc2', shirt: '#8d877a', build: 0.9, height: 0.93 });
+  return elders.get(seed);
+};
+
+// Tally marks in fives: the days he has counted.
+function tally(ctx, x, y, groups) {
+  for (let g = 0; g < groups; g++) {
+    const gx = x + g * 34;
+    for (let i = 0; i < 4; i++) line(ctx, [[gx + i * 6, y - 10], [gx + i * 6 - 2, y + 8]], 3, 'rgba(235,232,214,0.8)');
+    line(ctx, [[gx - 5, y + 3], [gx + 23, y - 6]], 3, 'rgba(235,232,214,0.8)');
+  }
+}
+
+const SCENES = {
+  elder_tally(ctx, x, y, t, seed) {
+    tally(ctx, x + 40, y + 4, 4);
+    drawCharacter(ctx, x, y, elder(seed), { pose: 'search', face: 'right', t: t * 0.35, weak: 0.7 });
+  },
+  elder_hurt(ctx, x, y, t, seed) {
+    ellipse(ctx, x + 14, y + 2, 70, 18, 'rgba(110,30,24,0.55)');
+    ctx.save();
+    ctx.translate(x + 74, y - 14);
+    ctx.rotate(-Math.PI / 2 + 0.05);
+    drawCharacter(ctx, 0, 0, elder(seed), { pose: 'idle', face: 'down', t: Math.sin(t * 1.2) * 0.05, weak: 1, scale: 0.9 });
+    ctx.restore();
+  },
+  elder_show(ctx, x, y, t, seed) {
+    drawCharacter(ctx, x, y, elder(seed), { pose: 'grab', face: 'right', t, weak: 0.5 });
+    // The rope, coiled in his hands.
+    for (const r of [20, 14, 8]) ellipse(ctx, x + 56, y - 108, r, r * 0.7, CLEAR, '#b99a62', 4);
+  },
+  elder_gone(ctx, x, y) {
+    rrect(ctx, x - 74, y - 22, 140, 30, 8, '#4b473d', INK, 3);
+    ellipse(ctx, x + 34, y - 10, 20, 11, '#8d877a', INK, 3);
+    tally(ctx, x - 62, y + 24, 4);
+    line(ctx, [[x + 40, y + 26], [x + 70, y + 26]], 5, 'rgba(235,232,214,0.8)');
+  },
+};
 
 const INK = PAL.ink;
 const CLEAR = 'rgba(0,0,0,0)';
@@ -84,9 +128,9 @@ const ART = {
   },
 };
 
-export function drawIncident(ctx, id, o, t, hot) {
+export function drawIncident(ctx, id, o, t, hot, seed) {
   const x = o.hit.x + o.hit.w / 2;
   const y = o.hit.y + 74;
   glow(ctx, x, y - 14, hot ? 110 : 80, '255,235,160', hot ? 0.35 : 0.1);
-  ART[id](ctx, x, y, t);
+  (ART[id] ?? SCENES[id])(ctx, x, y, t, seed);
 }

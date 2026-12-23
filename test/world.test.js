@@ -243,6 +243,7 @@ const { incidentToday, incidentHere, incidentActions, INCIDENTS, PIPE_DAYS } = a
 // A day on which the wanted thing is lying about, with you standing in that room.
 function findDay(id) {
   const t = setup();
+  t.s.elder.stage = 'over'; // he would take the spot
   for (let day = 2; day < 400; day++) {
     t.s.clock.day = day;
     const it = incidentToday(t.s);
@@ -353,14 +354,16 @@ test('a version 14 save gains the new fields', async () => {
   const { game } = setup();
   const old = structuredClone(game.state);
   old.action = null;
-  for (const k of ['handled', 'owed', 'trail', 'favor', 'pipeUntil']) delete old[k];
+  for (const k of ['handled', 'owed', 'trail', 'favor', 'pipeUntil', 'elder']) delete old[k];
   const m = new Map();
   const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
   const store = createSaveStore(storage);
   store.saveRun(game.state);
   const [key] = m.keys();
   const body = JSON.stringify(old);
-  m.set(key, JSON.stringify({ v: SAVE_VERSION - 1, sum: hashSeed(body), body }));
+  m.set(key, JSON.stringify({ v: 14, sum: hashSeed(body), body }));
   const next = store.loadRun();
   assert.deepEqual(next.owed, []);
+  assert.equal(next.elder.stage, 'tally');
+  assert.ok(SAVE_VERSION > 14);
 });

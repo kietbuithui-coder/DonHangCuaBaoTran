@@ -1,5 +1,6 @@
 // Headless game simulation. No DOM, canvas or audio here: the presentation layer
 // reads `state` and listens to events; input arrives as plain intents.
+import { createElder, elderNewDay, ELDER_HANDLE } from './elder.js';
 import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_SIZES, tierForFloor, famine } from '../data/floors.js';
@@ -105,6 +106,7 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     warden: null, // the guard walking behind you
     unseen: 0, // seconds he has been looking for you
     handled: null, // today's find outside, once dealt with
+    elder: createElder(), // the old man and how far you are in with him
     owed: [], // what someone will leave inside your door
     trail: null, // a chalk mark you are following
     favor: 0, // day you did the guard a good turn
@@ -908,6 +910,7 @@ export class Game {
       this.emit('newDay', s.clock.day);
       if (s.endless && s.clock.day >= s.moveDay) s.relocate = true;
       newDay(this);
+      elderNewDay(this.state);
       s.suspicion = Math.max(0, s.suspicion - 0.15);
       const event = eventOn(s);
       if (event) this.emit('floorEvent', event);
@@ -1070,4 +1073,4 @@ export class Game {
   }
 }
 
-for (const [name, fn] of Object.entries({ ...HANDLE, ...FINDS })) Game.prototype[`do_${name}`] = function () { fn(this); };
+for (const [name, fn] of Object.entries({ ...HANDLE, ...FINDS, ...ELDER_HANDLE })) Game.prototype[`do_${name}`] = function () { fn(this); };

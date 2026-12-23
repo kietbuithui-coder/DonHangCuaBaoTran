@@ -7,6 +7,7 @@ import { addItem, removeAt } from './inventory.js';
 import { giveOrDrop } from './chain.js';
 import { watched, escorted } from './warden.js';
 import { adjustRep } from './factions.js';
+import { elderToday, ELDER_ACTIONS } from './elder.js';
 
 export const INCIDENTS = ['crate', 'starved', 'keys', 'candles', 'burst', 'chalk'];
 const CHANCE = 0.8;
@@ -25,12 +26,16 @@ export function incidentToday(s) {
 // What is lying in the room you are in, if anything. A trail you are following comes first.
 export function incidentHere(s) {
   if (s.trail?.floor === s.floor && s.trail.room === s.room) return 'loose';
+  const old = elderToday(s);
+  if (old?.room === s.room) return `elder_${old.stage}`;
   const it = incidentToday(s);
   return it && it.room === s.room && s.handled !== today(s) ? it.id : null;
 }
 
 export function incidentActions(s) {
-  switch (incidentHere(s)) {
+  const here = incidentHere(s);
+  if (here?.startsWith('elder_')) return ELDER_ACTIONS[here.slice(6)];
+  switch (here) {
     case 'crate': return ['loot'];
     case 'starved': return ['feed'];
     // Handing them back only makes sense with their owner standing there.

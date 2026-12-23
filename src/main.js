@@ -129,6 +129,7 @@ function onEvent(type, data) {
     case 'delivered': audio.play('knock'); save(); break;
     case 'trail': audio.play('search'); save(); break;
     case 'happening': audio.play(data === 'rats' || data === 'leak' ? 'slip' : 'knock'); save(); break;
+    case 'elder': speaker = 'elder'; hud.bubble(null, T().elder[data]); audio.play('voice'); save(); break;
     case 'warden': speaker = 'warden'; hud.bubble(null, T().warden[data]); audio.play(data === 'weapon' ? 'deny' : 'voice'); save(); break;
     case 'newDay':
       if (game.state.endless && data === game.state.moveDay - 1) hud.toast(msg.moveSoon);
@@ -576,7 +577,7 @@ function frame(now) {
   const prompt = paused || hud.chestOpen ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  const talker = speaker === 'warden' ? (state.warden && { ...state.warden, state: 'idle' }) : speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
+  const talker = speaker === 'elder' ? (inCell(state) ? null : { x: 650, y: 760, state: 'idle' }) : speaker === 'warden' ? (state.warden && { ...state.warden, state: 'idle' }) : speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
   if (talker) hud.bubble(renderer.toScreen(talker.x, talker.y - (talker.state === 'idle' ? 270 : 130)));
   if (!talker) hud.bubble({ x: -999, y: -999 });
   hud.offer(paused ? null : inCell(state) ? mate?.offer : peopleHere(state).find((p) => p.offer)?.offer);

@@ -41,6 +41,9 @@ Saved with migration.
 - **Phase 9, second pass:** the guard walks round furniture; prisoners near him hold their demands, turn away and stop
   brawling; six finds outside the cell (broken crate, starving prisoner, dropped keys, candles, burst pipe, chalk mark),
   several with consequences on later days.
+- **Phase 10:** the old man (four meetings told by scenes, ending in the rope); two-against-one fights; carry and
+  punish errands; four built-in room shapes; the card and the marks lock swap places on about half the floors; riot
+  fires that burn and a burning barricade; prisoners edge away from the guard.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
@@ -55,15 +58,15 @@ Saved with migration.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Thieves are not seen at work: you only find what is gone. NPCs fight each other but do not barter.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
-- Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
-- Riots change behaviour and leave things lying about; there are no special event rooms.
-- Errands are fetch-and-carry only, one at a time. Brawls only happen while you walk in, one per room per day.
+- Rooms share one outer footprint; the shape inside is one of five. People pacing still walk straight and give up when something is in the way.
+- Riots are shown in the corridor only; there are no special event rooms.
+- One errand at a time. Brawls only happen while you walk in, one per room per day.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- The story is text only: no scenes, events or characters of its own. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
+- The scraps of paper are still text; only the old man's story is told in scenes, and no ending depends on him beyond the rope. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
   nobody has judged a full run for fairness.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count, endings seen and the five longest runs.
-- Fights are one against one.
+- At most two against you, and only if that faction has a second person on the floor. The one at your side only jabs, and a well-timed guard does not counter them.
 - Fleeing a cellmate means keeping your distance inside the cell.
 - Fight tuning comes from simulated players only; it has not been felt by a human.
 - No NPC-to-NPC relationships. No personal goals or deception in dialogue.

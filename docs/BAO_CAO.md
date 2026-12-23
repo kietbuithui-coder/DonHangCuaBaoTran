@@ -4,7 +4,7 @@
 
 GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 đã merge). 147 bài kiểm thử đạt ở bản đó.
 
-**Cập nhật sau báo cáo (chưa merge):** lính canh đi vòng đồ đạc, tù nhân e dè khi ông ta nhìn, thêm 6 sự việc bằng hình ngoài buồng giam, README đã sửa. Bảng "Còn lại" bên dưới viết trước các thay đổi này.
+**Cập nhật sau báo cáo (PR #5, chưa merge):** lính canh đi vòng đồ đạc và tù nhân tránh ông ta; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. Bảng "Còn lại" bên dưới viết trước các thay đổi này; phần còn thực sự thiếu nằm ở mục "Known gaps" của `docs/ROADMAP.md`.
 
 **Nguồn đối chiếu:** `docs/ROADMAP.md` và `docs/EXPANSION_PROMPT.md`. Trong repo không có prompt gốc đầy đủ của dự án, nên báo cáo này không đối chiếu từng dòng với nó.
 

@@ -21,7 +21,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <p>${story.ui.goal}</p>
     <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
-    <p>${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
+    <p>${state.member ? `${u.member} ${T.faction[state.member]}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
     ${check('guide', T.help.toggle, settings.guide)}${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
     <label>${u.language}<select data-set="lang">${option('vi', 'Tiếng Việt', settings.lang)}${option('en', 'English', settings.lang)}</select></label>

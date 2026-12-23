@@ -11,6 +11,8 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 
 People on the floors have errands: bring them what they ask within three days for supplies you would struggle to find.
 
+Once a faction trusts you, their trader will take you in: a ration every day, but their rivals turn against you.
+
 A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
 
 ## Controls

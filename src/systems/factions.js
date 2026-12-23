@@ -11,6 +11,7 @@ import { addItem, removeAt, canAdd } from './inventory.js';
 import { worth } from './cellmate.js';
 import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
+import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
 import { behave, chasers, hearNews } from './reactions.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
@@ -111,7 +112,7 @@ export function personActions(s, p) {
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
   if (p.ask) return ['takeJob', 'passJob'];
-  return ['talk', 'trade', 'give', ...(canDeliver(s, p) ? ['deliver'] : []), ...(canAsk(s, p) ? ['askJob'] : []), 'attack'];
+  return ['talk', 'trade', 'give', ...(canDeliver(s, p) ? ['deliver'] : []), ...(canAsk(s, p) ? ['askJob'] : []), ...(canJoin(s, p) ? ['join'] : []), ...(canDole(s, p) ? ['dole'] : []), 'attack'];
 }
 
 // Your selected food or water, otherwise the least valuable food you carry.
@@ -231,9 +232,10 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver,
+  askJob, takeJob, passJob, deliver, join, dole,
 
   attack(game, p) {
+    betray(game, p.faction);
     startFight(game, 'player', p);
   },
 
@@ -335,6 +337,7 @@ export function newDay(game) {
     f.power = Math.max(1, Math.min(6, f.power + rng.int(-1, 1)));
     f.rep -= Math.sign(f.rep) * Math.min(Math.abs(f.rep), 2); // grudges and gratitude both fade
   }
+  memberNewDay(s);
   for (const [floor, entry] of Object.entries(s.people)) {
     for (const p of entry.list) {
       p.body.health = Math.min(100, p.body.health + 40);

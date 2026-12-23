@@ -1,3 +1,4 @@
+import { join, dole, betray, RIVAL } from '../src/systems/membership.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
@@ -181,4 +182,22 @@ test('a Phase 4 save gains factions', () => {
   const loaded = createSaveStore(storage).loadRun();
   assert.equal(Object.keys(loaded.factions).length, 5);
   run(new Game(loaded), 2);
+});
+
+test('joining gets a daily ration, costs a rival and ends if you turn on them', () => {
+  const s = createRun({ seed: 'join', floor: 30 });
+  const game = new Game(s);
+  s.room = 'common';
+  const p = peopleOn(s).find((q) => q.role === 'trader');
+  assert.ok(!personActions(s, p).includes('join'));
+  s.factions[p.faction].rep = 40;
+  const rival = s.factions[RIVAL[p.faction]].rep;
+  join(game, p);
+  assert.equal(s.member, p.faction);
+  assert.equal(s.factions[RIVAL[p.faction]].rep, rival - 35);
+  dole(game, p);
+  assert.ok(s.inventory.some((it) => it?.id === 'bread'));
+  assert.ok(!personActions(s, p).includes('dole'), 'once a day');
+  betray(game, p.faction);
+  assert.equal(s.member, null);
 });

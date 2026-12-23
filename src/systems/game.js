@@ -86,6 +86,7 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
     job: null, // one errand at a time
+    member: null, doleDay: 0, // the faction you belong to
     spilled: {}, // rooms already picked over in a riot
     encounter: null, // something is happening and waits for your answer
     encounterDay: 0,

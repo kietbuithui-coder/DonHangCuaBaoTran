@@ -134,11 +134,11 @@ test('a drawn weapon is noticed, and dropped food is a bribe', () => {
   assert.ok(events.some((e) => e.data?.key === 'weapon'));
   delete s.inventory[1].equipped;
   p.body.hunger = 30;
-  p.demand = 10;
+  p.demand = 16; // the way round a wall is longer
   s.inventory[2] = { id: 'bread', qty: 1, fresh: 1 };
   Object.assign(s.player, { x: 420, y: 560 });
   game.dropSlot(2);
-  run(game, 9);
+  run(game, 12);
   assert.equal(groundHere(s).length, 0);
   assert.equal(p.demand, 0);
   assert.ok(p.pocket.some((i) => i.id === 'bread'));

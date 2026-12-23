@@ -4,7 +4,7 @@ import { createElder, elderNewDay, ELDER_HANDLE } from './elder.js';
 import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_SIZES, tierForFloor, famine } from '../data/floors.js';
-import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
+import { OBJECTS, SPAWN, walkable, liftStand, unstick } from '../data/room.js';
 import { ENDLESS, INSPECT } from '../data/recipes.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
@@ -141,6 +141,7 @@ export class Game {
     this.listeners = [];
     this.path = [];
     this.pending = null;
+    if (state.player) this.unstickAll();
   }
 
   on(fn) {
@@ -409,6 +410,14 @@ export class Game {
 
   // --- Leaving the cell ----------------------------------------------------------
 
+  // Saves and dropped things from before a room had its present shape.
+  unstickAll() {
+    const s = this.state;
+    if (inCell(s)) return;
+    const room = roomOf(s);
+    for (const thing of [s.player, ...(s.people[s.floor]?.list ?? []).filter((p) => p.room === s.room), ...(s.ground[`${s.floor}:${s.room}`] ?? [])]) unstick(thing, room);
+  }
+
   goRoom(to) {
     const s = this.state;
     const from = s.room;
@@ -417,6 +426,7 @@ export class Game {
     const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
     this.cancelPath();
+    this.unstickAll();
     arrive(s);
     this.emit('enterRoom', to);
     if (to !== 'cell') {

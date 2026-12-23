@@ -13,6 +13,7 @@ import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { drawHappening, drawSignal, drawRiot } from './happenings.js';
 import { drawIncident } from './incidents.js';
+import { drawBlock } from './blocks.js';
 import { incidentHere } from '../systems/incidents.js';
 import { smoking } from '../systems/warden.js';
 import { alive } from '../systems/cellmate.js';
@@ -350,6 +351,7 @@ export class Renderer {
       ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
       [player.y, person],
       ...litter,
+      ...place.obstacles.filter((o) => o.shape).map((o) => [o.y2, () => drawBlock(ctx, o)]),
       ...(standing ? [[place.objects.incident.hit.y + 74, spot]] : []),
       ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id ? state.fight.them : state.fight?.side === q.id ? state.fight.flank : null)]),
       ...(escort(state) ? [[m.y, actor(m, false)]] : []),

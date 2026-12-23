@@ -20,6 +20,7 @@ import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
 import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
 import { addRecord } from './systems/records.js';
+import { escort } from './systems/companion.js';
 import { nextGoal } from './systems/guide.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
@@ -102,6 +103,7 @@ function onEvent(type, data) {
       break;
     case 'lockOpen': showLock(data); break;
     case 'pin': audio.play('pin'); break;
+    case 'allyHit': audio.play('hit'); break;
     case 'slip': audio.play('slip'); save(); break;
     case 'crafted': audio.play('craft'); save(); break;
     case 'hideOpen': hideSelected = null; showHides(); break;
@@ -587,7 +589,7 @@ function frame(now) {
   const prompt = paused || hud.chestOpen ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  const talker = speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) ? mate : null;
+  const talker = speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
   if (talker) hud.bubble(renderer.toScreen(talker.x, talker.y - (talker.state === 'idle' ? 270 : 130)));
   if (!talker) hud.bubble({ x: -999, y: -999 });
   hud.offer(paused ? null : inCell(state) ? mate?.offer : peopleHere(state).find((p) => p.offer)?.offer);

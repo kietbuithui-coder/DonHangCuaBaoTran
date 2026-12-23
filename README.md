@@ -13,6 +13,8 @@ People on the floors have errands: bring them what they ask within three days fo
 
 Once a faction trusts you, their trader will take you in: a ration every day, but their rivals turn against you.
 
+A cellmate who trusts you can be asked along: they follow you out, hit back in fights and nobody asks two people for a toll.
+
 A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
 
 ## Controls

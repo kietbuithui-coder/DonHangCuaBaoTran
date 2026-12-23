@@ -5,6 +5,7 @@ import { consume } from './food.js';
 import { inCell } from './floorgen.js';
 import { startFight, inFight, PARLEY, MERCY } from './combat.js';
 import { alive, attitude, say, remember, worth, mateGain, refuseDemand, POCKET } from './cellmate.js';
+import { canInvite, invite, stayHere } from './companion.js';
 
 // Which actions make sense right now. Barter and pacts open up with time or trust.
 export function socialActions(state) {
@@ -21,6 +22,8 @@ export function socialActions(state) {
   if (state.clock.day >= 4 || m.trust >= 10) list.push('trade');
   if (state.body.hunger < 45 || state.body.thirst < 45) list.push('ask');
   if (!m.pact && (state.clock.day >= 2 || m.trust >= 10)) list.push('pact');
+  if (canInvite(state)) list.push('invite');
+  if (state.companion) list.push('stayHere');
   list.push('threaten', 'attack');
   return list;
 }
@@ -40,6 +43,9 @@ function chooseGift(state, selected) {
 export const SOCIAL = {
   ...PARLEY,
   ...MERCY,
+
+  invite,
+  stayHere,
 
   attack(game) {
     startFight(game, 'player');

@@ -12,6 +12,7 @@ import { worth } from './cellmate.js';
 import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
 import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
+import { escort } from './companion.js';
 import { behave, chasers, hearNews } from './reactions.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
@@ -291,7 +292,7 @@ export function greet(game) {
       speak(game, p, 'hostile');
       return startFight(game, 'mate', p);
     }
-    if (!truce && !riot && p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
+    if (!truce && !riot && !escort(s) && p.role === 'guard' && FACTIONS[p.faction].toll && mood !== 'friendly' && p.paidDay < s.clock.day) {
       p.demand = TOLL_SECONDS;
       speak(game, p, 'demand');
     } else if (mood === 'friendly' && p.giftDay < s.clock.day) {

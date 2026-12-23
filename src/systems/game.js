@@ -21,6 +21,7 @@ import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, r
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
+import { arrive, escort } from './companion.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
@@ -86,6 +87,7 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
     job: null, // one errand at a time
+    companion: false, // your cellmate is out with you
     member: null, doleDay: 0, // the faction you belong to
     spilled: {}, // rooms already picked over in a riot
     encounter: null, // something is happening and waits for your answer
@@ -393,6 +395,7 @@ export class Game {
     const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
     this.cancelPath();
+    arrive(s);
     this.emit('enterRoom', to);
     if (to !== 'cell') greet(this);
     else for (const id of s.raided.splice(0)) this.emit('stolen', id);

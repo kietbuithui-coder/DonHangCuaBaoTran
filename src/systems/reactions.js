@@ -179,7 +179,7 @@ export function forage(game) {
   const lying = s.ground[`${s.floor}:cell`] ?? [];
   let source = lying;
   let at = lying.findIndex(edible);
-  if (at < 0 && m.trust < 20 && !inCell(s)) {
+  if (at < 0 && m.trust < 20 && !inCell(s) && !s.companion) {
     source = s.chest;
     at = s.chest.findIndex(edible);
   }

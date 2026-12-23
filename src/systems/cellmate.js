@@ -12,6 +12,7 @@ import { createCharacter } from './character.js';
 import { startFight } from './combat.js';
 import { findPath } from './pathfinding.js';
 import { inCell } from './floorgen.js';
+import { escort, follow } from './companion.js';
 
 export const POCKET = 5;
 export const DEMAND_SECONDS = 9;
@@ -333,6 +334,7 @@ export function tickCellmate(game, seconds, hours) {
   if (m.body.health < 20 || m.body.hunger <= 1 || m.body.thirst <= 1) {
     if (!useOwn(game)) {
       m.state = 'collapsed';
+      s.companion = false; // dragged home
       m.task = null;
       m.demand = 0;
       game.emit('mateCollapsed');
@@ -354,6 +356,9 @@ export function tickCellmate(game, seconds, hours) {
     if (inCell(s)) nightTheft(game);
     return;
   }
+
+  // Out with you, they have no cell chores.
+  if (escort(s)) return follow(game, seconds);
 
   if (m.demand > 0) {
     m.demand -= seconds;

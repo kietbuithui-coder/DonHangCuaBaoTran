@@ -15,6 +15,7 @@ import { alive } from '../systems/cellmate.js';
 import { groundHere } from '../systems/game.js';
 import { peopleHere, holderOf } from '../systems/factions.js';
 import { FACTIONS } from '../data/factions.js';
+import { escort } from '../systems/companion.js';
 import { isDark, hazardState, roomOf, inCell, isLocked, objectKey, actionsOf } from '../systems/floorgen.js';
 import { drawDoor, drawProp, drawDecor, drawWater, drawFumes, drawMark, drawHazard } from './props.js';
 
@@ -297,6 +298,7 @@ export class Renderer {
       [player.y, person],
       ...litter,
       ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
+      ...(escort(state) ? [[m.y, actor(m, false)]] : []),
     ] : [
       [690, () => room.drawCot(ctx, sleeper)],
       [650, () => room.drawStove(ctx, t, action?.type === 'cook', (x, y) => action.item && drawItem(ctx, action.item, x, y, 52))],

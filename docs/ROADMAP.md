@@ -44,7 +44,7 @@ Saved with migration.
 - No riot or event rooms.
 - Faction people do not deal with each other. Errands are fetch-and-carry only, one at a time; there is no joining a faction.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- The cellmate never leaves the cell.
+- A cellmate who follows you out does not loot, carry or talk out there, and has no pathfinding.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count and best day count.

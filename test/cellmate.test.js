@@ -1,3 +1,5 @@
+import { invite, escort, follow } from '../src/systems/companion.js';
+import { peopleOn } from '../src/systems/factions.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game } from '../src/systems/game.js';
@@ -174,4 +176,28 @@ test('a Phase 1 save gains a cellmate and a Phase 2 save keeps their memory', ()
   store.saveRun(loaded);
   assert.deepEqual(store.loadRun().mate.memory, [{ type: 'saved', day: 1 }]);
   assert.equal(store.loadRun().mate.trust, 55);
+});
+
+test('a trusting cellmate follows you out, helps in a fight and goes home hurt', () => {
+  const s = createRun({ seed: 'walk', floor: 30 });
+  const game = new Game(s);
+  s.clock.hour = 14;
+  assert.ok(!socialActions(s).includes('invite'));
+  s.mate.trust = 50;
+  assert.ok(socialActions(s).includes('invite'));
+  invite(game);
+  game.goRoom('corridor');
+  assert.ok(escort(s));
+  assert.ok(Math.hypot(s.mate.x - s.player.x, s.mate.y - s.player.y) < 120);
+  const p = peopleOn(s).find((q) => q.room === 'corridor');
+  p.demand = 0;
+  s.fight = { npc: p.id };
+  Object.assign(p, { x: s.mate.x + 80, y: s.mate.y });
+  const before = p.body.health;
+  follow(game, 0.1);
+  assert.ok(p.body.health < before);
+  s.fight = null;
+  s.mate.body.health = 20;
+  follow(game, 0.1);
+  assert.equal(s.companion, false);
 });

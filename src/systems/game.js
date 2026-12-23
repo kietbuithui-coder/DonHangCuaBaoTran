@@ -23,6 +23,7 @@ import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, 
 import { tickFight, fightMove } from './combat.js';
 import { examine, saw, wedge, createChain, giveOrDrop } from './chain.js';
 import { arrive, escort, helpSearch, carry, remark } from './companion.js';
+import { thieves } from './society.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
@@ -92,7 +93,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     chain: createChain(),
     porter: [], // what your cellmate is carrying for you
     companion: false, // your cellmate is out with you
-    member: null, doleDay: 0, // the faction you belong to
+    member: null, doleDay: 0, deeds: 0, // the faction you belong to, and what you have done for it
+    brawls: {}, // the day a room last saw two sides fight
+    raid: null, // thieves called while you were out
     spilled: {}, // rooms already picked over in a riot
     encounter: null, // something is happening and waits for your answer
     encounterDay: 0,
@@ -409,6 +412,8 @@ export class Game {
     }
     else {
       for (const id of s.raided.splice(0)) this.emit('stolen', id);
+      if (s.raid) this.emit('raid', s.raid);
+      s.raid = null;
       // Home again: they empty their pockets for you.
       if (s.porter.length) {
         const got = s.porter.splice(0);
@@ -887,7 +892,10 @@ export class Game {
     const s = this.state;
     const hourBefore = Math.floor(s.clock.hour);
     s.clock.hour += hours;
-    if (Math.floor(s.clock.hour) !== hourBefore) forage(this);
+    if (Math.floor(s.clock.hour) !== hourBefore) {
+      forage(this);
+      thieves(this);
+    }
     while (s.clock.hour >= 24) {
       s.clock.hour -= 24;
       s.clock.day += 1;

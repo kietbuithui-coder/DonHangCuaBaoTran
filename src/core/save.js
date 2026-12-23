@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -44,6 +44,8 @@ const MIGRATIONS = {
   10: (data) => (data.clock ? { ...data, job: null, spilled: {}, member: null, doleDay: 0, companion: false, sweep: null, chain: { cuts: 0, day: 0, broken: 0, wedged: 0 }, porter: [] } : data),
   // Version 11 was handed out while these were still being added, so fill only what is missing.
   11: (data) => (data.clock ? { job: null, spilled: {}, member: null, doleDay: 0, companion: false, sweep: null, chain: { cuts: 0, day: 0, broken: 0, wedged: 0 }, porter: [], ...data } : data),
+  // Faction ranks, brawls and cell thieves.
+  12: (data) => (data.clock ? { ...data, deeds: 0, brawls: {}, raid: null } : data),
 };
 
 const memory = () => {

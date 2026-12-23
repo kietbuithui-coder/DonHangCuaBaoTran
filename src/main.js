@@ -110,6 +110,8 @@ function onEvent(type, data) {
     case 'seized': hud.toast(msg.seized, data); audio.play('deny'); save(); break;
     case 'chainBroke': hud.toast(msg.chainBroke); audio.play('keys'); renderer.shake = 14; save(); break;
     case 'allyHit': audio.play('hit'); break;
+    case 'scuffle': audio.play('hit'); break;
+    case 'raid': hud.toast(data.caught ? msg.raidCaught : `${msg.raided} ${T().faction[data.faction]}`); audio.play('deny'); save(); break;
     case 'slip': audio.play('slip'); save(); break;
     case 'crafted': audio.play('craft'); save(); break;
     case 'hideOpen': hideSelected = null; showHides(); break;
@@ -419,7 +421,7 @@ function actionsFor(target) {
       below: true,
       keys: !game.state.fight,
       parley: !!game.state.fight,
-      actions: list.map((a) => ({ label: t.action[a], run: () => game.deal(p.id, a, hud.selected) })),
+      actions: list.map((a) => ({ label: a === 'back' ? `${t.action.back} ${t.faction[p.faction]}` : t.action[a], run: () => game.deal(p.id, a, hud.selected) })),
     };
   }
   if (target.kind === 'cargo') {

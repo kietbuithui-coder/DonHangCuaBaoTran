@@ -248,7 +248,9 @@ export class Renderer {
         ctx.restore();
         return;
       }
-      const pose = m.state === 'yield' ? 'yield' : fightPose(fighting ? state.fight.them : null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
+      // Two of theirs going at each other trade blows out of step.
+      const scuffle = m.brawl ? ['windup', 'punch', 'guard', 'hurt'][(Math.floor(t * 4) + (m.role === 'raider' ? 2 : 0)) % 4] : null;
+      const pose = m.state === 'yield' ? 'yield' : scuffle ?? fightPose(fighting ? state.fight.them : null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
       drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
       if (fighting) {
         // Their remaining strength, and a tell before every blow.

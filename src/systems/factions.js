@@ -14,6 +14,7 @@ import { startFight, PARLEY } from './combat.js';
 import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
 import { escort } from './companion.js';
 import { behave, chasers, hearNews } from './reactions.js';
+import { back, maybeBrawl, tickSociety, clearRaiders } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
@@ -46,7 +47,7 @@ function stock(s, faction, key) {
   return want ? goods.filter((g) => !isFood(g.id) || !rng.chance(0.7 * want)) : goods;
 }
 
-function createPerson(s, faction, role, room, n) {
+export function createPerson(s, faction, role, room, n) {
   const key = `${s.floor}:${faction}:${role}`;
   const rng = createRng(s.seed, 'person', key);
   const character = createCharacter(`${s.seed}:${key}`);
@@ -112,6 +113,7 @@ export function personActions(s, p) {
   if (s.fight) return s.fight.npc === p.id ? ['truce', 'appease', 'surrender'] : [];
   if (p.state === 'dead') return p.pocket.length || p.weapon ? ['strip'] : [];
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
+  if (p.brawl) return ['back'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
   if (p.ask) return ['takeJob', 'passJob'];
@@ -248,7 +250,7 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver, join, dole,
+  askJob, takeJob, passJob, deliver, join, dole, back,
 
   attack(game, p) {
     betray(game, p.faction);
@@ -292,8 +294,9 @@ function spill(game) {
 export function greet(game) {
   const s = game.state;
   spill(game);
+  maybeBrawl(game);
   for (const p of peopleHere(s)) {
-    if (p.state !== 'idle') continue;
+    if (p.state !== 'idle' || p.brawl) continue;
     const mood = standing(s, p.faction);
     p.offer = null;
     p.ask = null;
@@ -326,6 +329,7 @@ export function greet(game) {
 export function tickPeople(game, seconds) {
   const s = game.state;
   chasers(game, seconds);
+  tickSociety(game, seconds);
   for (const p of peopleHere(s)) {
     if (p.state === 'dead') continue;
     const fighting = s.fight?.npc === p.id;
@@ -334,7 +338,7 @@ export function tickPeople(game, seconds) {
       p.yieldFor -= seconds;
       if (p.yieldFor <= 0) p.state = 'idle';
     }
-    if (fighting) continue;
+    if (fighting || p.brawl || p.backing) continue;
     behave(game, p, seconds);
     if (p.demand > 0 && !s.fight) {
       p.demand -= seconds;
@@ -354,6 +358,7 @@ export function newDay(game) {
     f.rep -= Math.sign(f.rep) * Math.min(Math.abs(f.rep), 2); // grudges and gratitude both fade
   }
   memberNewDay(s);
+  clearRaiders(s);
   for (const [floor, entry] of Object.entries(s.people)) {
     for (const p of entry.list) {
       p.body.health = Math.min(100, p.body.health + 40);

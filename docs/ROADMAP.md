@@ -33,6 +33,8 @@ Saved with migration.
 - **Phase 7 (basic, done):** endless mode, polish.
 - Since then (basic): errands, faction membership, a cellmate who comes out with you, riot days, fifteen happenings,
   a board of best runs, a visible cell search, a random-play crash test.
+- **Phase 8, a living prison (basic, done):** rivals brawl and you can back a side, three ranks inside a faction,
+  thieves who visit cells left unattended.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
@@ -41,11 +43,11 @@ Saved with migration.
 - Endless mode has no events of its own; the record board lives only in this browser.
 - Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
-- Faction people never take from your chest; NPCs still do not deal with each other.
+- Thieves are not seen at work: you only find what is gone. NPCs fight each other but do not barter.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
 - Riots change behaviour and leave things lying about; there are no special event rooms.
-- Faction people do not deal with each other. Errands are fetch-and-carry only, one at a time; membership has no missions or ranks of its own.
+- Errands are fetch-and-carry only, one at a time. Brawls only happen while you walk in, one per room per day.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.

@@ -3,7 +3,8 @@
 import { MOVES, DODGE, PERFECT_BLOCK, COUNTER_WINDOW, ESCAPE, FISTS } from '../data/combat.js';
 import { ITEMS, isFood } from '../data/items.js';
 import { roomOf } from './floorgen.js';
-import { speak, adjustRep, personById } from './factions.js';
+import { speak, adjustRep, personById, holderOf } from './factions.js';
+import { rankOf } from './membership.js';
 import { walkable } from '../data/room.js';
 import { equippedWeapon, addItem, removeAt, canAdd } from './inventory.js';
 import { weakness, moveFactor } from './survival.js';
@@ -250,7 +251,9 @@ function checkOutcome(game) {
   }
   if (s.body.health <= 14) return knockOut(game);
   // The frightened give up early, the violent fight nearly to the end.
-  if (m.body.health < 18 + m.traits.fear * 40 - m.traits.aggression * 10) return yieldFoe(game);
+  // On your own people's floor, nobody wants to hurt one of their bosses for long.
+  const feared = m.faction && rankOf(s) === 2 && holderOf(s) === s.member ? 15 : 0;
+  if (m.body.health < 18 + feared + m.traits.fear * 40 - m.traits.aggression * 10) return yieldFoe(game);
 }
 
 // --- Player input --------------------------------------------------------------

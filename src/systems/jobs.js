@@ -2,6 +2,7 @@
 import { createRng } from '../core/rng.js';
 import { addItem, removeAt } from './inventory.js';
 import { adjustRep, speak, standing } from './factions.js';
+import { deed } from './membership.js';
 
 // [wanted, how many, reward]. Things that can be found or made, paid for with things that are hard to get.
 export const ERRANDS = [
@@ -20,7 +21,7 @@ export const JOB_DAYS = 3;
 const usable = (it, id) => it?.id === id && it.fresh !== 0;
 export const carried = (s, id) => s.inventory.reduce((n, it) => n + (usable(it, id) ? it.qty : 0), 0);
 
-export const canAsk = (s, p) => !s.job && p.jobDay !== s.clock.day && standing(s, p.faction) !== 'hostile';
+export const canAsk = (s, p) => !s.job && p.role !== 'raider' && p.jobDay !== s.clock.day && standing(s, p.faction) !== 'hostile';
 export const isClient = (s, p) => !!s.job && s.job.person === p.id && s.job.floor === s.floor && s.job.faction === p.faction;
 export const canDeliver = (s, p) => isClient(s, p) && carried(s, s.job.want) >= s.job.qty;
 
@@ -60,6 +61,7 @@ export function deliver(game, p) {
   adjustRep(s, p.faction, 12);
   speak(game, p, 'jobDone');
   game.emit('found', reward);
+  deed(game, p.faction);
 }
 
 // Once a day: a dead client cancels the errand, a late one is held against you.

@@ -2,6 +2,7 @@ import { canFullscreen, toggleFullscreen } from './screen.js';
 import { itemIcon } from '../render/items.js';
 import { STORY, ENDING_IDS, FRAGMENTS } from '../data/story.js';
 import { holderOf, standing } from '../systems/factions.js';
+import { rankOf, RANK_AT } from '../systems/membership.js';
 // Settings (pauses the game) and the death screen. Everything wordy lives here, not in the HUD.
 const overlay = () => document.getElementById('overlay');
 const panel = () => document.getElementById('panel');
@@ -23,7 +24,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <p>${story.ui.goal}</p>
     <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
-    <p>${state.member ? `${u.member} ${T.faction[state.member]}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
+    <p>${state.member ? `${u.member} ${T.faction[state.member]} · ${u.ranks[rankOf(state)]}${rankOf(state) < 2 ? ` (${state.deeds}/${RANK_AT[rankOf(state) + 1]})` : ''}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
     ${check('guide', T.help.toggle, settings.guide)}${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
     ${size('buttonSize', u.buttonSize, settings.buttonSize)}

@@ -72,6 +72,7 @@ export const LINES = {
 export const FACTION_LINES = {
   vi: {
     any: {
+      job: ['Giúp tao việc này, không để mày thiệt.'], jobDone: ['Giữ lời. Của mày đây.'],
       meet: ['Mặt mới à.'], idle: ['Sống được tới giờ là giỏi.'], demand: ['Đi qua thì phải nộp.'], paid: ['Được. Đi đi.'], refused: ['Nhớ mặt mày rồi.'],
       hostile: ['Mày không được chào đón.'], thanks: ['Ghi nhận.'], offer: ['Cái này, đổi cái kia.'], deal: ['Xong.'], noDeal: ['Chừng đó không đủ.'], yield: ['Thôi! Tao chịu.'], gift: ['Cầm lấy. Người nhà cả.'],
       caught: ['Ê. Đồ đó có chủ.'], thief: ['Ăn cắp trước mặt tao?'], weapon: ['Cất cái đó đi.'], grateful: ['…Cái này của tao nhé. Cảm ơn.'], heal: ['Đứng yên, để tao buộc lại.'],
@@ -85,6 +86,7 @@ export const FACTION_LINES = {
   },
   en: {
     any: {
+      job: ['Do something for me. I pay.'], jobDone: ['You kept your word. Here.'],
       meet: ['A new face.'], idle: ['Still breathing. Good for you.'], demand: ['You pass, you pay.'], paid: ['Fine. Go.'], refused: ['I’ll remember your face.'],
       hostile: ['You’re not welcome.'], thanks: ['Noted.'], offer: ['This for that.'], deal: ['Done.'], noDeal: ['Not for that much.'], yield: ['Enough! I’m done.'], gift: ['Take it. You’re one of ours.'],
       caught: ['Hey. That has an owner.'], thief: ['Stealing right in front of me?'], weapon: ['Put that away.'], grateful: ['…Mine now. Thanks.'], heal: ['Hold still, let me tie that.'],

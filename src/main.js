@@ -20,6 +20,7 @@ import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
 import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
 import { nextGoal } from './systems/guide.js';
+import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -571,6 +572,7 @@ function frame(now) {
   const line = document.getElementById('goal');
   line.hidden = !goal;
   if (goal && line.textContent !== T().goal[goal]) line.textContent = T().goal[goal];
+  showJob(paused);
   const fighting = !!state.fight && !paused;
   pad.hidden = !fighting;
   // There is nowhere to run from your own cellmate.
@@ -603,3 +605,17 @@ requestAnimationFrame(frame);
 
 // Read-only handle for automated browser tests.
 globalThis.__horong = { get game() { return game; }, renderer };
+
+// The errand on offer in this room, otherwise the one you have taken.
+function showJob(paused) {
+  const s = game.state;
+  const t = T();
+  const list = (ids) => ids.map((id) => t.item[id]).join(', ');
+  const asking = peopleHere(s).find((p) => p.ask);
+  let text = '';
+  if (asking) text = t.ui.jobOffer(list([asking.ask.want]), asking.ask.qty, list(asking.ask.reward), JOB_DAYS);
+  else if (s.job) text = t.ui.jobLine(list([s.job.want]), carried(s, s.job.want), s.job.qty, t.faction[s.job.faction], s.job.floor, Math.max(0, s.job.due - s.clock.day));
+  const el = document.getElementById('job');
+  el.hidden = paused || !text || hud.chestOpen;
+  if (el.textContent !== text) el.textContent = text;
+}

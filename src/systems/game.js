@@ -85,6 +85,7 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     suspicion: 0, // 0..1: how closely the searchers look
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
+    job: null, // one errand at a time
     encounter: null, // something is happening and waits for your answer
     encounterDay: 0,
     notes: [], // story scraps read this run

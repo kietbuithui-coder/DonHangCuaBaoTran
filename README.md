@@ -9,6 +9,8 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 
 **Play without installing anything:** download `HoRong.html` and open it in Chrome, Edge or Firefox. After changing the source, run `npm run build`.
 
+People on the floors have errands: bring them what they ask within three days for supplies you would struggle to find.
+
 A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
 
 ## Controls

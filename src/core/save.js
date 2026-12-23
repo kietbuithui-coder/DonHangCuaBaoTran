@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -40,6 +40,8 @@ const MIGRATIONS = {
   8: (data) => (data.clock ? { ...data, picked: {}, pins: {}, traps: {}, hides: {}, wireDay: 0, suspicion: 0, inspected: data.clock.day, inspection: false, encounter: null, encounterDay: data.clock.day } : data),
   // Endless runs, an inspector with a memory and a story that unfolds over days.
   9: (data) => (data.clock ? { ...data, endless: false, moveDay: 0, relocate: false, thread: 0, threadDay: 0, inspector: { bribes: 0, defied: 0 }, inspectionT: 0 } : data),
+  // Errands.
+  10: (data) => (data.clock ? { ...data, job: null } : data),
 };
 
 const memory = () => {

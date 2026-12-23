@@ -42,7 +42,7 @@ Saved with migration.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
 - No riot or event rooms.
-- Faction people do not deal with each other. There are no quests or joining a faction.
+- Faction people do not deal with each other. Errands are fetch-and-carry only, one at a time; there is no joining a faction.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
 - The cellmate never leaves the cell.
 - The story is text only: no scenes, events or characters of its own. No full climb has been played start to finish.

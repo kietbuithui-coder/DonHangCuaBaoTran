@@ -12,6 +12,7 @@ import { worth } from './cellmate.js';
 import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
 import { behave, chasers, hearNews } from './reactions.js';
+import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
 const clamp = (v) => Math.max(-100, Math.min(100, v));
@@ -109,7 +110,8 @@ export function personActions(s, p) {
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
-  return ['talk', 'trade', 'give', 'attack'];
+  if (p.ask) return ['takeJob', 'passJob'];
+  return ['talk', 'trade', 'give', ...(canDeliver(s, p) ? ['deliver'] : []), ...(canAsk(s, p) ? ['askJob'] : []), 'attack'];
 }
 
 // Your selected food or water, otherwise the least valuable food you carry.
@@ -229,6 +231,8 @@ export const DEALINGS = {
     p.offer = null;
   },
 
+  askJob, takeJob, passJob, deliver,
+
   attack(game, p) {
     startFight(game, 'player', p);
   },
@@ -259,6 +263,7 @@ export function greet(game) {
     if (p.state !== 'idle') continue;
     const mood = standing(s, p.faction);
     p.offer = null;
+    p.ask = null;
     const truce = eventOn(s) === 'truce';
     if (!truce && hearNews(game, p)) {
       if (s.fight) return;
@@ -307,6 +312,7 @@ export function tickPeople(game, seconds) {
 // Once a day the balance of power shifts, and floors change hands.
 export function newDay(game) {
   const s = game.state;
+  jobNewDay(game);
   const rng = createRng(s.seed, 'power', s.clock.day);
   for (const id of FACTION_IDS) {
     const f = s.factions[id];

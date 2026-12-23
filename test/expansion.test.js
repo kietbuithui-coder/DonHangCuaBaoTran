@@ -6,6 +6,9 @@ import { peopleOn } from '../src/systems/factions.js';
 import { FACTION_LINES } from '../src/data/dialogue.js';
 import { walkable } from '../src/data/room.js';
 import { safeRoom } from '../src/systems/reactions.js';
+import { jobNewDay } from '../src/systems/jobs.js';
+import { addItem } from '../src/systems/inventory.js';
+import { personActions } from '../src/systems/factions.js';
 
 const run = (game, seconds) => {
   for (let t = 0; t < seconds; t += 1 / 60) game.update(1 / 60);
@@ -206,4 +209,30 @@ test('R runs for the nearest open door, and people keep off the traps', () => {
   game.state.fight = { npc: peopleOn(game.state)[0].id };
   assert.equal(game.fleeNearest(), true);
   assert.ok(game.path.length);
+});
+
+test('an errand is offered, taken, delivered and paid, or held against you when late', () => {
+  const { game, s } = setup('common', 30);
+  const p = peopleOn(s).find((q) => q.room === 'common');
+  Object.assign(s.player, { x: p.x + 80, y: p.y });
+  game.deal(p.id, 'askJob');
+  assert.deepEqual(personActions(s, p), ['takeJob', 'passJob']);
+  game.deal(p.id, 'takeJob');
+  assert.equal(s.job.person, p.id);
+  assert.ok(!personActions(s, p).includes('deliver'));
+  for (let i = 0; i < s.job.qty; i++) addItem(s.inventory, s.job.want);
+  const rep = s.factions[p.faction].rep;
+  const { reward } = s.job;
+  game.deal(p.id, 'deliver');
+  assert.equal(s.job, null);
+  assert.equal(s.factions[p.faction].rep, rep + 12);
+  assert.ok(reward.every((id) => s.inventory.some((it) => it?.id === id)));
+  assert.ok(!personActions(s, p).includes('askJob'), 'one errand a day from each person');
+
+  s.clock.day += 1;
+  game.deal(p.id, 'askJob');
+  game.deal(p.id, 'takeJob');
+  s.clock.day = s.job.due + 1;
+  jobNewDay(game);
+  assert.equal(s.job, null);
 });

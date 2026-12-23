@@ -19,6 +19,7 @@ import { createCharacter } from './systems/character.js';
 import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
 import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
+import { nextGoal } from './systems/guide.js';
 import * as menus from './ui/menus.js';
 
 const store = createSaveStore();
@@ -230,6 +231,18 @@ function toggleSettings() {
     },
     onNewRun: newRun,
     onResume: menus.closeMenu,
+    onHelp: showHelp,
+  });
+}
+
+function showHelp() {
+  menus.openHelp({
+    T: T(),
+    onClose: () => {
+      settings.seenHelp = true;
+      store.saveSettings(settings);
+      menus.closeMenu();
+    },
   });
 }
 
@@ -550,6 +563,10 @@ function frame(now) {
   renderer.chestOpen = hud.chestOpen;
   renderer.draw(state, paused ? 0 : dt, settings);
   hud.update(state);
+  const goal = settings.guide && !paused && !hud.chestOpen && hud.selected === null ? nextGoal(state) : null;
+  const line = document.getElementById('goal');
+  line.hidden = !goal;
+  if (goal && line.textContent !== T().goal[goal]) line.textContent = T().goal[goal];
   const fighting = !!state.fight && !paused;
   pad.hidden = !fighting;
   if (fighting && pad.dataset.lang !== settings.lang) renderPad();
@@ -574,6 +591,7 @@ document.addEventListener('visibilitychange', () => document.hidden && save());
 applySettings();
 const saved = store.loadRun();
 start(saved ?? createRun({ difficulty: settings.difficulty }));
+if (!settings.seenHelp && !game.state.dead) showHelp();
 requestAnimationFrame(frame);
 
 // Read-only handle for automated browser tests.

@@ -12,7 +12,7 @@ const range = (key, label, v) => `<label>${label}<input type="range" data-set="$
 const check = (key, label, v) => `<label>${label}<input type="checkbox" data-set="${key}" ${v ? 'checked' : ''}></label>`;
 const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
 
-export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume }) {
+export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume, onHelp }) {
   const u = T.ui;
   const story = STORY[settings.lang] ?? STORY.vi;
   const journal = [...state.notes].sort((a, b) => a - b).map((i) => `<p class="scrap">${i + 1}. ${story.fragments[i]}</p>`).join('');
@@ -23,7 +23,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
     <p>${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
-    ${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
+    ${check('guide', T.help.toggle, settings.guide)}${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
     <label>${u.language}<select data-set="lang">${option('vi', 'Tiếng Việt', settings.lang)}${option('en', 'English', settings.lang)}</select></label>
     <p>${u.controls}</p>
     ${persistent ? '' : `<p>${u.saveFail}</p>`}
@@ -34,7 +34,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <label>${u.endless}<input id="new-endless" type="checkbox" ${state.endless ? 'checked' : ''}></label>
     <label>${u.difficulty}<select data-set="difficulty">${['gentle', 'standard', 'harsh'].map((d) => option(d, u[d], settings.difficulty)).join('')}</select></label>
     <p>${u.newWarn}</p>
-    <div class="row"><button type="button" id="new-run">${u.newRun}</button><button type="button" id="resume">${u.resume}</button></div>`;
+    <div class="row"><button type="button" id="help">${T.help.open}</button><button type="button" id="new-run">${u.newRun}</button><button type="button" id="resume">${u.resume}</button></div>`;
   overlay().hidden = false;
   for (const el of panel().querySelectorAll('[data-set]')) {
     el.addEventListener('input', () => {
@@ -45,6 +45,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
   panel().querySelector('#new-run').addEventListener('click', () => {
     onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value), endless: panel().querySelector('#new-endless').checked });
   });
+  panel().querySelector('#help').addEventListener('click', onHelp);
   panel().querySelector('#resume').addEventListener('click', onResume);
   panel().querySelector('#resume').focus();
 }
@@ -153,6 +154,11 @@ function open(html, handlers) {
   panel().innerHTML = html;
   overlay().hidden = false;
   for (const [selector, fn] of Object.entries(handlers)) for (const el of panel().querySelectorAll(selector)) el.addEventListener('click', () => fn(el.dataset));
+}
+
+export function openHelp({ T, onClose }) {
+  const u = T.help;
+  open(`<h1>${u.title}</h1><dl class="help">${u.lines.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl><div class="row"><button type="button" id="resume">${u.start}</button></div>`, { '#resume': onClose });
 }
 
 export function openLock({ T, lock, note, onPin, onClose }) {

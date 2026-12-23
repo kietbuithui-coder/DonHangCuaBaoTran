@@ -50,6 +50,19 @@ const vi = {
   hides: { title: 'Chỗ giấu đồ', help: 'Bấm món trong túi rồi chọn chỗ. Bấm món đã giấu để lấy lại.', brick: 'Gạch lỏng', pipe: 'Sau ống nước', mattress: 'Ruột nệm', risk: 'khả năng bị lục', bag: 'Trong túi', close: 'Đóng', panel: 'Đã lắp đáy giả', next: (n) => `Khám phòng tiếp theo: ngày ${n}.` },
   inspect: { greet: { first: 'Chưa gặp mày bao giờ.', bribed: 'Lần trước mày biết điều. Giờ giá khác.', defied: 'Tao nhớ cái mặt mày.' }, price: (n) => `(${n} phần)`, title: 'Người kiểm tra', text: 'Chìa khoá xoay. “Đứng sát tường. Khám phòng.” Họ tịch thu vũ khí, đồ nghề, dây thép và đồ ăn quá 4 phần.', comply: 'Đứng yên cho khám', bribe: 'Dúi đồ ăn cho họ', pocket: 'Giấu túi đồ trong áo', blame: 'Chỉ sang bạn tù', resist: 'Chặn cửa', ok: 'Tiếp tục', lost: 'Bị lấy:', none: 'Không mất gì.', result: { searched: 'Họ lục xong rồi đi.', bought: 'Miếng ăn biến vào áo. Cửa đóng lại.', slipped: 'Họ không sờ đến người bạn.', caught: 'Họ lôi được đồ trong áo. Rồi đánh.', blamed: 'Họ lôi bạn tù ra. Người đó sẽ nhớ chuyện này.', droveOff: 'Họ nhìn bạn rất lâu rồi bỏ đi. Lần sau sẽ kỹ hơn.', beaten: 'Dùi cui. Rồi họ lật tung mọi thứ.' } },
   encounter: { ok: 'Tiếp tục', cost: { food: 'tốn 1 đồ ăn', water: 'tốn 1 nước', stamina: 'tốn sức' }, costItem: (x) => `tốn 1 ${x.toLowerCase()}`, got: 'Nhận được:', tip: (n) => `Khám phòng: ngày ${n}.` },
+  goal: {
+    fight: 'J đánh · L đỡ · Space né — hoặc bấm vào cửa để chạy', hideNow: 'Giấu đồ cấm vào viên gạch lỏng, nhanh!', bandage: 'Đang chảy máu: chọn dải vải → Băng bó', medicine: 'Đang bệnh: uống thuốc',
+    drink: 'Khát: uống nước trong túi', boil: 'Đun nước bẩn ở lò rồi hẵng uống', fill: 'Hứng nước ở ống rỉ (cần chai rỗng)', findWater: 'Khát: tìm nước ở lồng, kho hoặc nhà tắm', eat: 'Đói: ăn đồ trong túi', cook: 'Nấu đồ sống ở lò',
+    cage: 'Lồng đang ở đây: lấy đồ trước khi nó đi', checkTrap: 'Bẫy đã tới giờ: thăm lỗ chuột', setTrap: 'Đặt bẫy ở lỗ chuột trên tường', makeTrap: 'Chế bẫy chuột (phím C)', makePick: 'Chế que cạy (phím C)', wire: 'Rút dây thép ở giường', pickDoor: 'Chốt kẹt: cạy cửa để ra ngoài',
+    hideSoon: 'Mai khám phòng: giấu đồ nghề đi', search: 'Lục tủ sắt và thùng gỗ', waitCage: 'Lồng tiếp tế tới lúc 12:00', goOut: 'Cửa đã mở: ra ngoài tìm đồ (khoá lúc 22:00)', sleep: 'Khuya rồi: ngủ ở giường',
+  },
+  help: { title: 'Cách chơi', start: 'Bắt đầu', open: 'Cách chơi', toggle: 'Gợi ý việc nên làm', lines: [
+    ['Sống', 'Giữ máu, no, nước. Mỗi trưa 12:00 có lồng tiếp tế. Đun nước bẩn, nấu đồ sống.'],
+    ['Ra ngoài', 'Cửa mở 13:00–22:00. Tìm đồ, giải khoá, tìm thẻ và cầu chì.'],
+    ['Tầng sâu', 'Đồ ăn hiếm dần. Cửa kẹt phải cạy. Bẫy chuột nuôi sống bạn.'],
+    ['Cẩn thận', 'Người kiểm tra lấy vũ khí và đồ nghề. Giấu dưới viên gạch lỏng.'],
+    ['Điều khiển', 'Bấm / chạm để đi và dùng đồ. WASD, E, C chế đồ, M bản đồ, Esc cài đặt.'],
+  ] },
   chest: { title: 'Hòm đồ', help: 'Kéo thả hoặc bấm để cất / lấy', close: 'Đóng' },
   cause: { steam: 'Chết bỏng', shock: 'Chết vì điện giật', gas: 'Chết ngạt', violence: 'Bị đánh chết', bleed: 'Mất máu', starve: 'Chết đói', thirst: 'Chết khát', sick: 'Chết vì bệnh', exhaust: 'Kiệt quệ' },
 };
@@ -97,6 +110,19 @@ const en = {
   hides: { title: 'Hiding places', help: 'Tap something in the bag, then a place. Tap hidden things to take them back.', brick: 'Loose brick', pipe: 'Behind the pipe', mattress: 'Inside the mattress', risk: 'search chance', bag: 'In your bag', close: 'Close', panel: 'False bottom fitted', next: (n) => `Next search: day ${n}.` },
   inspect: { greet: { first: 'Never seen you before.', bribed: 'You were sensible last time. The price went up.', defied: 'I remember your face.' }, price: (n) => `(${n} portions)`, title: 'Cell search', text: 'A key turns. “Against the wall.” They take weapons, tools, wire and any food beyond 4 portions.', comply: 'Stand still', bribe: 'Slip them some food', pocket: 'Hide your bag under your shirt', blame: 'Point at your cellmate', resist: 'Block the door', ok: 'Continue', lost: 'Taken:', none: 'Nothing lost.', result: { searched: 'They finish and leave.', bought: 'The food vanishes into a coat. The door shuts.', slipped: 'They never pat you down.', caught: 'They find it on you. Then the beating.', blamed: 'They drag your cellmate out. They will remember.', droveOff: 'A long stare, then they go. Next time will be worse.', beaten: 'Batons. Then they turn everything over.' } },
   encounter: { ok: 'Continue', cost: { food: 'costs food', water: 'costs water', stamina: 'tiring' }, costItem: (x) => `costs 1 ${x.toLowerCase()}`, got: 'You get:', tip: (n) => `Cell search: day ${n}.` },
+  goal: {
+    fight: 'J hit · L block · Space dodge — or click a door to run', hideNow: 'Hide your forbidden things under the loose stone, now!', bandage: 'Bleeding: pick the cloth → Bandage', medicine: 'Sick: take the medicine',
+    drink: 'Thirsty: drink from your bag', boil: 'Boil dirty water on the stove first', fill: 'Collect water at the leaking pipe (needs a bottle)', findWater: 'Thirsty: find water in the cage, storage or washroom', eat: 'Hungry: eat what you carry', cook: 'Cook raw food on the stove',
+    cage: 'The cage is here: take things before it leaves', checkTrap: 'A trap is due: check the rat hole', setTrap: 'Set the trap at the hole in the wall', makeTrap: 'Make a rat trap (C)', makePick: 'Make a lockpick (C)', wire: 'Pull wire from the bed', pickDoor: 'Bolt jammed: pick the door to get out',
+    hideSoon: 'Search tomorrow: hide your tools', search: 'Search the locker and the crate', waitCage: 'The supply cage comes at 12:00', goOut: 'Doors are open: go and look (lockup at 22:00)', sleep: 'It is late: sleep on the cot',
+  },
+  help: { title: 'How to play', start: 'Start', open: 'How to play', toggle: 'Suggest what to do', lines: [
+    ['Stay alive', 'Watch health, food and water. A supply cage comes at 12:00. Boil dirty water, cook raw food.'],
+    ['Go out', 'Doors open 13:00–22:00. Scavenge, crack locks, find the card and the fuse.'],
+    ['The deep', 'Food runs out. Doors jam and must be picked. Rat traps keep you alive.'],
+    ['Beware', 'The inspector takes weapons and tools. Hide them under the loose stone.'],
+    ['Controls', 'Click / tap to walk and use. WASD, E, C craft, M map, Esc settings.'],
+  ] },
   chest: { title: 'Storage chest', help: 'Drag or tap to store / take', close: 'Close' },
   cause: { steam: 'Scalded to death', shock: 'Electrocuted', gas: 'Suffocation', violence: 'Beaten to death', bleed: 'Blood loss', starve: 'Starvation', thirst: 'Dehydration', sick: 'Sickness', exhaust: 'Exhaustion' },
 };

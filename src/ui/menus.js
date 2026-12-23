@@ -174,10 +174,10 @@ export function openLock({ T, lock, note, onPin, onClose }) {
   { '[data-pin]': (d) => onPin(Number(d.pin)), '#leave': onClose });
 }
 
-export function openCraft({ T, recipes, count, onMake, onClose }) {
+export function openCraft({ T, recipes, count, can, onMake, onClose }) {
   const u = T.craft;
   open(`<h1>${u.title}</h1><p>${u.help}</p>
-    <ul class="recipes">${recipes.map((r) => `<li>${picture(T, r.gives)}<span><b>${T.item[r.gives]}</b><small>${u.uses[r.gives]}</small><small>${Object.entries(r.needs).map(([id, n]) => `${T.item[id]} ${count(id)}/${n}`).join(' · ')}</small></span><button type="button" data-make="${r.gives}" ${Object.entries(r.needs).every(([id, n]) => count(id) >= n) ? '' : 'disabled'}>${u.make}</button></li>`).join('')}</ul>
+    <ul class="recipes">${recipes.map((r) => `<li>${picture(T, r.gives)}<span><b>${T.item[r.gives]}</b><small>${u.uses[r.gives]}${r.stove ? ` (${u.stove})` : ''}</small><small>${Object.entries(r.needs).map(([id, n]) => `${T.item[id]} ${count(id)}/${n}`).join(' · ')}</small></span><button type="button" data-make="${r.gives}" ${can(r) ? '' : 'disabled'}>${u.make}</button></li>`).join('')}</ul>
     <div class="row"><button type="button" id="leave">${u.close}</button></div>`,
   { '[data-make]': (d) => onMake(d.make), '#leave': onClose });
 }

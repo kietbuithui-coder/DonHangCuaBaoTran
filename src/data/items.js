@@ -27,6 +27,17 @@ export const ITEMS = {
   ratMeat: food(9, { risk: 0.55, spoilHours: 24, cooksInto: 'ratCooked', weight: 0.3 }),
   ratCooked: food(20, { spoilHours: 40, weight: 0.25 }),
 
+  // Cooked from several things: worth far more than its parts.
+  stew: food(48, { thirst: 18, weight: 0.7, spoilHours: 40, meal: true }),
+  fishSoup: food(38, { thirst: 22, weight: 0.7, spoilHours: 30, meal: true }),
+  eggBread: food(40, { weight: 0.4, spoilHours: 40, meal: true }),
+  compote: food(26, { thirst: 14, weight: 0.3, spoilHours: 50 }),
+  laced: food(16, { risk: 1, spoilHours: 60 }), // looks like bread; is not only bread
+  tonic: { kind: 'medicine', weight: 0.15, heal: 40 },
+  rope: { kind: 'tool', weight: 0.5 },
+  saw: { kind: 'tool', weight: 0.5 }, // for the cage chain
+  wedge: { kind: 'tool', weight: 0.6 }, // holds the cage where it is
+
   water: { kind: 'water', hunger: 0, thirst: 34, weight: 0.8, risk: 0, leaves: 'bottle' },
   dirtyWater: { kind: 'water', hunger: 0, thirst: 28, weight: 0.8, risk: 0.45, cooksInto: 'water', leaves: 'bottle' },
   bottle: { kind: 'container', weight: 0.15 },

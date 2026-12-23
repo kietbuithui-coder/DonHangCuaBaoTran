@@ -28,6 +28,12 @@ export const LINES = {
     yield: { any: ['Thôi! Tôi chịu!'], coward: ['Đừng… đừng đánh nữa!'], violent: ['…Được. Mày thắng.'] },
     comeAlong: { any: ['Đi. Đừng bỏ tao giữa đường.'] },
     stayHome: { any: ['Ừ. Tao giữ phòng.'] },
+    poisoned: { any: ['Cậu… bỏ gì vào đó?'] },
+    spotted: { any: ['Đây này, mày bỏ sót.'] },
+    quietHere: { any: ['Yên quá. Tao không thích.'] },
+    watchStep: { any: ['Coi chừng dưới chân.'] },
+    notAlone: { any: ['Có người. Để ý tay họ.'] },
+    holding: { any: ['Đầy rồi hả? Đưa tao cầm cho.'] },
     spared: { any: ['…Tôi sẽ không quên.'] },
     truceYes: { any: ['Đủ rồi.'] },
     truceNo: { any: ['Muộn rồi.'], violent: ['Chưa xong đâu.'] },
@@ -63,6 +69,12 @@ export const LINES = {
     yield: { any: ['Stop! I give!'], coward: ['No… no more!'], violent: ['…Fine. You win.'] },
     comeAlong: { any: ['Fine. Do not leave me out there.'] },
     stayHome: { any: ['Good. I will watch the cell.'] },
+    poisoned: { any: ['What did you… put in that?'] },
+    spotted: { any: ['Here. You missed one.'] },
+    quietHere: { any: ['Too quiet. I do not like it.'] },
+    watchStep: { any: ['Watch your feet.'] },
+    notAlone: { any: ['Company. Watch their hands.'] },
+    holding: { any: ['Full? I will carry it.'] },
     spared: { any: ['…I won’t forget that.'] },
     truceYes: { any: ['Enough.'] },
     truceNo: { any: ['Too late.'], violent: ['We’re not done.'] },
@@ -76,6 +88,7 @@ export const LINES = {
 export const FACTION_LINES = {
   vi: {
     any: {
+      poisoned: ['Bánh… mày cho gì vào bánh?'],
       joined: ['Từ giờ mày là người nhà.'], dole: ['Phần của mày hôm nay.'],
       job: ['Giúp tao việc này, không để mày thiệt.'], jobDone: ['Giữ lời. Của mày đây.'],
       meet: ['Mặt mới à.'], idle: ['Sống được tới giờ là giỏi.'], demand: ['Đi qua thì phải nộp.'], paid: ['Được. Đi đi.'], refused: ['Nhớ mặt mày rồi.'],
@@ -91,6 +104,7 @@ export const FACTION_LINES = {
   },
   en: {
     any: {
+      poisoned: ['The bread… what was in the bread?'],
       joined: ['You are one of us now.'], dole: ['Your share for today.'],
       job: ['Do something for me. I pay.'], jobDone: ['You kept your word. Here.'],
       meet: ['A new face.'], idle: ['Still breathing. Good for you.'], demand: ['You pass, you pay.'], paid: ['Fine. Go.'], refused: ['I’ll remember your face.'],

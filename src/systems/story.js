@@ -1,5 +1,6 @@
 // Which scraps you have read and which endings are open to you. Headless.
 import { FRAGMENTS, TRUTH_NEEDS, BEAST_KILLS } from '../data/story.js';
+import { CLIMB_STAMINA, WAIT_DAYS } from './chain.js';
 import { alive } from './cellmate.js';
 import { standing } from './factions.js';
 
@@ -16,6 +17,15 @@ export function readNote(s, key) {
 
 export function endingsAt(s, where) {
   const knows = s.notes.length >= TRUTH_NEEDS;
+  if (where === 'shaft') {
+    const rope = s.inventory.some((i) => i?.id === 'rope');
+    const friends = Object.keys(s.factions).filter((id) => standing(s, id) === 'friendly').length;
+    return [
+      { id: 'chain', open: rope && s.body.stamina >= CLIMB_STAMINA },
+      { id: 'exodus', open: rope && friends >= 2 },
+      { id: 'keeper', open: !!s.chain.broken && s.clock.day >= s.chain.broken + WAIT_DAYS },
+    ];
+  }
   if (where === 'top') {
     // Someone only climbs the whole way with you if they trust your promise.
     const together = alive(s.mate) && !!s.mate.pact && s.mate.trust >= 20;

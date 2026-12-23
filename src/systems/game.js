@@ -21,7 +21,8 @@ import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, r
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, resolveEncounter, pullWire, tickSweep } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
-import { arrive, escort } from './companion.js';
+import { examine, saw, wedge, createChain, giveOrDrop } from './chain.js';
+import { arrive, escort, helpSearch, carry, remark } from './companion.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
@@ -88,6 +89,8 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     inspection: false, // someone is at the door now
     job: null, // one errand at a time
     sweep: null, // the inspector going over the cell
+    chain: createChain(),
+    porter: [], // what your cellmate is carrying for you
     companion: false, // your cellmate is out with you
     member: null, doleDay: 0, // the faction you belong to
     spilled: {}, // rooms already picked over in a riot
@@ -337,7 +340,9 @@ export class Game {
         if (addItem(this.state.inventory, stash[i])) found.push(...stash.splice(i, 1));
         else i++;
       }
+      if (!own) found.push(...helpSearch(this, target));
       if (found.length) this.emit('found', found);
+      if (stash.length) carry(this, stash);
       if (stash.length) this.emit('message', 'full');
       if (prize) {
         s.keys[`${s.floor}:${prize}`] = true;
@@ -398,8 +403,19 @@ export class Game {
     this.cancelPath();
     arrive(s);
     this.emit('enterRoom', to);
-    if (to !== 'cell') greet(this);
-    else for (const id of s.raided.splice(0)) this.emit('stolen', id);
+    if (to !== 'cell') {
+      remark(this);
+      greet(this);
+    }
+    else {
+      for (const id of s.raided.splice(0)) this.emit('stolen', id);
+      // Home again: they empty their pockets for you.
+      if (s.porter.length) {
+        const got = s.porter.splice(0);
+        for (const id of got) giveOrDrop(s, id);
+        this.emit('found', got);
+      }
+    }
   }
 
   // Walking away from someone collecting a toll is a refusal. False if they stop you.
@@ -421,6 +437,7 @@ export class Game {
   }
 
   do_hide() {
+    if (this.state.sweep) return this.emit('message', 'watched');
     this.emit('hideOpen');
   }
 
@@ -737,6 +754,7 @@ export class Game {
   }
 
   do_stash() {
+    if (this.state.sweep) return this.emit('message', 'watched');
     this.emit('chestOpen');
   }
 
@@ -759,6 +777,22 @@ export class Game {
     this.emit('note', index);
   }
 
+  do_examine() {
+    examine(this);
+  }
+
+  do_saw() {
+    saw(this);
+  }
+
+  do_wedge() {
+    wedge(this);
+  }
+
+  do_shaft() {
+    this.emit('crossroads', 'shaft');
+  }
+
   do_exit() {
     this.emit('crossroads', 'top');
   }
@@ -769,9 +803,11 @@ export class Game {
 
   chooseEnding(where, id) {
     const s = this.state;
+    const objects = roomOf(s).objects;
     const kind = where === 'top' ? 'ladder' : 'hatch';
-    const gate = Object.values(roomOf(s).objects).find((o) => o.kind === kind);
-    const last = where === 'top' ? s.floor <= 1 : s.floor >= s.size;
+    // The broken chain hangs in your own cell; the other two ways are at the ends of the prison.
+    const gate = where === 'shaft' ? objects.chain : Object.values(objects).find((o) => o.kind === kind);
+    const last = where === 'shaft' ? inCell(s) && !!s.chain.broken : where === 'top' ? s.floor <= 1 : s.floor >= s.size;
     if (this.busy || !gate || !last || Math.hypot(s.player.x - gate.stand.x, s.player.y - gate.stand.y) > 90) return false;
     if (!endingsAt(s, where).some((e) => e.id === id && e.open)) return false;
     s.ended = { id, days: s.clock.day, floor: s.floor };
@@ -909,7 +945,7 @@ export class Game {
         s.sleeping.left -= step;
         this.passTime(step, true);
         tickCellmate(this, 0, step);
-        tickLift(s.lift, 0, s.clock, ctx, emit);
+        if (!s.chain.broken) tickLift(s.lift, 0, s.clock, ctx, emit);
         regenStamina(s.body, step * TIME.secondsPerHour, false);
         if (s.sleeping && s.sleeping.left <= 1e-6) this.wake();
       }
@@ -924,7 +960,8 @@ export class Game {
     if (s.dead) return;
     if (doorsOpen(s.clock) !== wasOpen) this.emit(wasOpen ? 'doorsLocked' : 'doorsOpened');
     if (!inCell(s) && hourBefore < 21 && s.clock.hour >= 21) this.emit('message', 'lockSoon');
-    tickLift(s.lift, seconds, s.clock, ctx, emit);
+    if (s.chain.wedged === s.clock.day && s.lift.phase === 'docked') s.lift.t = 0; // it is not going anywhere
+    if (!s.chain.broken) tickLift(s.lift, seconds, s.clock, ctx, emit);
     tickCellmate(this, seconds, hours);
     tickPeople(this, seconds);
     tickFight(this, seconds, input);

@@ -34,7 +34,7 @@ function chooseGift(state, selected) {
   const m = state.mate;
   let best = -1;
   state.inventory.forEach((it, i) => {
-    if (!it || !isConsumable(it.id) || it.id === 'medicine') return;
+    if (!it || !isConsumable(it.id) || ITEMS[it.id].kind === 'medicine' || it.id === 'laced') return;
     if (best < 0 || worth(it.id, m.body) > worth(state.inventory[best].id, m.body)) best = i;
   });
   return best;
@@ -103,6 +103,15 @@ export const SOCIAL = {
     const hungry = m.body.hunger < 40 || m.body.thirst < 40 || m.body.sick > 0;
     const down = m.state === 'collapsed';
     const unit = removeAt(s.inventory, i);
+    if (unit.id === 'laced') {
+      consume(m.body, unit, () => 0);
+      m.demand = 0;
+      game.emit('gave', unit.id);
+      remember(game, 'lied', -35);
+      return say(game, 'poisoned');
+    }
+    // A cooked meal, shared, is not forgotten.
+    if (ITEMS[unit.id].meal && unit.fresh !== 0) m.trust = Math.min(100, m.trust + 8);
     const cooked = ITEMS[unit.id].cooksInto && unit.fresh !== 0;
     const rotten = unit.fresh === 0;
     if (ITEMS[unit.id].leaves) addItem(s.inventory, ITEMS[unit.id].leaves);

@@ -378,7 +378,7 @@ export const PARLEY = {
   appease(game) {
     const s = game.state;
     const m = foe(s);
-    const i = s.inventory.findIndex((it) => it && isFood(it.id) && it.fresh !== 0);
+    const i = s.inventory.findIndex((it) => it && isFood(it.id) && it.fresh !== 0 && it.id !== 'laced');
     if (i < 0) return game.emit('message', 'nothingToGive');
     const unit = removeAt(s.inventory, i);
     if (m.faction) {

@@ -41,7 +41,9 @@ function stock(s, faction, key) {
     const id = rng.weighted(FACTIONS[faction].goods);
     return { id, fresh: ITEMS[id].spoilHours ? 0.5 + rng() * 0.5 : null };
   });
-  return lack ? goods.filter((g) => !isFood(g.id) || !rng.chance(0.7 * lack)) : goods;
+  // With the chain cut, traders have little left to eat.
+  const want = s.chain?.broken ? Math.max(lack, 0.8) : lack;
+  return want ? goods.filter((g) => !isFood(g.id) || !rng.chance(0.7 * want)) : goods;
 }
 
 function createPerson(s, faction, role, room, n) {
@@ -121,7 +123,7 @@ function offering(s, person, selected) {
   if (selected !== null && s.inventory[selected] && isConsumable(s.inventory[selected].id)) return selected;
   let best = -1;
   s.inventory.forEach((it, i) => {
-    if (!it || !isFood(it.id) || it.fresh === 0) return;
+    if (!it || !isFood(it.id) || it.fresh === 0 || it.id === 'laced') return; // never by accident
     if (best < 0 || valueFor(s, person, it.id) < valueFor(s, person, s.inventory[best].id)) best = i;
   });
   return best;
@@ -164,6 +166,16 @@ export function refuseToll(game, p) {
   if (p.traits.aggression > 0.5) startFight(game, 'mate', p);
 }
 
+// Whoever eats the mouldy loaf folds up, and can be searched.
+function sicken(game, p) {
+  p.demand = 0;
+  p.body.health = Math.max(5, p.body.health - 40);
+  p.state = 'yield';
+  p.yieldFor = 9999;
+  adjustRep(game.state, p.faction, -8);
+  speak(game, p, 'poisoned');
+}
+
 export const DEALINGS = {
   talk(game, p) {
     speak(game, p, !p.met ? 'meet' : standing(game.state, p.faction) === 'hostile' ? 'hostile' : 'idle');
@@ -174,6 +186,7 @@ export const DEALINGS = {
     const s = game.state;
     const unit = hand(game, p, selected);
     if (!unit) return;
+    if (unit.id === 'laced') return sicken(game, p);
     if (unit.fresh === 0) {
       adjustRep(s, p.faction, -8);
       return speak(game, p, 'hostile');
@@ -184,7 +197,9 @@ export const DEALINGS = {
 
   pay(game, p, selected) {
     const s = game.state;
-    if (!hand(game, p, selected)) return;
+    const unit = hand(game, p, selected);
+    if (!unit) return;
+    if (unit.id === 'laced') return sicken(game, p);
     p.demand = 0;
     p.paidDay = s.clock.day;
     adjustRep(s, p.faction, 3);

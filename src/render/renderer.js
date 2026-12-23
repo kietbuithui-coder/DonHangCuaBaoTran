@@ -161,7 +161,7 @@ export class Renderer {
     ctx.setTransform(cam.scale, 0, 0, cam.scale, this.el.width / 2 - cam.x * cam.scale + jolt, this.el.height / 2 - cam.y * cam.scale);
 
     const travel = TIME.liftTravelSeconds;
-    if (here) room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel));
+    if (here) room.drawShaft(ctx, t, lift, Math.min(1, lift.t / travel), state.chain);
     const offset = here ? room.liftOffset(lift, travel) : null;
     if (offset !== null) {
       room.drawCage(ctx, offset, () => {

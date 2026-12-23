@@ -11,7 +11,7 @@ import { equippedWeapon } from './inventory.js';
 const WALK = 70;
 export const WEAPON_PATIENCE = 6;
 
-export const temper = (s, p) => p.traits.aggression + ({ tension: 0.25, riot: 0.4 }[eventOn(s)] ?? 0);
+export const temper = (s, p) => p.traits.aggression + (s.chain?.broken ? 0.2 : 0) + ({ tension: 0.25, riot: 0.4 }[eventOn(s)] ?? 0);
 const calm = (s) => eventOn(s) === 'truce';
 const near = (s, p, d) => Math.hypot(s.player.x - p.x, s.player.y - p.y) < d;
 const awake = (p) => p.state === 'idle';

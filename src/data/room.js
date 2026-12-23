@@ -19,6 +19,7 @@ export const OBJECTS = {
   locker: { stand: { x: 300, y: 470 }, face: 'up', hit: { x: 250, y: 175, w: 105, h: 265 }, actions: ['search'] },
   scratches: { stand: { x: 470, y: 470 }, face: 'up', hit: { x: 385, y: 190, w: 170, h: 150 }, actions: ['read'] },
   basin: { stand: { x: 1120, y: 470 }, face: 'up', hit: { x: 1065, y: 160, w: 115, h: 290 }, actions: ['fill'] },
+  chain: { stand: { x: 590, y: 470 }, face: 'up', hit: { x: 572, y: 180, w: 48, h: 260 }, actions: ['examine'] },
   door: { stand: { x: 1300, y: 470 }, face: 'up', hit: { x: 1232, y: 165, w: 135, h: 265 }, actions: ['leave', 'listen'] },
   stove: { stand: { x: 1265, y: 615 }, face: 'right', hit: { x: 1300, y: 510, w: 180, h: 145 }, actions: ['cook'] },
   bedroll: { stand: { x: 1000, y: 812 }, face: 'right', hit: { x: 1050, y: 775, w: 185, h: 70 }, actions: ['rifle'] },

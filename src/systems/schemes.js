@@ -17,18 +17,25 @@ export const countOf = (s, id) => s.inventory.reduce((n, i) => n + (i?.id === id
 
 // --- Crafting ------------------------------------------------------------------
 
-export const canCraft = (s, recipe) => Object.entries(recipe.needs).every(([id, n]) => countOf(s, id) >= n);
+// Spoiled food is no ingredient.
+const good = (id) => (i) => i?.id === id && i.fresh !== 0;
+const stock = (s, id) => s.inventory.reduce((n, i) => n + (good(id)(i) ? i.qty : 0), 0);
+export const canCraft = (s, recipe) => (!recipe.stove || inCell(s)) && Object.entries(recipe.needs).every(([id, n]) => stock(s, id) >= n);
 
 export function craft(game, gives) {
   const s = game.state;
-  const recipe = RECIPES.find((r) => r.gives === gives);
-  if (!recipe || game.busy || !canCraft(s, recipe)) return false;
+  const recipe = RECIPES.find((r) => r.gives === gives && canCraft(s, r));
+  if (!recipe || game.busy) return false;
   const before = s.inventory.map((i) => i && { ...i });
-  for (const [id, n] of Object.entries(recipe.needs)) for (let k = 0; k < n; k++) removeAt(s.inventory, find(s.inventory, id));
+  for (const [id, n] of Object.entries(recipe.needs)) for (let k = 0; k < n; k++) removeAt(s.inventory, s.inventory.findIndex(good(id)));
   if (!addItem(s.inventory, gives)) {
     s.inventory.splice(0, s.inventory.length, ...before);
     game.emit('message', 'full');
     return false;
+  }
+  // The bottles come back, unless the water stayed in one.
+  for (const [id, n] of Object.entries(recipe.needs)) {
+    if (ITEMS[id].leaves && gives !== 'water') for (let k = 0; k < n; k++) addItem(s.inventory, ITEMS[id].leaves);
   }
   game.emit('crafted', gives);
   game.passTime(CRAFT_HOURS, false);
@@ -216,29 +223,82 @@ export function inspectorAt(s) {
   return { x: 1300 - 300 * k, y: 480 + 150 * k, moving: k < 1 };
 }
 
-// Having heard you out, he goes over the room: the locker, the stove, the cot, then the door.
-const SWEEP = ['locker', 'stove', 'bed', 'crate', 'door'];
+// Having heard you out he goes over the room, and finds things only when he gets to them.
+const SWEEP = ['chest', 'hideout', 'basin', 'bed', 'door'];
+const SPOT_AT = { hideout: 'brick', basin: 'pipe', bed: 'mattress' };
 const LEG = 1.6; // seconds from one place to the next
+const ARRIVE = 0.65; // the share of a leg spent walking
 function sweeperAt({ t }) {
   const stops = [{ x: 1000, y: 630 }, ...SWEEP.map((id) => CELL_ROOM.objects[id].stand)];
   const i = Math.min(SWEEP.length - 1, Math.floor(t / LEG));
-  const k = Math.min(1, (t / LEG - i) / 0.65); // walk, then stop and turn things over
+  const k = Math.min(1, (t / LEG - i) / ARRIVE);
   const [a, b] = [stops[i], stops[i + 1]];
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, moving: k < 1 };
+}
+
+// Food left on the floor is the first thing he sees, and he is not above eating it.
+function searchFloor(game, taken) {
+  const s = game.state;
+  const key = `${s.floor}:cell`;
+  const lying = s.ground[key];
+  if (!lying) return false;
+  if (lying.some((g) => g.id === 'laced')) {
+    const at = lying.findIndex((g) => g.id === 'laced');
+    if (--lying[at].qty <= 0) lying.splice(at, 1);
+    return true;
+  }
+  confiscate(lying, taken, s.sweep);
+  s.ground[key] = lying.filter(Boolean);
+  return false;
+}
+
+function searchStop(game, stop) {
+  const s = game.state;
+  const { thorough } = s.sweep;
+  const rng = createRng(s.seed, 'sweep', s.floor, s.clock.day, stop);
+  const taken = [];
+  if (SWEEP[stop] === 'chest') {
+    if (searchFloor(game, taken)) return poisonInspector(game);
+    confiscate(s.chest, taken, s.sweep);
+    // Traps sit down in the rat hole; only now and then is one noticed.
+    const traps = s.traps[s.floor] ?? [];
+    for (let i = traps.length - 1; i >= 0; i--) {
+      if (rng() >= TRAPS.found * thorough) continue;
+      traps.splice(i, 1);
+      taken.push('trap');
+    }
+  }
+  const spot = SPOT_AT[SWEEP[stop]];
+  const slots = spot && s.hides[s.floor]?.spots[spot];
+  if (slots?.some(Boolean) && rng() < findChance(s, spot) * thorough) confiscate(slots, taken, { food: 0 });
+  if (taken.length) game.emit('seized', taken);
+}
+
+function poisonInspector(game) {
+  const s = game.state;
+  s.sweep = null;
+  s.inspected = s.clock.day + INSPECT.sickDays;
+  s.suspicion = Math.min(1, s.suspicion + 0.2);
+  game.emit('message', 'inspectorSick');
 }
 
 export function tickSweep(game, seconds) {
   const { sweep } = game.state;
   if (!sweep) return;
-  const stop = () => Math.floor(sweep.t / LEG - 0.65);
-  const before = stop();
+  const reached = () => Math.min(SWEEP.length, Math.floor(sweep.t / LEG + 1 - ARRIVE));
+  const before = reached();
   sweep.t += seconds;
-  if (stop() > before && stop() < SWEEP.length - 1) game.emit('rummage');
+  for (let stop = before; stop < reached() && game.state.sweep; stop++) {
+    if (stop < SWEEP.length - 1) game.emit('rummage');
+    searchStop(game, stop);
+  }
   if (sweep.t >= SWEEP.length * LEG) game.state.sweep = null;
 }
 
 export function inspectionChoices(s) {
-  return ['comply', foodCarried(s) >= bribePrice(s) && 'bribe', 'pocket', alive(s.mate) && 'blame', 'resist'].filter(Boolean);
+  const meal = s.inventory.some((i) => i && ITEMS[i.id].meal && i.fresh !== 0);
+  const laced = s.inventory.some((i) => i?.id === 'laced');
+  return ['comply', foodCarried(s) >= bribePrice(s) && 'bribe', meal && 'meal', laced && 'poison', 'pocket', alive(s.mate) && 'blame', 'resist'].filter(Boolean);
 }
 
 // Takes forbidden things, and any food beyond what a prisoner is allowed to sit on.
@@ -267,6 +327,7 @@ export function resolveInspection(game, choice) {
   let searchCell = true;
   let harm = 0;
   let thorough = 1;
+  let skip = 0;
   if (choice === 'bribe') {
     for (let n = bribePrice(s); n > 0; n--) removeAt(s.inventory, s.inventory.findIndex((i) => i && isFood(i.id)));
     s.inspector.bribes += 1;
@@ -274,6 +335,25 @@ export function resolveInspection(game, choice) {
       outcome = 'bought';
       searchBag = searchCell = false;
     } else thorough = 1.6;
+  } else if (choice === 'meal') {
+    // A hot meal buys this visit and the next.
+    removeAt(s.inventory, s.inventory.findIndex((i) => i && ITEMS[i.id].meal && i.fresh !== 0));
+    outcome = 'fed';
+    searchBag = searchCell = false;
+    s.suspicion = Math.max(0, s.suspicion - 0.3);
+    skip = inspectEvery(s);
+  } else if (choice === 'poison') {
+    removeAt(s.inventory, s.inventory.findIndex((i) => i?.id === 'laced'));
+    if (rng() < 0.75) {
+      outcome = 'poisoned';
+      searchBag = searchCell = false;
+      s.suspicion = Math.min(1, s.suspicion + 0.2);
+      skip = INSPECT.sickDays;
+    } else {
+      outcome = 'sniffed';
+      harm = 30;
+      thorough = 2;
+    }
   } else if (choice === 'pocket') {
     if (rng() < 0.6 - s.suspicion * 0.3) {
       outcome = 'slipped';
@@ -304,34 +384,15 @@ export function resolveInspection(game, choice) {
   if (choice === 'resist') s.inspector.defied += 1;
   const allowance = { food: INSPECT.foodLimit };
   if (searchBag) confiscate(s.inventory, taken, allowance);
-  if (searchCell) {
-    confiscate(s.chest, taken, allowance);
-    const lying = s.ground[`${s.floor}:cell`];
-    if (lying) {
-      confiscate(lying, taken, allowance);
-      s.ground[`${s.floor}:cell`] = lying.filter(Boolean);
-    }
-    // Traps sit down in the rat hole; only now and then is one noticed.
-    const traps = s.traps[s.floor] ?? [];
-    for (let i = traps.length - 1; i >= 0; i--) {
-      if (rng() >= TRAPS.found * thorough) continue;
-      traps.splice(i, 1);
-      taken.push('trap');
-    }
-    const hides = s.hides[s.floor];
-    for (const spot of Object.keys(hides?.spots ?? {})) {
-      if (!hides.spots[spot].some(Boolean) || rng() >= findChance(s, spot) * thorough) continue;
-      confiscate(hides.spots[spot], taken, { food: 0 });
-    }
-  }
   if (harm) {
     s.body.health = Math.max(1, s.body.health - harm);
     game.emit('slam');
   }
   s.inspection = false;
   s.inspectionT = 0;
-  if (searchCell) s.sweep = { t: 0 };
-  s.inspected = s.clock.day;
+  // The bag is searched on the spot; the room as he walks it.
+  if (searchCell) s.sweep = { t: 0, thorough, food: allowance.food };
+  s.inspected = s.clock.day + skip;
   return { outcome, taken };
 }
 

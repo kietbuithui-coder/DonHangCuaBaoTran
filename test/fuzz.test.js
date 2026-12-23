@@ -6,7 +6,7 @@ import { actionsOf, roomOf, inCell } from '../src/systems/floorgen.js';
 import { socialActions } from '../src/systems/social.js';
 import { peopleHere, personActions } from '../src/systems/factions.js';
 import { encounterChoices, inspectionChoices } from '../src/systems/schemes.js';
-import { totalWeight } from '../src/systems/inventory.js';
+import { totalWeight, addItem } from '../src/systems/inventory.js';
 import { INVENTORY } from '../src/data/config.js';
 import { createRng } from '../src/core/rng.js';
 
@@ -21,6 +21,7 @@ function monkey(seed, floor, steps) {
   for (let step = 0; step < steps; step++) {
     // Keep them fed, so the run lasts long enough to reach the odd corners.
     Object.assign(s.body, { health: 100, hunger: 80, thirst: 80 });
+    if (step % 200 === 0) for (const id of ['saw', 'wedge', 'rope', 'laced', 'stew', 'cloth', 'tin', 'wire']) addItem(s.inventory, id);
     if (s.dead || s.ended) break;
     if (s.inspection && inCell(s) && rng() < 0.2) game.resolveInspection(rng.pick(inspectionChoices(s)));
     else if (s.encounter && rng() < 0.5) {
@@ -40,7 +41,7 @@ function monkey(seed, floor, steps) {
       else if (roll < 0.68) game.dropSlot(rng.int(0, INVENTORY.slots - 1));
       else if (roll < 0.72) game.pickUp(0);
       else if (roll < 0.76 && inCell(s) && s.lift.phase === 'docked') game.takeFromLift(rng.int(0, s.lift.cargo.length - 1));
-      else if (roll < 0.8) game.craft(rng.pick(['pick', 'trap', 'panel', 'club']));
+      else if (roll < 0.8) game.craft(rng.pick(['pick', 'trap', 'panel', 'club', 'saw', 'wedge', 'rope', 'stew', 'laced', 'water']));
       else if (roll < 0.84 && s.fight) game.fightMove(rng.pick(['light', 'heavy', 'shove', 'dodge']), { dx: rng() - 0.5, dy: rng() - 0.5 });
       else if (roll < 0.86 && s.sleeping) game.wake();
       // Forced moves reach places a monkey would never unlock.

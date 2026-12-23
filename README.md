@@ -15,6 +15,10 @@ Once a faction trusts you, their trader will take you in: a ration every day, bu
 
 A cellmate who trusts you can be asked along: they follow you out, hit back in fights and nobody asks two people for a toll.
 
+**Things connect.** Ingredients cook into meals (stew, fish soup, egg bread); a hot meal buys off the inspector, a mouldy
+loaf knocks him or anyone out. Tin and wire make a saw: cut the cage chain over three days and no food ever comes again,
+which angers most factions and opens three new endings. A wedge holds the cage for a day instead.
+
 A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
 
 ## Controls

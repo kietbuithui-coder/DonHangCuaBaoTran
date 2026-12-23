@@ -18,7 +18,7 @@ import { endingsAt } from './systems/story.js';
 import { createCharacter } from './systems/character.js';
 import { RECIPES, INSPECT } from './data/recipes.js';
 import { ENCOUNTER_TEXT } from './data/encounters.js';
-import { lockState, countOf, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
+import { lockState, countOf, canCraft, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
 import { addRecord } from './systems/records.js';
 import { escort } from './systems/companion.js';
 import { nextGoal } from './systems/guide.js';
@@ -104,6 +104,8 @@ function onEvent(type, data) {
     case 'lockOpen': showLock(data); break;
     case 'pin': audio.play('pin'); break;
     case 'rummage': audio.play('search'); break;
+    case 'seized': hud.toast(msg.seized, data); audio.play('deny'); save(); break;
+    case 'chainBroke': hud.toast(msg.chainBroke); audio.play('keys'); renderer.shake = 14; save(); break;
     case 'allyHit': audio.play('hit'); break;
     case 'slip': audio.play('slip'); save(); break;
     case 'crafted': audio.play('craft'); save(); break;
@@ -308,7 +310,7 @@ function toggleCraft() {
   if (menus.isOpen()) return menus.closeMenu();
   if (game.state.dead || game.state.ended || game.busy) return;
   const show = () => menus.openCraft({
-    T: T(), recipes: RECIPES, count: (id) => countOf(game.state, id),
+    T: T(), recipes: RECIPES, count: (id) => countOf(game.state, id), can: (r) => canCraft(game.state, r),
     onMake: (gives) => { game.craft(gives); if (!game.state.dead) show(); },
     onClose: menus.closeMenu,
   });

@@ -1,3 +1,4 @@
+import { endingsAt } from '../src/systems/story.js';
 import { addRecord } from '../src/systems/records.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -123,6 +124,8 @@ test('a search takes contraband, spares what is well hidden and offers ways out'
   for (let i = 0; i < 7; i++) s.chest[i] = { id: 'can', qty: 1, fresh: 1 };
   const result = game.resolveInspection('comply');
   assert.ok(result.taken.includes('pick') && result.taken.includes('wire'));
+  assert.equal(s.chest.filter(Boolean).length, 7, 'the chest is not searched until he gets there');
+  run(game, 10);
   assert.equal(countOf(s, 'water'), 1);
   assert.equal(countOf(s, 'biscuit') + s.chest.filter(Boolean).length, 4, 'allowed food');
   assert.ok(!s.inspection);
@@ -305,4 +308,84 @@ test('after the search the inspector walks the cell and then leaves', () => {
   for (let i = 0; i < 100; i++) game.update(0.1);
   assert.equal(s.sweep, null);
   assert.equal(rummaged, 4);
+});
+
+test('ingredients cook into a meal on the stove, and spoiled food is no ingredient', () => {
+  const game = setup();
+  const s = game.state;
+  give(game, 'potato', 'meat', 'water');
+  s.room = 'corridor';
+  assert.equal(game.craft('stew'), false, 'no stove out there');
+  s.room = 'cell';
+  s.inventory.find((i) => i?.id === 'meat').fresh = 0;
+  assert.equal(game.craft('stew'), false);
+  s.inventory.find((i) => i?.id === 'meat').fresh = 1;
+  assert.ok(game.craft('stew'));
+  assert.equal(countOf(s, 'stew'), 1);
+  assert.equal(countOf(s, 'bottle'), 1, 'the water bottle comes back');
+});
+
+test('a hot meal buys two searches; the mouldy loaf fells the inspector, even off the floor', () => {
+  const game = setup();
+  const s = game.state;
+  give(game, 'stew');
+  s.inspection = true;
+  assert.ok(inspectionChoices(s).includes('meal'));
+  assert.equal(game.resolveInspection('meal').outcome, 'fed');
+  assert.ok(s.inspected > s.clock.day && !s.sweep);
+
+  s.inspected = 0;
+  s.inspection = true;
+  s.ground[`${s.floor}:cell`] = [{ id: 'laced', qty: 1, fresh: 1, x: 800, y: 700 }];
+  s.chest[0] = { id: 'saw', qty: 1, fresh: null };
+  game.resolveInspection('comply');
+  run(game, 3);
+  assert.equal(s.sweep, null);
+  assert.equal(s.chest[0].id, 'saw', 'he left before reaching it');
+  assert.ok(s.inspected >= s.clock.day + 6);
+});
+
+test('three days of sawing cut the chain: no more cage, angry factions, new ways out', () => {
+  const game = setup();
+  const s = game.state;
+  assert.deepEqual(actionsOf(s, 'chain'), ['examine']);
+  give(game, 'saw');
+  const council = s.factions.council.rep;
+  for (let day = 2; day <= 4; day++) {
+    Object.assign(s.clock, { day, hour: 8 });
+    Object.assign(s.lift, { phase: 'away', servedDay: day });
+    s.body.stamina = 100;
+    at(game, 'chain');
+    game.interact('chain', 'saw');
+    run(game, 6);
+    game.interact('chain', 'saw');
+    run(game, 1);
+  }
+  assert.equal(s.chain.broken, 4);
+  assert.equal(countOf(s, 'saw'), 0);
+  assert.ok(s.factions.council.rep < council && s.factions.cult.rep > 0);
+  Object.assign(s.clock, { day: 6, hour: 11.9 });
+  run(game, 20);
+  assert.equal(s.lift.phase, 'away', 'nothing comes');
+
+  assert.ok(endingsAt(s, 'shaft').every((e) => !e.open));
+  give(game, 'rope');
+  s.factions.cult.rep = s.factions.free.rep = 50;
+  assert.deepEqual(endingsAt(s, 'shaft').map((e) => e.open), [true, true, false]);
+  s.clock.day = 11;
+  at(game, 'chain');
+  assert.equal(game.chooseEnding('shaft', 'keeper'), true);
+  assert.equal(s.ended.id, 'keeper');
+});
+
+test('a wedge holds the cage until the day turns', () => {
+  const game = setup();
+  const s = game.state;
+  give(game, 'wedge');
+  Object.assign(s.clock, { day: 2, hour: 12.05 });
+  s.lift.phase = 'docked';
+  at(game, 'chain');
+  game.interact('chain', 'wedge');
+  run(game, 90);
+  assert.equal(s.lift.phase, 'docked');
 });

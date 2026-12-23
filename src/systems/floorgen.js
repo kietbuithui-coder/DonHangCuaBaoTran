@@ -1,3 +1,4 @@
+import { chainActions } from './chain.js';
 // Seeded floor layout: cell -> corridor -> rooms. The layout is never stored; it is rebuilt
 // from (seed, floor, size). Only what you change (loot taken, locks forced) goes in the save.
 import { createRng } from '../core/rng.js';
@@ -163,6 +164,7 @@ export const ladderBarred = (s, id) => depthOf(s.floor, s.size) > GRATE_DEPTH &&
 
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
+  if (inCell(s) && id === 'chain') return chainActions(s);
   if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock', 'listen'];
   if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];

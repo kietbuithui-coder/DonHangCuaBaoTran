@@ -144,7 +144,7 @@ export function bakeShell(floorNumber, { cell = true, key = '' } = {}) {
   return c;
 }
 
-export function drawShaft(ctx, t, lift, phaseK) {
+export function drawShaft(ctx, t, lift, phaseK, chain) {
   const { x, y, w, h } = OPENING;
   ctx.save();
   ctx.beginPath();
@@ -168,14 +168,18 @@ export function drawShaft(ctx, t, lift, phaseK) {
   }
   const shake = lift.phase === 'arriving' || lift.phase === 'leaving' ? Math.sin(t * 46) * 2 : 0;
   for (const cx of [x + 24, x + w - 24]) {
-    for (let cy = y - 20 + (scroll % 22); cy < y + h; cy += 22) {
+    // Once sawn through, the left chain is a stump that swings.
+    const stump = chain?.broken && cx === x + 24;
+    for (let cy = y - 20 + (scroll % 22); cy < y + (stump ? h * 0.4 : h); cy += 22) {
       ctx.strokeStyle = '#4b5a5e';
       ctx.lineWidth = 5;
       ctx.beginPath();
-      ctx.ellipse(cx + shake, cy, 6, 12, 0, 0, 7);
+      ctx.ellipse(cx + shake + (stump ? (Math.sin(t * 1.4) * (cy - y)) / 9 : 0), cy, 6, 12, 0, 0, 7);
       ctx.stroke();
     }
   }
+  // Bright metal where the saw has bitten.
+  if (!chain?.broken) for (let i = 0; i < (chain?.cuts ?? 0); i++) rrect(ctx, x + 14, y + h * 0.55 + i * 16, 20, 5, 2, '#d9a662', null);
   ctx.restore();
 }
 

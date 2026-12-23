@@ -21,6 +21,7 @@ import { ENCOUNTER_TEXT } from './data/encounters.js';
 import { lockState, countOf, canCraft, hidesHere, findChance, nextInspection, inspectionChoices, encounterChoices, bribePrice } from './systems/schemes.js';
 import { addRecord } from './systems/records.js';
 import { escort } from './systems/companion.js';
+import { fit, canFullscreen, toggleFullscreen, watchBottom } from './ui/screen.js';
 import { nextGoal } from './systems/guide.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
@@ -53,8 +54,10 @@ const hud = new Hud({
 });
 
 function applySettings() {
+  document.getElementById('full').setAttribute('aria-label', (STRINGS[settings.lang] ?? STRINGS.vi).ui.fullscreen);
   document.body.classList.toggle('large', settings.largeText);
   document.documentElement.lang = settings.lang;
+  fit(settings.buttonSize, settings.largeText ? 1.25 : 1);
   audio.setVolume(settings);
 }
 
@@ -469,6 +472,8 @@ renderer.labelFor = (hover) => {
   return null;
 };
 
+const touch = matchMedia('(pointer: coarse)');
+
 // Combat buttons: same intents for mouse and touch.
 const PAD = [['light', 'J'], ['heavy', 'K'], ['shove', 'H'], ['dodge', 'Space'], ['block', 'L'], ['flee', 'R']];
 const pad = document.getElementById('pad');
@@ -579,7 +584,9 @@ function frame(now) {
   const goal = settings.guide && !paused && !hud.chestOpen && hud.selected === null ? nextGoal(state) : null;
   const line = document.getElementById('goal');
   line.hidden = !goal;
-  if (goal && line.textContent !== T().goal[goal]) line.textContent = T().goal[goal];
+  // Fingers have no J or Space to press.
+  const words = goal && T().goal[goal === 'fight' && touch.matches ? 'fightTouch' : goal];
+  if (goal && line.textContent !== words) line.textContent = words;
   showJob(paused);
   const fighting = !!state.fight && !paused;
   pad.hidden = !fighting;
@@ -601,7 +608,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-addEventListener('resize', () => renderer.resize());
+const relayout = () => {
+  fit(settings.buttonSize, settings.largeText ? 1.25 : 1);
+  renderer.resize();
+};
+addEventListener('resize', relayout);
+document.addEventListener('fullscreenchange', relayout);
+const full = document.getElementById('full');
+full.hidden = !canFullscreen();
+full.addEventListener('click', () => toggleFullscreen());
+watchBottom(document.getElementById('bottom'));
 addEventListener('pagehide', save);
 document.addEventListener('visibilitychange', () => document.hidden && save());
 

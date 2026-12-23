@@ -151,3 +151,61 @@ button:hover, button:focus-visible { border-color: var(--lamp); outline: none; }
 #panel .help dd { color: var(--text); font-size: 14px; margin-bottom: 6px; }
 #panel h2 { font-size: 14px; color: var(--lamp); margin-top: 8px; }
 #panel .board { padding-left: 20px; font-size: 13px; color: var(--muted); }
+
+/* Touch screens: no accidental zooming or text selection, and controls in the size you chose. */
+body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+input { -webkit-user-select: text; user-select: text; }
+button, input, select { touch-action: manipulation; }
+#prompts:not(.parley) button, #offer button, #card button { zoom: var(--btn, 1); }
+#top .chip { zoom: var(--chip, 1); }
+/* The fight buttons grow by their measurements, so the grid grows with them. */
+#pad { grid-template-columns: repeat(3, calc(66px * var(--pad, 1))); }
+#pad button { height: calc(54px * var(--pad, 1)); font-size: calc(14px * var(--pad, 1)); padding: 2px; }
+#prompts.parley { z-index: 1; max-width: min(460px, 96vw); }
+#prompts.parley button { background: #0a1518; }
+@media (pointer: coarse) { #prompts.parley button { padding: 8px 12px; min-height: 38px; } }
+#bag, #chest { zoom: var(--bag, 1); }
+.chip { display: grid; place-items: center; min-width: 44px; }
+@media (pointer: coarse) { #prompts button, #card button, #panel button { min-height: 44px; } }
+@media (max-width: 640px) {
+  #pad { bottom: calc(var(--bottom, 190px) + 18px); zoom: 1; }
+  #goal { font-size: 11px; }
+  /* The clock takes its own line, the round buttons sit under it. */
+  #top { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100vw - 130px); gap: 5px; }
+  #clock { flex-basis: 100%; max-width: none; }
+  .chip { min-height: 40px; }
+}
+@media (max-width: 400px) {
+  #bag, #chest .grid { grid-template-columns: repeat(4, 56px); gap: 4px; }
+  .slot { height: 56px; }
+  .slot img { width: 36px; height: 36px; }
+  .slot .name { font-size: 9px; }
+}
+/* A phone on its side: everything shorter, so the room stays visible. */
+@media (max-height: 500px) {
+  #vitals { gap: 2px; padding: 5px 8px; }
+  .vital svg { width: 13px; height: 13px; }
+  .vital .track { width: 76px; height: 6px; }
+  #injuries { top: calc(max(10px, env(safe-area-inset-top)) + 78px); }
+  #top { flex-wrap: nowrap; max-width: none; }
+  #clock { flex-basis: auto; padding: 3px 8px; }
+  #clock b { font-size: 14px; }
+  #clock span { font-size: 10px; }
+  .chip { min-height: 38px; }
+  #bottom { gap: 3px; bottom: max(4px, env(safe-area-inset-bottom)); }
+  #bag { grid-template-columns: repeat(8, 56px); gap: 4px; }
+  .slot { height: 48px; justify-content: center; }
+  .slot img { width: 34px; height: 34px; }
+  .slot .name, #weight { display: none; }
+  .slot .dur { bottom: 3px; }
+  #goal, #job { font-size: 11px; padding: 2px 8px; }
+  #pad { left: max(8px, env(safe-area-inset-left)); transform: none; bottom: calc(var(--bottom, 60px) + 8px); grid-template-columns: repeat(3, calc(58px * var(--pad, 1))); gap: 5px; }
+  #pad button { height: calc(44px * var(--pad, 1)); }
+  #toast { top: 8px; }
+  #say { top: 22%; font-size: 16px; }
+  #offer { top: 56px; }
+  #panel { width: min(560px, 100%); padding: 12px 16px; gap: 7px; }
+  #card img { width: 56px; height: 56px; }
+}
+/* A speaker near the edge still gets a line wide enough to read. */
+#bubble { width: max-content; }

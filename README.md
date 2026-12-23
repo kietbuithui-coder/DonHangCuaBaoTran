@@ -19,6 +19,8 @@ A cellmate who trusts you can be asked along: they follow you out, hit back in f
 loaf knocks him or anyone out. Tin and wire make a saw: cut the cage chain over three days and no food ever comes again,
 which angers most factions and opens three new endings. A wedge holds the cage for a day instead.
 
+On a phone the layout follows the way you hold it; there is a full-screen button and a button-size slider in Settings.
+
 A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
 
 ## Controls

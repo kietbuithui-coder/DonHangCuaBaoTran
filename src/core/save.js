@@ -107,7 +107,7 @@ export function createSaveStore(storage) {
     loadMeta: () => decode(s.getItem(META)) ?? { runs: 0, bestDays: 0, discovered: [], endings: [] },
     saveMeta: (meta) => write(META, encode(meta)),
     loadSettings: () => ({
-      master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard', guide: true, seenHelp: false,
+      master: 0.8, music: 0.6, sfx: 0.9, effects: true, largeText: false, lang: 'vi', difficulty: 'standard', guide: true, seenHelp: false, buttonSize: 1,
       ...decode(s.getItem(SETTINGS)),
     }),
     saveSettings: (settings) => write(SETTINGS, encode(settings)),

@@ -214,7 +214,8 @@ export class Hud {
     el.classList.toggle('parley', !!prompt.parley);
     if (prompt.parley) {
       el.classList.remove('below');
-      el.style.left = el.style.top = '';
+      el.style.left = '';
+      el.style.top = `${Math.max($('top').getBoundingClientRect().bottom, $('vitals').getBoundingClientRect().bottom) + 8}px`;
       return;
     }
     const half = el.offsetWidth / 2 + 6;

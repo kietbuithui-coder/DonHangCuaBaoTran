@@ -1,3 +1,4 @@
+import { canFullscreen, toggleFullscreen } from './screen.js';
 import { itemIcon } from '../render/items.js';
 import { STORY, ENDING_IDS, FRAGMENTS } from '../data/story.js';
 import { holderOf, standing } from '../systems/factions.js';
@@ -9,6 +10,7 @@ export const isOpen = () => !overlay().hidden;
 export const closeMenu = () => (overlay().hidden = true);
 
 const range = (key, label, v) => `<label>${label}<input type="range" data-set="${key}" min="0" max="1" step="0.05" value="${v}"></label>`;
+const size = (key, label, v) => `<label>${label}<input type="range" data-set="${key}" min="0.7" max="1.6" step="0.05" value="${v}"></label>`;
 const check = (key, label, v) => `<label>${label}<input type="checkbox" data-set="${key}" ${v ? 'checked' : ''}></label>`;
 const option = (value, text, current) => `<option value="${value}" ${value === current ? 'selected' : ''}>${text}</option>`;
 
@@ -24,6 +26,8 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
     <p>${state.member ? `${u.member} ${T.faction[state.member]}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
     ${check('guide', T.help.toggle, settings.guide)}${check('effects', u.effects, settings.effects)}${check('largeText', u.textSize, settings.largeText)}
+    ${size('buttonSize', u.buttonSize, settings.buttonSize)}
+    ${canFullscreen() ? `<div class="row"><button type="button" id="panel-full">${u.fullscreen}</button></div>` : `<p>${u.addToHome}</p>`}
     <label>${u.language}<select data-set="lang">${option('vi', 'Tiếng Việt', settings.lang)}${option('en', 'English', settings.lang)}</select></label>
     <p>${u.controls}</p>
     ${persistent ? '' : `<p>${u.saveFail}</p>`}
@@ -45,6 +49,7 @@ export function openSettings({ T, settings, state, meta, persistent, onChange, o
   panel().querySelector('#new-run').addEventListener('click', () => {
     onNewRun({ seed: panel().querySelector('#new-seed').value.trim() || undefined, floor: Number(panel().querySelector('#new-floor').value) || undefined, size: Number(panel().querySelector('#new-size').value), endless: panel().querySelector('#new-endless').checked });
   });
+  panel().querySelector('#panel-full')?.addEventListener('click', () => toggleFullscreen());
   panel().querySelector('#help').addEventListener('click', onHelp);
   panel().querySelector('#resume').addEventListener('click', onResume);
   panel().querySelector('#resume').focus();

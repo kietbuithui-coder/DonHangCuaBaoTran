@@ -1,3 +1,4 @@
+import { smoking } from '../src/systems/warden.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRun, Game, groundHere } from '../src/systems/game.js';
@@ -11,7 +12,11 @@ import { addItem } from '../src/systems/inventory.js';
 import { personActions } from '../src/systems/factions.js';
 
 const run = (game, seconds) => {
-  for (let t = 0; t < seconds; t += 1 / 60) game.update(1 / 60);
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    // These are about the prisoners; the guard is kept looking the other way.
+    while (!smoking(game.state) || !smoking({ ...game.state, time: game.state.time + 1 })) game.state.time += 0.5;
+    game.update(1 / 60);
+  }
 };
 
 // Rooms you can walk into with what you have, repeating until nothing new opens.

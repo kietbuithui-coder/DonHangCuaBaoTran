@@ -38,12 +38,16 @@ Saved with migration.
 - **Phase 9, watched (basic, done):** half as much to find; one permitted area a day with a guard walking behind you;
   prison rules on the cell wall; no goal line, help screen or hints, only an occasional thought; the text events are
   gone, replaced by things that appear in the cell.
+- **Phase 9, second pass:** the guard walks round furniture; prisoners near him hold their demands, turn away and stop
+  brawling; six finds outside the cell (broken crate, starving prisoner, dropped keys, candles, burst pipe, chalk mark),
+  several with consequences on later days.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
 - Five things that can appear in a cell, plus a loose brick with three stages; they repeat quickly.
-- The guard walks in straight lines and only takes weapons, ends fights and stops you at doors. Other people do not react to him.
+- The guard only takes weapons, ends fights and stops you at doors. People react to him by standing still or backing off; nobody hides.
+- Finds outside the cell use one spot per room and can sit behind people walking past.
 - With no hints, crafting, traps and the chain have to be discovered; nobody new has tried that yet.
 - Loot was halved by a single figure (`LOOT_LEFT`); it has not been balanced by play.
 - Endless mode has no events of its own; the record board lives only in this browser.

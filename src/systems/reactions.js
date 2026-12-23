@@ -7,6 +7,7 @@ import { alive, mateGain } from './cellmate.js';
 import { peopleOn, peopleHere, speak, adjustRep, standing } from './factions.js';
 import { startFight, endFight, foe } from './combat.js';
 import { equippedWeapon } from './inventory.js';
+import { lawNear } from './warden.js';
 
 const WALK = 70;
 export const WEAPON_PATIENCE = 6;
@@ -17,7 +18,7 @@ const near = (s, p, d) => Math.hypot(s.player.x - p.x, s.player.y - p.y) < d;
 const awake = (p) => p.state === 'idle';
 
 const provoke = (game, p) => {
-  if (!game.state.fight && !calm(game.state)) startFight(game, 'mate', p);
+  if (!game.state.fight && !calm(game.state) && !lawNear(game.state, p)) startFight(game, 'mate', p);
 };
 
 // Helping yourself in front of someone: a word the first time, then trouble.

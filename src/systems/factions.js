@@ -13,6 +13,7 @@ import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
 import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
 import { escort } from './companion.js';
+import { lawNear } from './warden.js';
 import { behave, chasers, hearNews } from './reactions.js';
 import { back, maybeBrawl, tickSociety, clearRaiders } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
@@ -339,6 +340,13 @@ export function tickPeople(game, seconds) {
       if (p.yieldFor <= 0) p.state = 'idle';
     }
     if (fighting || p.brawl || p.backing) continue;
+    // With him watching from close by, they turn their backs and find the wall interesting.
+    if (p.state === 'idle' && !s.fight && lawNear(s, p)) {
+      p.moving = false;
+      p.wary = 0;
+      p.face = 'up';
+      continue; // and whatever they were asking of you waits
+    }
     behave(game, p, seconds);
     if (p.demand > 0 && !s.fight) {
       p.demand -= seconds;

@@ -1,3 +1,4 @@
+import { smoking } from '../src/systems/warden.js';
 import { join, dole, betray, RIVAL } from '../src/systems/membership.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,7 +16,11 @@ import { hashSeed } from '../src/core/rng.js';
 
 const DT = 1 / 60;
 const run = (game, seconds) => {
-  for (let t = 0; t < seconds; t += DT) game.update(DT);
+  for (let t = 0; t < seconds; t += DT) {
+    // These are about the prisoners; the guard is kept looking the other way.
+    while (!smoking(game.state) || !smoking({ ...game.state, time: game.state.time + 1 })) game.state.time += 0.5;
+    game.update(DT);
+  }
 };
 
 // Standing in front of the floor's guard or trader, with a chosen faction in charge.

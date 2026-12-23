@@ -1,3 +1,4 @@
+import { incidentActions } from './incidents.js';
 import { chainActions } from './chain.js';
 // Seeded floor layout: cell -> corridor -> rooms. The layout is never stored; it is rebuilt
 // from (seed, floor, size). Only what you change (loot taken, locks forced) goes in the save.
@@ -100,6 +101,11 @@ export function generateFloor(seed, floor, size = 100) {
 
   for (const room of Object.values(rooms)) addProps(room, rng);
 
+  // A patch of open floor where the day may leave something (systems/incidents.js).
+  for (const id of ['corridor', 'common', ...near, far]) {
+    rooms[id].objects.incident = { kind: 'incident', actions: [], face: 'left', stand: { x: 650, y: 760 }, hit: { x: 500, y: 680, w: 120, h: 100 } };
+  }
+
   // The guard's card is hidden somewhere you can already reach; the fuse sits in the guard post.
   const spots = ['common', ...near, far].flatMap((id) => Object.values(rooms[id].objects).filter((o) => o.actions[0] === 'search'));
   createRng(seed, 'card', floor, size).pick(spots).holds = 'card';
@@ -182,6 +188,7 @@ export const actionsOf = (s, id) => {
   if (o.when) return s.happening?.id === o.when ? o.actions : [];
   if (inCell(s) && id === 'chain') return chainActions(s);
   if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock'];
+  if (o.kind === 'incident') return incidentActions(s);
   if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.

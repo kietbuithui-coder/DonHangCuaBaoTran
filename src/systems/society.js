@@ -7,6 +7,7 @@ import { roomOf, inCell, eventOn } from './floorgen.js';
 import { alive } from './cellmate.js';
 import { addItem, canAdd } from './inventory.js';
 import { startFight } from './combat.js';
+import { lawNear } from './warden.js';
 import { RIVAL, rankOf, deed, betray } from './membership.js';
 import { peopleOn, peopleHere, personById, createPerson, holderOf, standing, adjustRep, speak } from './factions.js';
 
@@ -107,6 +108,15 @@ export function tickSociety(game, seconds) {
         continue;
       }
       if (p.role === 'raider') continue; // the host keeps the clock
+      // Two seconds under his eye and they spring apart.
+      p.brawl.seen = lawNear(s, p) ? (p.brawl.seen ?? 0) + seconds : 0;
+      if (p.brawl.seen >= 2) {
+        delete p.brawl;
+        delete other.brawl;
+        other.state = 'gone';
+        game.emit('warden', 'enough');
+        continue;
+      }
       const beat = Math.floor(p.brawl.t / 1.2);
       p.brawl.t -= seconds;
       other.brawl.t = p.brawl.t;

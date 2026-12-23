@@ -19,6 +19,7 @@ import { findPath } from './pathfinding.js';
 import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan, isAllowed } from './floorgen.js';
 import { mayPass, tickWarden, watched } from './warden.js';
 import { tickHappenings, HANDLE } from './happenings.js';
+import { tickIncidents, HANDLE as FINDS } from './incidents.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, pullWire, tickSweep } from './schemes.js';
@@ -103,6 +104,11 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     happeningDay: 0,
     warden: null, // the guard walking behind you
     unseen: 0, // seconds he has been looking for you
+    handled: null, // today's find outside, once dealt with
+    owed: [], // what someone will leave inside your door
+    trail: null, // a chalk mark you are following
+    favor: 0, // day you did the guard a good turn
+    pipeUntil: 0, // the burst pipe you bound up feeds yours until this day
     rulesRead: false,
     notes: [], // story scraps read this run
     noteSpots: {}, // which note said what
@@ -914,7 +920,7 @@ export class Game {
     spoil(s.inventory, hours);
     tickSchemes(this);
     for (const slots of [...Object.values(s.hides).flatMap((h) => Object.values(h.spots)), s.chest, ...Object.values(s.ground), ...Object.values(s.floors).map((f) => f.chest ?? [])]) spoil(slots, hours);
-    s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
+    s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours * (s.clock.day < s.pipeUntil ? 2 : 1));
     if (s.body.health <= 0 && !s.dead) {
       s.dead = { cause: s.body.lastHarm || 'exhaust', days: s.clock.day };
       s.fight = null;
@@ -937,6 +943,7 @@ export class Game {
     tickSweep(this, seconds);
     tickWarden(this, seconds);
     tickHappenings(this, seconds);
+    tickIncidents(this);
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
@@ -1063,4 +1070,4 @@ export class Game {
   }
 }
 
-for (const [name, fn] of Object.entries(HANDLE)) Game.prototype[`do_${name}`] = function () { fn(this); };
+for (const [name, fn] of Object.entries({ ...HANDLE, ...FINDS })) Game.prototype[`do_${name}`] = function () { fn(this); };

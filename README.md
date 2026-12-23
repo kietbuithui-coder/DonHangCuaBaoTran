@@ -21,7 +21,12 @@ which angers most factions and opens three new endings. A wedge holds the cage f
 
 On a phone the layout follows the way you hold it; there is a full-screen button and a button-size slider in Settings.
 
-A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
+Nobody tells you how to play: there are no hints or goal markers, only the prison rules on your cell wall and, now and then, a thought of your own.
+
+**You are watched.** Outside the cell a guard walks with you. One area is permitted each day. While he is looking he takes weapons and stops you at doors,
+and prisoners close to him turn away, hold their demands and break off fights. He stops for a cigarette now and then.
+
+**Things turn up** in your cell and out on the floor, shown and never explained. Some are still with you days later.
 
 ## Controls
 
@@ -64,7 +69,6 @@ Floors are measured as depth (1–100, whatever the prison size).
 - **Rat traps** by the hole in the back wall may catch a raw rat every 8 hours and fall apart after three. At the bottom this is what keeps you alive.
 - **Searches** every 2–4 days take weapons, tools, wire and food beyond 4 portions. He walks in first: you have a few seconds to hide things. Comply, bribe (the price rises), hide it on you, blame your cellmate or block the door; he remembers.
 - **Hiding places** (the loose stone): three spots, safer ones hold less.
-- **Strange things** turn up on some days and ask you to choose. One of them is a three-part story left by the last prisoner.
 
 ## Endless mode
 

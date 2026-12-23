@@ -22,6 +22,7 @@ import { addRecord } from './systems/records.js';
 import { escort } from './systems/companion.js';
 import { fit, canFullscreen, toggleFullscreen, watchBottom } from './ui/screen.js';
 import { nextThought } from './systems/thoughts.js';
+import { incidentHere } from './systems/incidents.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
 
@@ -37,6 +38,7 @@ let game;
 let speaker = null; // faction member or guard who spoke last, if any
 const mind = {}; // when you last thought of what
 let clockNow = 0;
+const incidentName = (id) => (id === 'crate' ? 'spillCrate' : id);
 let lastFoe = null;
 let saveClock = 0;
 
@@ -124,6 +126,8 @@ function onEvent(type, data) {
       audio.play('gas');
       save();
       break;
+    case 'delivered': audio.play('knock'); save(); break;
+    case 'trail': audio.play('search'); save(); break;
     case 'happening': audio.play(data === 'rats' || data === 'leak' ? 'slip' : 'knock'); save(); break;
     case 'warden': speaker = 'warden'; hud.bubble(null, T().warden[data]); audio.play(data === 'weapon' ? 'deny' : 'voice'); save(); break;
     case 'newDay':
@@ -425,6 +429,7 @@ renderer.labelFor = (hover) => {
   if (hover.kind === 'object') {
     const o = roomOf(game.state).objects[hover.id];
     if (inCell(game.state)) return T().object[hover.id];
+    if (o.kind === 'incident') return T().object[incidentName(incidentHere(game.state))];
     return o.kind === 'door' ? (o.grate ? T().object.vent : T().room[o.to]) : T().object[o.kind];
   }
   if (hover.kind === 'mate') {

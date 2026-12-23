@@ -12,6 +12,8 @@ import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { drawHappening, drawSignal, drawRiot } from './happenings.js';
+import { drawIncident } from './incidents.js';
+import { incidentHere } from '../systems/incidents.js';
 import { smoking } from '../systems/warden.js';
 import { alive } from '../systems/cellmate.js';
 import { groundHere } from '../systems/game.js';
@@ -219,7 +221,7 @@ export class Renderer {
     } else {
       for (const [id, o] of props) {
         if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id), today: o.to === allowedArea(state) });
-        else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
+        else if (!o.at && o.kind !== 'note' && o.kind !== 'incident') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
       }
     }
     if (place.type === 'corridor') {
@@ -326,6 +328,8 @@ export class Renderer {
     }]);
 
     if (!here) for (const h of place.hazards) drawHazard(ctx, h, hazardState(state, h), t);
+    const found = here ? null : incidentHere(state);
+    if (found) drawIncident(ctx, found, place.objects.incident, t, hot('incident'));
     // A note lies flat on the floor, under everything.
     for (const [id, o] of props) if (o.kind === 'note') drawProp(ctx, o, { empty: false, hot: hot(id), t });
 

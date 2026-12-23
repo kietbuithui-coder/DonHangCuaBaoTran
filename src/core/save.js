@@ -5,7 +5,7 @@ import { noInjuries } from '../systems/survival.js';
 import { createChest } from '../systems/inventory.js';
 import { createFactions } from '../systems/factions.js';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 const RUN = 'horong.run';
 const BACKUP = 'horong.run.bak';
 const META = 'horong.meta';
@@ -52,6 +52,8 @@ const MIGRATIONS = {
     const { encounter, encounterDay, hintIndex, ...rest } = data;
     return { ...rest, happening: null, happeningDay: data.clock.day, warden: null, unseen: 0, rulesRead: false };
   },
+  // Things to come across outside the cell, and what they leave behind.
+  14: (data) => (data.clock ? { ...data, handled: null, owed: [], trail: null, favor: 0, pipeUntil: 0 } : data),
 };
 
 const memory = () => {

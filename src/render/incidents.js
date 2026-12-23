@@ -1,0 +1,92 @@
+// The things lying outside the cell. Each has to read at a glance, with no caption.
+import { PAL, glow, ellipse, rrect, poly } from './util.js';
+import { drawItem } from './items.js';
+
+const INK = PAL.ink;
+const CLEAR = 'rgba(0,0,0,0)';
+const line = (ctx, pts, width, color) => {
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.stroke();
+};
+
+// (x, y) is the middle of the thing where it touches the floor.
+const ART = {
+  crate(ctx, x, y) {
+    ellipse(ctx, x, y + 4, 74, 16, 'rgba(0,0,0,0.35)');
+    ctx.save();
+    ctx.translate(x - 12, y - 22);
+    ctx.rotate(-0.3);
+    rrect(ctx, -38, -26, 70, 52, 4, '#6b5236', INK, 3);
+    line(ctx, [[-36, -22], [30, 22]], 6, '#4d3a26');
+    rrect(ctx, -26, -10, 26, 16, 2, '#2f3a2a', INK, 2); // the guards' stencil
+    ellipse(ctx, -13, -2, 4, 4, '#d5b84a');
+    ctx.restore();
+    drawItem(ctx, 'can', x + 40, y - 6, 34, null);
+    drawItem(ctx, 'biscuit', x + 62, y + 4, 34, 1);
+  },
+  starved(ctx, x, y, t) {
+    ellipse(ctx, x, y + 2, 86, 16, 'rgba(0,0,0,0.35)');
+    rrect(ctx, x - 62, y - 30, 100, 30, 14, '#5a5348', INK, 3);
+    line(ctx, [[x + 34, y - 12], [x + 76, y - 6]], 13, '#3a352d');
+    ellipse(ctx, x - 72, y - 24, 19, 18, '#b9997f', INK, 3);
+    line(ctx, [[x - 78, y - 24], [x - 68, y - 22]], 3, INK);
+    // A hand that still opens.
+    line(ctx, [[x - 30, y - 14], [x - 14, y - 40 - Math.sin(t * 1.7) * 5]], 9, '#b9997f');
+    ellipse(ctx, x - 12, y - 44 - Math.sin(t * 1.7) * 5, 9, 7, '#c3a389', INK, 2);
+  },
+  keys(ctx, x, y, t) {
+    ellipse(ctx, x, y - 6, 20, 12, CLEAR, '#c9b35a', 5);
+    for (const [a, l] of [[0.2, 34], [0.9, 30], [1.6, 36]]) {
+      const ex = x + Math.cos(a) * l;
+      const ey = y - 4 + Math.sin(a) * l * 0.45;
+      line(ctx, [[x + 8, y - 2], [ex, ey]], 5, '#c9b35a');
+      line(ctx, [[ex, ey], [ex + 1, ey + 8]], 4, '#c9b35a');
+    }
+    const k = (t * 0.8) % 1;
+    if (k < 0.3) glow(ctx, x + 14, y - 8, 26, '255,245,190', 0.9 - k * 3);
+  },
+  candles(ctx, x, y, t) {
+    ellipse(ctx, x, y + 2, 66, 16, 'rgba(90,40,100,0.45)');
+    drawItem(ctx, 'bread', x - 4, y - 8, 38, 1);
+    drawItem(ctx, 'water', x + 24, y - 12, 34, null);
+    for (const [dx, h] of [[-44, 30], [-26, 20], [50, 26]]) {
+      rrect(ctx, x + dx - 5, y - h, 10, h, 3, '#d8d0b0', INK, 2);
+      const f = Math.sin(t * 9 + dx) * 2;
+      ellipse(ctx, x + dx + f * 0.5, y - h - 8, 4, 8 + f, '#ffb84a');
+      glow(ctx, x + dx, y - h - 8, 34, '255,170,70', 0.35);
+    }
+  },
+  burst(ctx, x, y, t) {
+    line(ctx, [[x - 70, y - 6], [x + 70, y - 6]], 18, PAL.rust);
+    for (const dx of [-52, 52]) rrect(ctx, x + dx - 8, y - 18, 16, 24, 3, PAL.steel, INK, 3);
+    line(ctx, [[x - 8, y - 12], [x, y], [x + 8, y - 11]], 4, INK);
+    for (let i = 0; i < 9; i++) {
+      const k = (t * 1.3 + i / 9) % 1;
+      ellipse(ctx, x + (i - 4) * 13 * k, y - 12 - Math.sin(k * Math.PI) * (50 + (i % 3) * 18), 3.5, 5, `rgba(185,225,225,${1 - k * 0.6})`);
+    }
+    ellipse(ctx, x, y + 14, 70, 14, 'rgba(120,180,185,0.4)');
+  },
+  chalk(ctx, x, y) {
+    const c = 'rgba(235,232,214,0.85)';
+    line(ctx, [[x - 56, y - 4], [x + 34, y - 4]], 7, c);
+    line(ctx, [[x + 14, y - 22], [x + 40, y - 4], [x + 14, y + 14]], 7, c);
+    for (let i = 0; i < 3; i++) line(ctx, [[x - 52 + i * 14, y + 10], [x - 56 + i * 14, y + 24]], 4, c);
+  },
+  loose(ctx, x, y, t) {
+    poly(ctx, [[x - 48, y - 24], [x + 44, y - 24], [x + 54, y + 12], [x - 58, y + 12]], '#0b1214', INK, 3);
+    poly(ctx, [[x - 44, y - 30], [x + 46, y - 24], [x + 54, y + 6], [x - 52, y + 2]], '#596364', INK, 3);
+    line(ctx, [[x - 20, y - 16], [x + 4, y - 4], [x - 6, y + 2]], 3, 'rgba(235,232,214,0.85)');
+    glow(ctx, x, y - 6, 60, '255,235,160', 0.2 + Math.sin(t * 3) * 0.08);
+  },
+};
+
+export function drawIncident(ctx, id, o, t, hot) {
+  const x = o.hit.x + o.hit.w / 2;
+  const y = o.hit.y + 74;
+  glow(ctx, x, y - 14, hot ? 110 : 80, '255,235,160', hot ? 0.35 : 0.1);
+  ART[id](ctx, x, y, t);
+}

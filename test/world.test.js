@@ -194,3 +194,173 @@ test('every source file parses, menus and screen code included', async () => {
   const { execFileSync } = await import('node:child_process');
   for (const f of readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.js'))) execFileSync(process.execPath, ['--check', `src/${f}`]);
 });
+
+test('under his eye from close by, prisoners let you be and a fight between them breaks up', async () => {
+  const { lawNear, LAW_REACH } = await import('../src/systems/warden.js');
+  const { peopleOn } = await import('../src/systems/factions.js');
+  const { game, s } = setup();
+  game.goRoom('corridor');
+  const p = peopleOn(s).find((o) => o.room === 'corridor');
+  p.demand = 5;
+  p.paidDay = s.clock.day;
+  run(game, 0.2);
+  Object.assign(s.player, { x: p.x - 140, y: p.y });
+  Object.assign(s.warden, { x: p.x - 180, y: p.y });
+  guard(s, true);
+  assert.ok(lawNear(s, p));
+  const left = p.demand;
+  run(game, 2);
+  assert.equal(p.demand, left, 'the demand waits');
+  guard(s, false);
+  run(game, 1);
+  assert.ok(p.demand < left, 'and goes on when his back is turned');
+  Object.assign(s.warden, { x: p.x - LAW_REACH - 50, y: p.y });
+  guard(s, true);
+  assert.equal(lawNear(s, p), false);
+});
+
+test('he walks round furniture instead of standing behind it', () => {
+  const { game, s } = setup();
+  game.goRoom('common');
+  run(game, 0.2);
+  const room = roomOf(s);
+  const block = room.obstacles[0];
+  assert.ok(block);
+  const y = Math.min(840, Math.max(480, (block.y1 + block.y2) / 2));
+  const [a, b] = [block.x1 - 30, block.x2 + 30];
+  Object.assign(s.warden, { x: a, y, path: [] });
+  Object.assign(s.player, { x: Math.min(1400, b + 220), y });
+  guard(s, true);
+  for (let i = 0; i < 100; i++) {
+    game.update(0.05);
+    assert.ok(walkable(s.warden.x, s.warden.y, room), `inside furniture at ${s.warden.x},${s.warden.y}`);
+  }
+  assert.ok(Math.hypot(s.warden.x - s.player.x, s.warden.y - s.player.y) < 170);
+});
+
+const { incidentToday, incidentHere, incidentActions, INCIDENTS, PIPE_DAYS } = await import('../src/systems/incidents.js');
+
+// A day on which the wanted thing is lying about, with you standing in that room.
+function findDay(id) {
+  const t = setup();
+  for (let day = 2; day < 400; day++) {
+    t.s.clock.day = day;
+    const it = incidentToday(t.s);
+    if (it?.id !== id) continue;
+    t.game.goRoom(it.room);
+    run(t.game, 0.2);
+    for (const p of Object.values(t.s.people[t.s.floor]?.list ?? [])) p.state = 'gone';
+    Object.assign(t.s.player, roomOf(t.s).objects.incident.stand);
+    t.s.inspected = day;
+    return t;
+  }
+  assert.fail(`never ${id}`);
+}
+const does = (t, action, looking = false) => {
+  guard(t.s, looking);
+  assert.ok(incidentActions(t.s).includes(action), action);
+  t.game.interact('incident', action);
+  for (let i = 0; i < 80; i++) t.game.update(0.05);
+};
+
+test('every find outside can be reached, has its choices named, and is gone once dealt with', () => {
+  const needs = { starved: 'bread', candles: 'bread', burst: 'cloth' };
+  for (const id of INCIDENTS) {
+    const t = findDay(id);
+    assert.ok(walkable(t.s.player.x, t.s.player.y, roomOf(t.s)), id);
+    if (needs[id]) give(t.game, needs[id]);
+    for (const a of incidentActions(t.s)) for (const lang of ['vi', 'en']) assert.ok(STRINGS[lang].action[a], `${lang} ${a}`);
+    does(t, incidentActions(t.s)[0]);
+    assert.equal(incidentHere(t.s), null, id);
+    assert.deepEqual(actionsOf(t.s, 'incident'), [], id);
+  }
+});
+
+test('a fed stranger leaves something inside your door the next day', () => {
+  const t = findDay('starved');
+  give(t.game, 'bread');
+  does(t, 'feed');
+  t.game.goRoom('cell');
+  run(t.game, 0.2);
+  assert.equal(t.s.ground[`${t.s.floor}:cell`]?.length ?? 0, 0, 'not today');
+  t.s.clock.day += 1;
+  run(t.game, 0.2);
+  assert.deepEqual(t.s.ground[`${t.s.floor}:cell`].map((g) => g.id), ['wire', 'medicine']);
+  assert.equal(t.s.owed.length, 0);
+});
+
+test('grabbing from the crate in front of him hurts; with his back turned it pays', () => {
+  const seen = findDay('crate');
+  does(seen, 'loot', true);
+  assert.ok(seen.s.body.health < 90 && seen.s.suspicion > 0);
+  assert.equal(countOf(seen.s, 'can'), 0);
+  const unseen = findDay('crate');
+  does(unseen, 'loot');
+  assert.equal(countOf(unseen.s, 'can'), 1);
+});
+
+test('handing his keys back buys longer cigarettes, for that day only', () => {
+  const t = findDay('keys');
+  const share = () => {
+    let n = 0;
+    for (let i = 0; i < 180; i++) n += smoking({ ...t.s, time: i / 10 });
+    return n;
+  };
+  const before = share();
+  does(t, 'returnKeys');
+  assert.ok(share() > before);
+  t.s.clock.day += 1;
+  assert.equal(share(), before);
+});
+
+test('a bound pipe fills yours twice as fast for a few days, and a chalk mark leads to a hoard', () => {
+  const t = findDay('burst');
+  give(t.game, 'cloth');
+  does(t, 'wrapPipe');
+  assert.equal(t.s.pipeUntil, t.s.clock.day + PIPE_DAYS);
+  t.s.drip = 0;
+  t.game.passTime(1, false);
+  assert.ok(Math.abs(t.s.drip - 2) < 0.01, String(t.s.drip));
+
+  const c = findDay('chalk');
+  does(c, 'followMark');
+  c.game.goRoom(c.s.trail.room);
+  Object.assign(c.s.player, roomOf(c.s).objects.incident.stand);
+  does(c, 'liftTile');
+  assert.equal(c.s.trail, null);
+  assert.equal(countOf(c.s, 'jerky'), 1);
+});
+
+test('on every floor and many seeds, each room that can hold a find has a walkable spot for it', async () => {
+  const { floorPlan, AREAS } = await import('../src/systems/floorgen.js');
+  for (const size of ['small', 'medium', 'large']) {
+    for (let n = 0; n < 40; n++) {
+      for (let floor = 1; floor <= 6; floor++) {
+        const rooms = floorPlan(`find-${n}`, floor, size);
+        for (const id of ['corridor', ...AREAS].filter((r) => rooms[r])) {
+          const o = rooms[id].objects.incident;
+          assert.ok(o, `${size} ${n} ${floor} ${id}`);
+          assert.ok(walkable(o.stand.x, o.stand.y, rooms[id]), `blocked: ${size} ${n} ${floor} ${id}`);
+        }
+      }
+    }
+  }
+});
+
+test('a version 14 save gains the new fields', async () => {
+  const { createSaveStore, SAVE_VERSION } = await import('../src/core/save.js');
+  const { hashSeed } = await import('../src/core/rng.js');
+  const { game } = setup();
+  const old = structuredClone(game.state);
+  old.action = null;
+  for (const k of ['handled', 'owed', 'trail', 'favor', 'pipeUntil']) delete old[k];
+  const m = new Map();
+  const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  const store = createSaveStore(storage);
+  store.saveRun(game.state);
+  const [key] = m.keys();
+  const body = JSON.stringify(old);
+  m.set(key, JSON.stringify({ v: SAVE_VERSION - 1, sum: hashSeed(body), body }));
+  const next = store.loadRun();
+  assert.deepEqual(next.owed, []);
+});

@@ -302,7 +302,7 @@ export class Renderer {
           ellipse(ctx, m.x, m.y - 285, heavy ? 10 : 7, heavy ? 10 : 7, heavy ? '#ff5038' : '#ffd060', '#10171a', 3);
         }
       }
-      if (state.job?.target === m.id && state.job.floor === state.floor && !state.job.done) {
+      if (state.job && m.id && state.job.target === m.id && state.job.floor === state.floor && !state.job.done) {
         // The one the errand is about.
         const bob = Math.sin(t * 3) * 5;
         glow(ctx, m.x, m.y - 278 + bob, 30, '255,225,130', 0.7);

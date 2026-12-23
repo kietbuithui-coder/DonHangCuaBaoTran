@@ -35,6 +35,7 @@ export const ITEMS = {
   laced: food(16, { risk: 1, spoilHours: 60 }), // looks like bread; is not only bread
   tonic: { kind: 'medicine', weight: 0.15, heal: 40 },
   rope: { kind: 'tool', weight: 0.5 },
+  parcel: { kind: 'tool', weight: 0.6 }, // sealed: someone else's business
   saw: { kind: 'tool', weight: 0.5 }, // for the cage chain
   wedge: { kind: 'tool', weight: 0.6 }, // holds the cage where it is
 

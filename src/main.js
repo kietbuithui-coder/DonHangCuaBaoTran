@@ -615,8 +615,16 @@ function showJob(paused) {
   const list = (ids) => ids.map((id) => t.item[id]).join(', ');
   const asking = peopleHere(s).find((p) => p.ask);
   let text = '';
-  if (asking) text = t.ui.jobOffer(list([asking.ask.want]), asking.ask.qty, list(asking.ask.reward), JOB_DAYS);
-  else if (s.job) text = t.ui.jobLine(list([s.job.want]), carried(s, s.job.want), s.job.qty, t.faction[s.job.faction], s.job.floor, Math.max(0, s.job.due - s.clock.day));
+  const job = asking?.ask ?? s.job;
+  if (job) {
+    const left = asking ? JOB_DAYS : Math.max(0, job.due - s.clock.day);
+    const target = job.target ? s.people[asking ? s.floor : job.floor]?.list.find((p) => p.id === job.target) : null;
+    const who = target && `${t.faction[target.faction]} (${target.character.name})`;
+    const where = target && t.room[target.home?.room ?? target.room];
+    if (job.type === 'carry') text = asking ? t.ui.carryOffer(who, where, list(job.reward), left) : t.ui.carryLine(who, where, job.floor, left);
+    else if (job.type === 'punish') text = asking ? t.ui.punishOffer(who, where, list(job.reward), left) : t.ui.punishLine(who, where, job.done, left);
+    else text = asking ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
+  }
   const el = document.getElementById('job');
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;

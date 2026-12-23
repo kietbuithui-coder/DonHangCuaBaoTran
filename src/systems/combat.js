@@ -5,6 +5,7 @@ import { ITEMS, isFood } from '../data/items.js';
 import { roomOf } from './floorgen.js';
 import { speak, adjustRep, personById, holderOf } from './factions.js';
 import { rankOf } from './membership.js';
+import { beaten } from './jobs.js';
 import { walkable } from '../data/room.js';
 import { equippedWeapon, addItem, removeAt, canAdd } from './inventory.js';
 import { weakness, moveFactor } from './survival.js';
@@ -242,6 +243,7 @@ function nextOne(game) {
 
 function yieldFoe(game) {
   const m = foe(game.state);
+  beaten(game.state, m);
   if (!nextOne(game)) endFight(game, 'yielded');
   m.state = 'yield';
   m.task = null;
@@ -255,6 +257,7 @@ function checkOutcome(game) {
   const m = foe(s);
   if (m.body.health <= 0) {
     if (m.faction) {
+      beaten(s, m);
       m.state = 'dead';
       adjustRep(s, m.faction, -40);
       s.kills += 1;

@@ -301,6 +301,14 @@ export class Renderer {
           ellipse(ctx, m.x, m.y - 285, heavy ? 10 : 7, heavy ? 10 : 7, heavy ? '#ff5038' : '#ffd060', '#10171a', 3);
         }
       }
+      if (state.job?.target === m.id && state.job.floor === state.floor && !state.job.done) {
+        // The one the errand is about.
+        const bob = Math.sin(t * 3) * 5;
+        glow(ctx, m.x, m.y - 278 + bob, 30, '255,225,130', 0.7);
+        ctx.fillStyle = '#ffd060';
+        ctx.fillRect(m.x - 6, m.y - 292 + bob, 12, 18);
+        ctx.fillRect(m.x - 6, m.y - 268 + bob, 12, 8);
+      }
       if (m.demand > 0) {
         rrect(ctx, m.x - 40, m.y - 262, 80, 10, 5, 'rgba(8,14,16,0.85)');
         rrect(ctx, m.x - 38, m.y - 260, 76 * Math.min(1, m.demand / 9), 6, 3, '#d0524a', null);

@@ -1,7 +1,7 @@
 // All player-facing text. Keep it short: this is a game to play, not to read.
 const vi = {
   item: {
-    stew: 'Thịt hầm', fishSoup: 'Canh cá', eggBread: 'Bánh trứng', compote: 'Táo nấu', laced: 'Bánh tẩm mốc', tonic: 'Thuốc sắc', rope: 'Dây thừng', saw: 'Lưỡi cưa tự chế', wedge: 'Cái chêm',
+    stew: 'Thịt hầm', fishSoup: 'Canh cá', eggBread: 'Bánh trứng', compote: 'Táo nấu', laced: 'Bánh tẩm mốc', tonic: 'Thuốc sắc', rope: 'Dây thừng', parcel: 'Gói niêm kín', saw: 'Lưỡi cưa tự chế', wedge: 'Cái chêm',
     bread: 'Bánh mì', rice: 'Cơm', porridge: 'Cháo', soup: 'Súp', beans: 'Đậu', potato: 'Khoai tây sống', potatoCooked: 'Khoai tây luộc',
     apple: 'Táo', carrot: 'Cà rốt', meat: 'Thịt sống', meatCooked: 'Thịt nướng', fish: 'Cá sống', fishCooked: 'Cá nướng', egg: 'Trứng sống',
     eggCooked: 'Trứng luộc', jerky: 'Thịt khô', can: 'Đồ hộp', biscuit: 'Bánh quy', ration: 'Khẩu phần đóng gói', mystery: 'Món không tên',
@@ -27,6 +27,10 @@ const vi = {
   },
   ui: {
     buttonSize: 'Cỡ nút', fullscreen: 'Toàn màn hình', addToHome: 'Toàn màn hình trên iPhone: Chia sẻ → Thêm vào MH chính.', member: 'Bạn thuộc:', ranks: ['Lính mới', 'Tay chân', 'Đầu lĩnh'], board: 'Kỷ lục', jobOffer: (w, n, r, d) => `Nhờ: mang ${n} × ${w} trong ${d} ngày. Thưởng: ${r}`,
+    carryOffer: (who, where, pay, d) => `Đưa gói này cho ${who} ở ${where} trong ${d} ngày. Trả: ${pay}`,
+    punishOffer: (who, where, pay, d) => `Dạy cho ${who} ở ${where} một bài học trong ${d} ngày. Trả: ${pay}`,
+    carryLine: (who, where, floor, d) => `Việc: đưa gói cho ${who} (${where}, tầng ${floor}) · ${d ? `còn ${d} ngày` : 'hạn hôm nay'}`,
+    punishLine: (who, where, done, d) => `Việc: ${done ? 'xong, quay lại nhận công' : `hạ ${who} (${where})`} · ${d ? `còn ${d} ngày` : 'hạn hôm nay'}`,
     jobLine: (w, have, n, who, floor, d) => `Việc: ${w} ${Math.min(have, n)}/${n} cho ${who}, tầng ${floor} · ${d ? `còn ${d} ngày` : 'hạn hôm nay'}`,
     record: (k, n, t) => `Giết ${k} người · Đọc ${n}/10 mảnh giấy · Chuyện của Lành ${t}/3`, endless: 'Chế độ vô tận (mỗi 7 ngày bị chuyển tầng)', endlessShort: 'Vô tận', movesIn: (n) => `chuyển tầng sau ${n} ngày`, day: 'Ngày', floor: 'Tầng', health: 'Máu', hunger: 'No', thirst: 'Nước', stamina: 'Thể lực', bag: 'Túi', settings: 'Cài đặt', resume: 'Tiếp tục',
     newRun: 'Lượt mới', seed: 'Seed', randomize: 'Ngẫu nhiên', startFloor: 'Tầng bắt đầu', holder: 'Tầng này của', size: 'Nhà tù', floors: 'tầng', difficulty: 'Độ khó', gentle: 'Nhẹ', standard: 'Chuẩn', harsh: 'Khắc nghiệt',
@@ -66,7 +70,7 @@ const vi = {
 
 const en = {
   item: {
-    stew: 'Stew', fishSoup: 'Fish soup', eggBread: 'Egg bread', compote: 'Stewed apple', laced: 'Mouldy loaf', tonic: 'Tonic', rope: 'Rope', saw: 'Makeshift saw', wedge: 'Wedge',
+    stew: 'Stew', fishSoup: 'Fish soup', eggBread: 'Egg bread', compote: 'Stewed apple', laced: 'Mouldy loaf', tonic: 'Tonic', rope: 'Rope', parcel: 'Sealed bundle', saw: 'Makeshift saw', wedge: 'Wedge',
     bread: 'Bread', rice: 'Rice', porridge: 'Porridge', soup: 'Soup', beans: 'Beans', potato: 'Raw potato', potatoCooked: 'Boiled potato',
     apple: 'Apple', carrot: 'Carrot', meat: 'Raw meat', meatCooked: 'Seared meat', fish: 'Raw fish', fishCooked: 'Seared fish', egg: 'Raw egg',
     eggCooked: 'Boiled egg', jerky: 'Jerky', can: 'Canned food', biscuit: 'Biscuits', ration: 'Ration pack', mystery: 'Unnamed stew',
@@ -92,6 +96,10 @@ const en = {
   },
   ui: {
     buttonSize: 'Button size', fullscreen: 'Full screen', addToHome: 'Full screen on iPhone: Share → Add to Home Screen.', member: 'You belong to:', ranks: ['Recruit', 'Hand', 'Boss'], board: 'Records', jobOffer: (w, n, r, d) => `Wanted: ${n} × ${w} within ${d} days. Pay: ${r}`,
+    carryOffer: (who, where, pay, d) => `Take this to ${who} in the ${where} within ${d} days. Pays: ${pay}`,
+    punishOffer: (who, where, pay, d) => `Teach ${who} in the ${where} a lesson within ${d} days. Pays: ${pay}`,
+    carryLine: (who, where, floor, d) => `Errand: bundle to ${who} (${where}, floor ${floor}) · ${d ? `${d} days left` : 'due today'}`,
+    punishLine: (who, where, done, d) => `Errand: ${done ? 'done, go back to be paid' : `bring down ${who} (${where})`} · ${d ? `${d} days left` : 'due today'}`,
     jobLine: (w, have, n, who, floor, d) => `Errand: ${w} ${Math.min(have, n)}/${n} for ${who}, floor ${floor} · ${d ? `${d} days left` : 'due today'}`,
     record: (k, n, t) => `Killed ${k} · Read ${n}/10 scraps · Lanh's story ${t}/3`, endless: 'Endless (moved to a new floor every 7 days)', endlessShort: 'Endless', movesIn: (n) => `moved in ${n} days`, day: 'Day', floor: 'Floor', health: 'Health', hunger: 'Food', thirst: 'Water', stamina: 'Stamina', bag: 'Bag', settings: 'Settings', resume: 'Resume',
     newRun: 'New run', seed: 'Seed', randomize: 'Random', startFloor: 'Start floor', holder: 'This floor belongs to', size: 'Prison', floors: 'floors', difficulty: 'Difficulty', gentle: 'Gentle', standard: 'Standard', harsh: 'Harsh',

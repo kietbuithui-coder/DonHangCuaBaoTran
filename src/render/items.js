@@ -279,6 +279,12 @@ const DRAW = {
     rrect(ctx, 44, 48, 12, 28, 3, '#f4f4e8');
     rrect(ctx, 36, 56, 28, 12, 3, '#f4f4e8');
   },
+  parcel(ctx) {
+    rrect(ctx, 18, 30, 64, 48, 8, '#8a6d48', INK, 4);
+    line(ctx, [[50, 30], [50, 78]], '#3d2f20', 6);
+    line(ctx, [[18, 54], [82, 54]], '#3d2f20', 6);
+    ellipse(ctx, 50, 54, 10, 10, '#a33c30', INK, 3);
+  },
   rope(ctx) {
     for (let i = 0; i < 4; i++) ellipse(ctx, 50, 68 - i * 10, 34 - i * 3, 15, 'rgba(0,0,0,0)', '#b59a6a', 8);
     line(ctx, [[70, 46], [88, 22]], '#b59a6a', 8);

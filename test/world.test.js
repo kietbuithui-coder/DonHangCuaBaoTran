@@ -5,7 +5,7 @@ import { createRun, Game } from '../src/systems/game.js';
 import { createSaveStore } from '../src/core/save.js';
 import { addItem, createInventory } from '../src/systems/inventory.js';
 import { countOf } from '../src/systems/schemes.js';
-import { roomOf, floorPlan, actionsOf, allowedArea, isAllowed, AREAS } from '../src/systems/floorgen.js';
+import { roomOf, floorPlan, actionsOf, allowedArea, isAllowed, AREAS, eventOn } from '../src/systems/floorgen.js';
 import { smoking, UNSEEN_SECONDS, BRAWL_SECONDS } from '../src/systems/warden.js';
 import { HAPPENINGS, BRICK, begin, HAPPENING_SECONDS } from '../src/systems/happenings.js';
 import { nextThought, THOUGHT_KEYS, GAP_SECONDS } from '../src/systems/thoughts.js';
@@ -247,7 +247,7 @@ function findDay(id) {
   for (let day = 2; day < 400; day++) {
     t.s.clock.day = day;
     const it = incidentToday(t.s);
-    if (it?.id !== id) continue;
+    if (it?.id !== id || (it.room === 'corridor' && eventOn(t.s) === 'riot')) continue;
     t.game.goRoom(it.room);
     run(t.game, 0.2);
     for (const p of Object.values(t.s.people[t.s.floor]?.list ?? [])) p.state = 'gone';
@@ -366,4 +366,37 @@ test('a version 14 save gains the new fields', async () => {
   assert.deepEqual(next.owed, []);
   assert.equal(next.elder.stage, 'tally');
   assert.ok(SAVE_VERSION > 14);
+});
+
+test('in a riot the corridor burns: the fire bites, and water gets you what is behind it', () => {
+  const t = setup();
+  t.s.elder.stage = 'over';
+  t.s.clock.day = 2;
+  while (eventOn(t.s) !== 'riot') t.s.clock.day += 1;
+  t.game.goRoom('corridor');
+  for (const p of t.s.people[t.s.floor]?.list ?? []) p.state = 'gone';
+  Object.assign(t.s.player, { x: 1330, y: 800 });
+  const before = t.s.body.health;
+  run(t.game, 0.1);
+  assert.ok(t.s.body.health < before);
+  assert.equal(incidentHere(t.s), 'barricade');
+  Object.assign(t.s.player, roomOf(t.s).objects.incident.stand);
+  give(t.game, 'water');
+  does(t, 'douse');
+  assert.equal(countOf(t.s, 'ration'), 1);
+  assert.equal(countOf(t.s, 'bottle'), 1);
+  assert.equal(incidentHere(t.s), null);
+});
+
+test('crowded by him, a prisoner edges away', () => {
+  const { game, s } = setup();
+  game.goRoom('corridor');
+  run(game, 0.2);
+  const p = s.people[s.floor].list.find((o) => o.room === 'corridor');
+  Object.assign(p, { x: 800, y: 660, state: 'idle', demand: 0 });
+  Object.assign(s.player, { x: 700, y: 760 });
+  Object.assign(s.warden, { x: 720, y: 660, path: [] });
+  guard(s, true);
+  run(game, 0.5);
+  assert.ok(Math.hypot(p.x - s.warden.x, p.y - s.warden.y) > 90);
 });

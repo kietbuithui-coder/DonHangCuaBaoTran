@@ -2,7 +2,7 @@
 // them are still with you days later. No DOM here.
 import { createRng } from '../core/rng.js';
 import { ITEMS, isFood } from '../data/items.js';
-import { allowedArea, floorPlan } from './floorgen.js';
+import { eventOn, allowedArea, floorPlan } from './floorgen.js';
 import { addItem, removeAt } from './inventory.js';
 import { giveOrDrop } from './chain.js';
 import { watched, escorted } from './warden.js';
@@ -28,6 +28,8 @@ export function incidentHere(s) {
   if (s.trail?.floor === s.floor && s.trail.room === s.room) return 'loose';
   const old = elderToday(s);
   if (old?.room === s.room) return `elder_${old.stage}`;
+  // A riot leaves the corridor's furniture burning, with something behind it.
+  if (s.room === 'corridor' && s.handled !== today(s) && eventOn(s) === 'riot') return 'barricade';
   const it = incidentToday(s);
   return it && it.room === s.room && s.handled !== today(s) ? it.id : null;
 }
@@ -44,6 +46,7 @@ export function incidentActions(s) {
     case 'burst': return ['wrapPipe', 'catchSpray'];
     case 'chalk': return ['followMark'];
     case 'loose': return ['liftTile'];
+    case 'barricade': return ['douse', 'snatch'];
     default: return [];
   }
 }
@@ -72,6 +75,20 @@ function act(game, id, anim, seconds, fn) {
 }
 
 export const HANDLE = {
+  // Put it out and take your time, or put your hands in.
+  douse: (game) => act(game, 'barricade', 'fill', 2, (s) => {
+    if (!pay(game, (i) => i.id === 'water' || i.id === 'dirtyWater', 'noWater')) return;
+    finish(s);
+    addItem(s.inventory, 'bottle');
+    get(game, ['ration', 'cloth', 'stick']);
+  }),
+  snatch: (game) => act(game, 'barricade', 'grab', 1.2, (s) => {
+    finish(s);
+    s.body.health = Math.max(1, s.body.health - 14);
+    s.body.lastHarm = 'fire';
+    game.emit('burn', 'fire');
+    get(game, ['ration']);
+  }),
   // A guard's crate, burst open. Under his eyes it costs you.
   loot: (game) => act(game, 'crate', 'grab', 1.4, (s) => {
     finish(s);

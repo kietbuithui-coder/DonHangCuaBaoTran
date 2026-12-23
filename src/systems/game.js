@@ -1,5 +1,6 @@
 // Headless game simulation. No DOM, canvas or audio here: the presentation layer
 // reads `state` and listens to events; input arrives as plain intents.
+import { RIOT_FIRES } from '../data/rooms.js';
 import { createElder, elderNewDay, ELDER_HANDLE } from './elder.js';
 import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
@@ -406,6 +407,15 @@ export class Game {
       s.body.lastHarm = h.type;
       this.emit('burn', h.type);
     });
+    // What the rioters set alight bites whoever walks through it.
+    if (s.room !== 'corridor' || eventOn(s) !== 'riot') return;
+    if (!RIOT_FIRES.some((h) => Math.abs(p.x - h.x) <= 44 && Math.abs(p.y - h.y) <= 28)) return;
+    const lick = `fire:${Math.floor(s.time / 1.2)}`;
+    if (s.burnt === lick) return;
+    s.burnt = lick;
+    s.body.health = Math.max(0, s.body.health - 5);
+    s.body.lastHarm = 'fire';
+    this.emit('burn', 'fire');
   }
 
   // --- Leaving the cell ----------------------------------------------------------

@@ -345,6 +345,15 @@ export function tickPeople(game, seconds) {
       p.moving = false;
       p.wary = 0;
       p.face = 'up';
+      // Right on top of them, they also edge out of his way.
+      const dx = p.x - s.warden.x;
+      const dy = p.y - s.warden.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 170) {
+        const x = p.x + (dx / d) * 80 * seconds;
+        const y = p.y + (dy / d) * 80 * seconds;
+        if (walkable(x, y, floorPlan(s.seed, s.floor, s.size)[s.room])) Object.assign(p, { x, y, moving: true });
+      }
       continue; // and whatever they were asking of you waits
     }
     behave(game, p, seconds);

@@ -59,6 +59,20 @@ const line = (ctx, pts, width, color) => {
 
 // (x, y) is the middle of the thing where it touches the floor.
 const ART = {
+  // Somebody's bench and mattress, well alight, with a tin showing behind.
+  barricade(ctx, x, y, t) {
+    ellipse(ctx, x, y + 6, 92, 18, 'rgba(0,0,0,0.4)');
+    drawItem(ctx, 'ration', x + 4, y - 38, 34, 1);
+    line(ctx, [[x - 74, y - 2], [x + 56, y - 34]], 15, '#4d3a26');
+    line(ctx, [[x - 52, y - 40], [x + 76, y - 4]], 15, '#5a4636');
+    rrect(ctx, x - 66, y - 16, 128, 22, 8, '#5a5348', INK, 3);
+    glow(ctx, x, y - 24, 120, '255,130,50', 0.35 + Math.sin(t * 11) * 0.08);
+    for (let i = 0; i < 6; i++) {
+      const h = 30 + Math.sin(t * 9 + i * 2.1) * 14;
+      const fx = x - 60 + i * 22;
+      poly(ctx, [[fx - 10, y - 8], [fx, y - 8 - h], [fx + 10, y - 8]], i % 2 ? '#ffb03a' : '#e8612c', null);
+    }
+  },
   crate(ctx, x, y) {
     ellipse(ctx, x, y + 4, 74, 16, 'rgba(0,0,0,0.35)');
     ctx.save();

@@ -1,4 +1,5 @@
 // What turns up in a cell, and how a floor looks on its bad days. All of it is drawn, none of it written.
+import { RIOT_FIRES } from '../data/rooms.js';
 import { PAL, glow, ellipse, rrect, poly } from './util.js';
 import { drawItem } from './items.js';
 
@@ -115,7 +116,7 @@ export function drawRiot(ctx, t) {
     poly(ctx, [[20, 14], [34, 24], [14, 28]], '#77695c', INK, 2);
     ctx.restore();
   }
-  for (const [x, y] of [[300, 480], [1330, 800]]) {
+  for (const { x, y } of RIOT_FIRES) {
     glow(ctx, x, y - 20, 130, '255,140,50', 0.3 + Math.sin(t * 11 + x) * 0.08);
     for (let i = 0; i < 4; i++) {
       const h = 26 + Math.sin(t * 9 + i * 2 + x) * 10;

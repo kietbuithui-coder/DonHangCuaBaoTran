@@ -28,7 +28,7 @@ import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, 
 import { tickFight, fightMove } from './combat.js';
 import { examine, saw, wedge, createChain, giveOrDrop } from './chain.js';
 import { arrive, escort, helpSearch, carry, remark } from './companion.js';
-import { thieves } from './society.js';
+import { thieves, fence, meetThief } from './society.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
@@ -93,7 +93,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     suspicion: 0, // 0..1: how closely the searchers look
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
-    job: null, // one errand at a time
+    jobs: [], // errands taken on, three at most
+    lurk: null, // a thief on the way out of your cell
+    stormed: '', // the riot heap already gone through
     sweep: null, // the inspector going over the cell
     chain: createChain(),
     porter: [], // what your cellmate is carrying for you
@@ -435,6 +437,8 @@ export class Game {
     if (to !== 'cell') s.visited[`${s.floor}:${to}`] = true;
     const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
+    if (to === 'corridor' && from !== 'cell') meetThief(this);
+    else if (to === 'cell') fence(s);
     this.cancelPath();
     this.unstickAll();
     arrive(s);

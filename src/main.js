@@ -608,23 +608,23 @@ requestAnimationFrame(frame);
 // Read-only handle for automated browser tests.
 globalThis.__horong = { get game() { return game; }, renderer };
 
-// The errand on offer in this room, otherwise the one you have taken.
+// The errand on offer in this room, otherwise the ones you have taken.
 function showJob(paused) {
   const s = game.state;
   const t = T();
   const list = (ids) => ids.map((id) => t.item[id]).join(', ');
   const asking = peopleHere(s).find((p) => p.ask);
-  let text = '';
-  const job = asking?.ask ?? s.job;
-  if (job) {
-    const left = asking ? JOB_DAYS : Math.max(0, job.due - s.clock.day);
-    const target = job.target ? s.people[asking ? s.floor : job.floor]?.list.find((p) => p.id === job.target) : null;
+  const line = (job, offer) => {
+    const left = offer ? JOB_DAYS : Math.max(0, job.due - s.clock.day);
+    const target = job.target ? s.people[offer ? s.floor : job.floor]?.list.find((p) => p.id === job.target) : null;
     const who = target && `${t.faction[target.faction]} (${target.character.name})`;
     const where = target && t.room[target.home?.room ?? target.room];
-    if (job.type === 'carry') text = asking ? t.ui.carryOffer(who, where, list(job.reward), left) : t.ui.carryLine(who, where, job.floor, left);
-    else if (job.type === 'punish') text = asking ? t.ui.punishOffer(who, where, list(job.reward), left) : t.ui.punishLine(who, where, job.done, left);
-    else text = asking ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
-  }
+    if (job.type === 'carry') return offer ? t.ui.carryOffer(who, where, list(job.reward), left) : t.ui.carryLine(who, where, job.floor, left);
+    if (job.type === 'punish') return offer ? t.ui.punishOffer(who, where, list(job.reward), left) : t.ui.punishLine(who, where, job.done, left);
+    return offer ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
+  };
+  // What is being asked of you now, otherwise everything you have taken on.
+  const text = asking ? line(asking.ask, true) : s.jobs.map((j) => line(j, false)).join('\n');
   const el = document.getElementById('job');
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;

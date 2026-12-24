@@ -290,7 +290,7 @@ export class Renderer {
       // Two of theirs going at each other trade blows out of step.
       const scuffle = m.brawl ? ['windup', 'punch', 'guard', 'hurt'][(Math.floor(t * 4) + (m.role === 'raider' ? 2 : 0)) % 4] : null;
       const pose = m.state === 'yield' ? 'yield' : scuffle ?? fightPose(swings ?? null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
-      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
+      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.loot ? m.pocket[0]?.id : m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
       if (fighting) {
         // Their remaining strength, and a tell before every blow.
         rrect(ctx, m.x - 44, m.y - 258, 88, 11, 5, 'rgba(8,14,16,0.85)');
@@ -302,7 +302,7 @@ export class Renderer {
           ellipse(ctx, m.x, m.y - 285, heavy ? 10 : 7, heavy ? 10 : 7, heavy ? '#ff5038' : '#ffd060', '#10171a', 3);
         }
       }
-      if (state.job && m.id && state.job.target === m.id && state.job.floor === state.floor && !state.job.done) {
+      if (m.id && state.jobs.some((j) => j.target === m.id && j.floor === state.floor && !j.done)) {
         // The one the errand is about.
         const bob = Math.sin(t * 3) * 5;
         glow(ctx, m.x, m.y - 278 + bob, 30, '255,225,130', 0.7);

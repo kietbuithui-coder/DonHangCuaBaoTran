@@ -9,7 +9,9 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 
 **Play without installing anything:** download `HoRong.html` and open it in Chrome, Edge or Firefox. After changing the source, run `npm run build`.
 
-People on the floors have errands, with three days to do them: bring what they ask, carry a sealed bundle to someone else, or bring someone down.
+People on the floors have errands, with three days to do them: bring what they ask, carry a sealed bundle to someone else, or bring someone down. You can hold three at once.
+
+If your chest is robbed while you are out, come home quickly by the corridor: the thief may still be there, holding it.
 
 Once a faction trusts you, their trader will take you in: a ration every day, but their rivals turn against you.
 
@@ -104,7 +106,7 @@ You can stop, buy them off, give up or run; a beaten cellmate can be spared or s
 
 Cell doors unlock from 13:00 to 22:00. Beyond yours: a corridor and seeded rooms to scavenge. Painted signs show where each door leads.
 Some rooms are dark, flooded, full of bad air or already stripped, and many are built around pillars, a counter or a wall you have to walk round.
-In a riot the corridor burns. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
+In a riot the corridor burns and the room you are let into has a hoard lying open. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
 While you are away the cage still comes, and your cellmate takes from it. Locked out at night? Force your door, or wait.
 The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.
 Prison size (30 / 50 / 75 / 100 floors) is chosen in Settings when starting a new run.

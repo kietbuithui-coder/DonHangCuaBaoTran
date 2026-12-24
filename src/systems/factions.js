@@ -15,7 +15,7 @@ import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership
 import { escort } from './companion.js';
 import { lawNear } from './warden.js';
 import { behave, chasers, hearNews } from './reactions.js';
-import { back, maybeBrawl, tickSociety, clearRaiders } from './society.js';
+import { back, maybeBrawl, tickSociety, clearRaiders, reclaim } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
@@ -115,6 +115,7 @@ export function personActions(s, p) {
   if (p.state === 'dead') return p.pocket.length || p.weapon ? ['strip'] : [];
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
   if (p.brawl) return ['back'];
+  if (p.loot) return ['reclaim', 'attack'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
   if (p.ask) return ['takeJob', 'passJob'];
@@ -251,7 +252,7 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver, join, dole, back,
+  askJob, takeJob, passJob, deliver, join, dole, back, reclaim,
 
   attack(game, p) {
     betray(game, p.faction);

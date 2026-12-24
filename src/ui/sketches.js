@@ -36,5 +36,27 @@ const ART = [
   () => person(120, 40) + arrow(150, 56, 150, 10) + arrow(90, 56, 90, 104, RED) + line(76, 106, 104, 106, RED),
 ];
 
+const cage = (x, y, c = INK) => rect(x, y, 30, 22, 'none', c) + line(x + 10, y, x + 10, y + 22, c, 2) + line(x + 20, y, x + 20, y + 22, c, 2);
+const sun = (x, y) => dot(x, y, 14, '#d9a441', '#d9a441') + many(8, (i) => line(x + Math.cos(i * 0.785) * 20, y + Math.sin(i * 0.785) * 20, x + Math.cos(i * 0.785) * 28, y + Math.sin(i * 0.785) * 28, '#d9a441'));
+const door = (x) => rect(x, 24, 46, 78) + dot(x + 36, 66, 2, INK);
+const links = (x, y1, y2) => many(Math.floor((y2 - y1) / 12), (i) => `<ellipse cx="${x}" cy="${y1 + i * 12}" rx="${i % 2 ? 3 : 6}" ry="8" fill="none" stroke="${INK}" stroke-width="3"/>`);
+const table = (x, y) => line(x, y, x + 60, y) + line(x + 8, y, x + 8, y + 22) + line(x + 52, y, x + 52, y + 22);
+
+const ENDING_ART = {
+  chain: () => links(120, 10, 112) + person(136, 40) + line(127, 53, 120, 50) + arrow(170, 80, 170, 20, RED),
+  exodus: () => floors(4) + line(120, 6, 120, 104, '#b99a62', 4) + many(4, (i) => person(i % 2 ? 136 : 104, 8 + i * 22.5)),
+  keeper: () => table(90, 66) + rect(100, 56, 14, 10, '#c9a66a') + rect(126, 56, 14, 10, '#c9a66a') + person(120, 24) + person(48, 62) + person(192, 62),
+  truth: () => door(36) + person(120, 40) + rect(124, 54, 16, 20, '#f4ecd0') + sun(196, 40),
+  together: () => door(36) + person(120, 46) + person(152, 46) + line(129, 59, 143, 59) + sun(204, 30),
+  alone: () => door(36) + person(130, 46) + sun(196, 36),
+  beast: () => door(36) + person(130, 46, RED) + sun(196, 36) + line(118, 98, 142, 98, RED, 5) + dot(150, 100, 3, RED, RED),
+  shutdown: () => rect(96, 16, 48, 78) + line(120, 56, 120, 86, RED, 7) + dot(120, 34, 8, INK) + many(2, (i) => door(30 + i * 150) + line(30 + i * 150, 24, 56 + i * 150, 34)),
+  faithful: () => table(90, 62) + person(120, 20, RED) + many(4, (i) => person([40, 68, 172, 200][i], 62)) + dot(120, 8, 3, RED, RED),
+  swallowed: () => `<path d="M40 20 Q120 130 200 20" fill="#2a2018" stroke="${INK}" stroke-width="3"/>` + many(7, (i) => line(58 + i * 21, 34 + Math.sin((i / 6) * Math.PI) * 30, 66 + i * 21, 50 + Math.sin((i / 6) * Math.PI) * 30, '#e6dcbc')) + person(120, 6, RED),
+};
+
+const svg = (inner) => `<svg class="sketch" viewBox="0 0 240 112" role="img" aria-hidden="true">${inner}</svg>`;
+export const endingSketch = (id) => svg(ENDING_ART[id]?.() ?? '');
+export const DRAWN_ENDINGS = Object.keys(ENDING_ART);
 export const sketch = (index) => `<svg class="sketch" viewBox="0 0 240 112" role="img" aria-hidden="true">${ART[index]?.() ?? ''}</svg>`;
 export const SKETCHES = ART.length;

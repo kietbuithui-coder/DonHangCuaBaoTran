@@ -6,7 +6,8 @@ import { eventOn, allowedArea, floorPlan } from './floorgen.js';
 import { addItem, removeAt } from './inventory.js';
 import { giveOrDrop } from './chain.js';
 import { watched, escorted } from './warden.js';
-import { adjustRep } from './factions.js';
+import { adjustRep, peopleHere, holderOf } from './factions.js';
+import { startFight } from './combat.js';
 import { elderToday, ELDER_ACTIONS } from './elder.js';
 
 export const INCIDENTS = ['crate', 'starved', 'keys', 'candles', 'burst', 'chalk'];
@@ -30,6 +31,8 @@ export function incidentHere(s) {
   if (old?.room === s.room) return `elder_${old.stage}`;
   // A riot leaves the corridor's furniture burning, with something behind it.
   if (s.room === 'corridor' && s.handled !== today(s) && eventOn(s) === 'riot') return 'barricade';
+  // On a riot day the room you are let into has been turned over.
+  if (eventOn(s) === 'riot' && s.room === allowedArea(s) && s.stormed !== today(s)) return 'hoard';
   const it = incidentToday(s);
   return it && it.room === s.room && s.handled !== today(s) ? it.id : null;
 }
@@ -47,6 +50,7 @@ export function incidentActions(s) {
     case 'chalk': return ['followMark'];
     case 'loose': return ['liftTile'];
     case 'barricade': return ['douse', 'snatch'];
+    case 'hoard': return ['plunder', 'handOut'];
     default: return [];
   }
 }
@@ -75,6 +79,20 @@ function act(game, id, anim, seconds, fn) {
 }
 
 export const HANDLE = {
+  // All of it, and whoever is in the room takes it badly; or some for you and the rest for them.
+  plunder: (game) => act(game, 'hoard', 'grab', 2.2, (s) => {
+    s.stormed = today(s);
+    get(game, ['can', 'can', 'ration', 'cloth', 'wire']);
+    const there = peopleHere(s).filter((p) => p.state === 'idle');
+    for (const faction of new Set(there.map((p) => p.faction))) adjustRep(s, faction, -15);
+    if (there.length && !s.fight) startFight(game, 'mate', there[0]);
+  }),
+  handOut: (game) => act(game, 'hoard', 'grab', 3, (s) => {
+    s.stormed = today(s);
+    get(game, ['biscuit']);
+    // Word gets round: the holders of the floor hear of it even if nobody is in the room.
+    for (const faction of new Set([holderOf(s), ...peopleHere(s).map((p) => p.faction)])) adjustRep(s, faction, 8);
+  }),
   // Put it out and take your time, or put your hands in.
   douse: (game) => act(game, 'barricade', 'fill', 2, (s) => {
     if (!pay(game, (i) => i.id === 'water' || i.id === 'dirtyWater', 'noWater')) return;

@@ -59,6 +59,19 @@ const line = (ctx, pts, width, color) => {
 
 // (x, y) is the middle of the thing where it touches the floor.
 const ART = {
+  // A table on its side and everything that was being hoarded behind it.
+  hoard(ctx, x, y, t) {
+    ellipse(ctx, x, y + 8, 110, 20, 'rgba(0,0,0,0.4)');
+    ctx.save();
+    ctx.translate(x - 26, y - 42);
+    ctx.rotate(-0.16);
+    rrect(ctx, -68, -34, 136, 62, 5, '#5a4636', INK, 3);
+    line(ctx, [[-50, -34], [-58, -70]], 10, '#4d3a26');
+    line(ctx, [[46, -34], [54, -70]], 10, '#4d3a26');
+    ctx.restore();
+    for (const [id, dx, dy] of [['can', 20, -22], ['ration', 52, -10], ['can', 70, 4], ['cloth', 30, 2], ['wire', -4, 6], ['biscuit', -48, 8]]) drawItem(ctx, id, x + dx, y + dy, 34, id === 'biscuit' ? 1 : null);
+    glow(ctx, x + 10, y - 30, 90, '255,215,120', 0.18 + Math.sin(t * 3) * 0.08);
+  },
   // Somebody's bench and mattress, well alight, with a tin showing behind.
   barricade(ctx, x, y, t) {
     ellipse(ctx, x, y + 6, 92, 18, 'rgba(0,0,0,0.4)');

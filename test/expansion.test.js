@@ -225,13 +225,13 @@ test('an errand is offered, taken, delivered and paid, or held against you when 
   game.deal(p.id, 'askJob');
   assert.deepEqual(personActions(s, p), ['takeJob', 'passJob']);
   game.deal(p.id, 'takeJob');
-  assert.equal(s.job.person, p.id);
+  assert.equal(s.jobs[0].person, p.id);
   assert.ok(!personActions(s, p).includes('deliver'));
-  for (let i = 0; i < s.job.qty; i++) addItem(s.inventory, s.job.want);
+  for (let i = 0; i < s.jobs[0].qty; i++) addItem(s.inventory, s.jobs[0].want);
   const rep = s.factions[p.faction].rep;
-  const { reward } = s.job;
+  const { reward } = s.jobs[0];
   game.deal(p.id, 'deliver');
-  assert.equal(s.job, null);
+  assert.equal(s.jobs.length, 0);
   assert.equal(s.factions[p.faction].rep, rep + 12);
   assert.ok(reward.every((id) => s.inventory.some((it) => it?.id === id)));
   assert.ok(!personActions(s, p).includes('askJob'), 'one errand a day from each person');
@@ -239,7 +239,7 @@ test('an errand is offered, taken, delivered and paid, or held against you when 
   s.clock.day += 1;
   game.deal(p.id, 'askJob');
   game.deal(p.id, 'takeJob');
-  s.clock.day = s.job.due + 1;
+  s.clock.day = s.jobs[0].due + 1;
   jobNewDay(game);
-  assert.equal(s.job, null);
+  assert.equal(s.jobs.length, 0);
 });

@@ -107,6 +107,7 @@ You can stop, buy them off, give up or run; a beaten cellmate can be spared or s
 Cell doors unlock from 13:00 to 22:00. Beyond yours: a corridor and seeded rooms to scavenge. Painted signs show where each door leads.
 Some rooms are dark, flooded, full of bad air or already stripped, and many are built around pillars, a counter or a wall you have to walk round.
 Sometimes you walk in on two prisoners trading; put food down and their offer is yours instead.
+The three who live on a floor are not strangers to each other: one of them has a friend who will back them, and one has an enemy. Talk and they will tell you.
 In a riot the corridor burns and the room you are let into has a hoard lying open. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
 While you are away the cage still comes, and your cellmate takes from it. Locked out at night? Force your door, or wait.
 The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.

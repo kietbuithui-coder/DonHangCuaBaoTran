@@ -11,8 +11,9 @@ import { equippedWeapon } from '../systems/inventory.js';
 import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
+import { ENDLESS } from '../data/recipes.js';
 import { lawNear } from '../systems/warden.js';
-import { drawHappening, drawSignal, drawRiot } from './happenings.js';
+import { drawHappening, drawSignal, drawRiot, drawWeeks } from './happenings.js';
 import { drawIncident } from './incidents.js';
 import { drawBlock } from './blocks.js';
 import { incidentHere } from '../systems/incidents.js';
@@ -37,6 +38,9 @@ function fightPose(f) {
   }
   return f.block > 0 ? 'guard' : null;
 }
+
+// One stroke on the wall for each time the gas has moved you on.
+const weeksSurvived = (s) => Math.floor((s.clock.day - 1) / ENDLESS.days);
 
 export class Renderer {
   constructor(el) {
@@ -243,6 +247,7 @@ export class Renderer {
     const weak = weakness(body);
     const depthScale = 1.02 + ((player.y - 430) / 470) * 0.2;
     if (!here && event === 'riot') drawRiot(ctx, t);
+    if (here && state.endless) drawWeeks(ctx, weeksSurvived(state));
     if (here && state.happening) drawHappening(ctx, state.happening.id, place.objects[state.happening.id], t, state, hot(state.happening.id));
     const person = () => {
       if (state.sleeping && here) return;

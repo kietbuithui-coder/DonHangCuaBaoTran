@@ -3,6 +3,7 @@ import { createRng } from '../core/rng.js';
 import { addItem, removeAt } from './inventory.js';
 import { adjustRep, speak, standing } from './factions.js';
 import { deed } from './membership.js';
+import { enemyOf } from './ties.js';
 
 // [wanted, how many, reward]. Things that can be found or made, paid for with things that are hard to get.
 export const ERRANDS = [
@@ -27,6 +28,7 @@ const others = (s, p) => (s.people[s.floor]?.list ?? []).filter((o) => o.id !== 
 export const jobTarget = (s, job) => (job?.target ? s.people[job.floor]?.list.find((p) => p.id === job.target) : null);
 export const isTarget = (s, p) => s.jobs.some((j) => j.target === p.id && j.floor === s.floor);
 export const beaten = (s, p) => {
+  p.hurt = true; // their friend and their enemy both hear of it
   for (const j of s.jobs) if (j.type === 'punish' && j.target === p.id && j.floor === s.floor) j.done = true;
 };
 
@@ -55,7 +57,8 @@ export function askJob(game, p) {
   const pool = others(s, p).filter((o) => type !== 'punish' || o.faction !== p.faction);
   if (type !== 'fetch' && !pool.length) type = 'fetch';
   if (type === 'fetch') p.ask = { type, want, qty, reward };
-  else p.ask = { type, target: kind.pick(pool).id, reward: type === 'carry' ? CARRY_PAY : PUNISH_PAY };
+  // A grudge of their own comes before any stranger.
+  else p.ask = { type, target: (type === 'punish' && pool.find((o) => o.id === enemyOf(s, p)?.id) || kind.pick(pool)).id, reward: type === 'carry' ? CARRY_PAY : PUNISH_PAY };
   speak(game, p, 'job');
 }
 

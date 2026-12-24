@@ -48,6 +48,8 @@ function rollStashes(seed, floor, size, key = 'stash') {
   };
 }
 
+const LEFTOVERS = ['cloth', 'wire', 'bottle', 'biscuit', 'can', 'jerky', 'tin', 'stick', 'medicine'];
+
 export function createRun({ seed, floor, difficulty = 'standard', size = 100, endless = false } = {}) {
   seed = String(seed ?? Math.floor(Math.random() * 1e9));
   const rng = createRng(seed, 'floor');
@@ -613,6 +615,12 @@ export class Game {
     this.swapCell(floor, alive(s.mate));
     Object.assign(s, { room: 'cell', sweep: null, inspection: false, inspectionT: 0, happening: null, warden: null, unseen: 0 });
     Object.assign(s.player, { x: SPAWN.x, y: SPAWN.y, face: 'down', moving: false });
+    // Whoever slept here before left in a hurry.
+    const lying = (s.ground[`${floor}:cell`] ??= []);
+    for (let i = 0, n = rng.int(2, 3); i < n; i++) {
+      const id = rng.pick(LEFTOVERS);
+      lying.push({ id, qty: 1, fresh: ITEMS[id].spoilHours ? 0.6 : null, dur: ITEMS[id].durability, x: 640 + i * 90, y: 760 });
+    }
     this.emit('relocated', floor);
   }
 

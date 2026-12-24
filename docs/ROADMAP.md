@@ -49,6 +49,9 @@ Saved with migration.
   they took; `tools/floor-food.mjs` measures what one floor's containers hold.
 - **Phase 12:** four more things that turn up in a cell (smoke, a string through the ceiling, knocking, a shaft of
   light); prisoners trading with each other, which you can cut into; people put weapons out of sight beside the guard.
+- **Phase 13:** one friendship and one grudge on every floor (they say so, the friend joins your fight, errands against
+  the enemy, and each reacts to the other being beaten); in endless mode the last tenant's things lie on the floor after
+  a move and a tally on the wall counts the moves.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
@@ -61,7 +64,7 @@ Saved with migration.
 - Endless mode has no events of its own; the record board lives only in this browser.
 - Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
-- A thief is seen only if you come back through the corridor within two hours; otherwise you only find what is gone. NPCs fight and trade with each other, but have no lasting friendships or grudges.
+- A thief is seen only if you come back through the corridor within two hours; otherwise you only find what is gone. NPCs fight and trade with each other; friendships and grudges are fixed by the seed and never change.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
 - Rooms share one outer footprint; the shape inside is one of five. People and opponents go round blocks; an opponent backing away from you can still end up against one.
 - Riots change the corridor and the one room you are let into; no floor has a special event room of its own.

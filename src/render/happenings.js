@@ -149,6 +149,16 @@ export function drawSignal(ctx, x, y, event, t) {
   glow(ctx, x, y - 10, 60 + k * (riot ? 200 : 60), color, 0.2 + k * (riot ? 0.35 : 0.2));
 }
 
+// Tally in fives, scratched above the cot.
+export function drawWeeks(ctx, n) {
+  for (let i = 0; i < Math.min(n, 25); i++) {
+    const x = 180 + (i % 5) * 9;
+    const y = 180 + Math.floor(i / 5) * 24;
+    if (i % 5 === 4) line(ctx, [[x - 40, y + 14], [x + 2, y + 2]], 3, '#e4ddc4');
+    else line(ctx, [[x, y], [x - 2, y + 18]], 3, '#e4ddc4');
+  }
+}
+
 // What a riot leaves lying around, and what is still burning.
 export function drawRiot(ctx, t) {
   for (const [x, y, a] of [[420, 700, 0.3], [690, 520, -0.8], [980, 790, 1.2], [1180, 640, 0.1]]) {

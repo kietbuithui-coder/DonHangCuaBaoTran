@@ -141,7 +141,7 @@ function onEvent(type, data) {
         const who = personById(game.state, data.npc);
         const set = FACTION_LINES[settings.lang] ?? FACTION_LINES.vi;
         const lines = set[data.faction][data.key] ?? set.any[data.key];
-        const text = lines[data.n % lines.length];
+        const text = lines[data.n % lines.length].replace('{who}', data.who?.name ?? '').replace('{room}', data.who ? T().room[data.who.room].toLowerCase() : '');
         speaker = data.npc;
         hud.bubble(null, text);
         audio.speak(PERSONALITIES[who.character.voiceType].voice, who.voicePitch, text.length);
@@ -505,6 +505,7 @@ const input = new Input(canvasEl, {
     if (hit?.kind === 'ground') return game.pickUp(hit.index);
     if (hit?.kind === 'object') {
       const o = roomOf(game.state).objects[hit.id];
+      if (!o) return; // the room changed under the pointer
       const list = actionsOf(game.state, hit.id);
       // Single-action things are used directly; otherwise walk there and choose.
       return list.length === 1 ? game.interact(hit.id, list[0]) : game.goTo(o.stand);

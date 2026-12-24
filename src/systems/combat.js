@@ -6,6 +6,7 @@ import { roomOf } from './floorgen.js';
 import { speak, adjustRep, personById, holderOf } from './factions.js';
 import { rankOf } from './membership.js';
 import { beaten } from './jobs.js';
+import { friendOf } from './ties.js';
 import { waypoint } from './pathfinding.js';
 import { walkable } from '../data/room.js';
 import { equippedWeapon, addItem, removeAt, canAdd } from './inventory.js';
@@ -298,7 +299,10 @@ function callBackup(game) {
   fight.called = true;
   const first = foe(s);
   if (first.role === 'raider') return;
-  const friend = s.people[s.floor]?.list.find((p) => p.id !== first.id && p.faction === first.faction && p.role !== 'raider' && p.state === 'idle' && !p.brawl && p.body.health > 30);
+  // Their friend comes first, whatever colours either wears; failing that, another of theirs.
+  const fit = (p) => p && p.id !== first.id && p.role !== 'raider' && p.state === 'idle' && !p.brawl && !p.barter && p.body.health > 30;
+  const close = friendOf(s, first);
+  const friend = fit(close) ? close : s.people[s.floor]?.list.find((p) => p.faction === first.faction && fit(p));
   if (!friend) return;
   friend.home ??= { room: friend.room, x: friend.x, y: friend.y };
   // In through the door furthest from you.

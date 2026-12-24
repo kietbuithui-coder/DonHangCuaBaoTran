@@ -1,9 +1,11 @@
+import { incidentActions } from './incidents.js';
 import { chainActions } from './chain.js';
 // Seeded floor layout: cell -> corridor -> rooms. The layout is never stored; it is rebuilt
 // from (seed, floor, size). Only what you change (loot taken, locks forced) goes in the save.
 import { createRng } from '../core/rng.js';
 import { PROPS, ROOM_TYPES, VARIANTS, WALL_X, FLOOR_SPOTS, DOORS_OPEN, HAZARD_SPOTS, HAZARDS } from '../data/rooms.js';
-import { CELL_ROOM } from '../data/room.js';
+import { CELL_ROOM, walkable } from '../data/room.js';
+import { findPath } from './pathfinding.js';
 import { famine } from '../data/floors.js';
 import { isFood } from '../data/items.js';
 import { PUZZLE_KINDS } from './puzzle.js';
@@ -39,6 +41,43 @@ function addProps(room, rng) {
     };
     if (kind !== 'hatch') room.obstacles.push({ x1: at.x - p.w / 2, y1: at.y - 46, x2: at.x + p.w / 2, y2: at.y + 22 });
   }
+}
+
+// Things built into the floor that change how a room is walked: [x1, y1, x2, y2].
+export const SHAPES = {
+  open: [],
+  pillars: [[560, 590, 630, 640], [970, 590, 1040, 640]],
+  divider: [[776, 462, 824, 650]],
+  counter: [[640, 600, 960, 640]],
+  stub: [[1120, 462, 1160, 640], [440, 700, 620, 735]],
+};
+const SPOT = { x1: 440, y1: 680, x2: 680, y2: 790 }; // kept clear for whatever turns up
+const hits = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+
+// Every object in the room can still be walked to from the way in.
+export function reachable(room) {
+  const stands = Object.values(room.objects).map((o) => o.stand);
+  return stands.every((to) => {
+    if (!walkable(to.x, to.y, room)) return false;
+    const path = findPath(room.objects.door0.stand, to, room);
+    const last = path[path.length - 2] ?? path[0];
+    return !!last && Math.hypot(last.x - to.x, last.y - to.y) < 40;
+  });
+}
+
+// Its own stream, so doors, furniture and loot stay where they were.
+function shape(room, rng) {
+  const id = rng.pick(Object.keys(SHAPES));
+  room.shape = 'open';
+  const blocks = SHAPES[id].map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2, shape: id }));
+  const clear = (b) => !hits(b, SPOT) && !room.obstacles.some((o) => hits(b, o))
+    && !room.hazards.some((h) => hits(b, { x1: h.x - 50, y1: h.y - 30, x2: h.x + 50, y2: h.y + 30 }))
+    && !Object.values(room.objects).some((o) => hits(b, { x1: o.stand.x - 40, y1: o.stand.y - 30, x2: o.stand.x + 40, y2: o.stand.y + 30 }));
+  const fits = blocks.filter(clear);
+  if (!fits.length) return;
+  room.obstacles.push(...fits);
+  if (reachable(room)) room.shape = id;
+  else room.obstacles.splice(-fits.length);
 }
 
 export function generateFloor(seed, floor, size = 100) {
@@ -92,13 +131,20 @@ export function generateFloor(seed, floor, size = 100) {
     make(id, id).objects.door0 = wallDoor(3, parent);
     link(parent, slot, id, extra);
   };
-  branch('gallery', 1, 'generator', { locked: true, puzzle: 'order' });
-  branch('gallery', 2, 'guardpost', { locked: true, card: true });
+  // On about half the floors it is the other way round: a card for the generator, marks for the guard post.
+  const swapped = createRng(seed, 'chain', floor, size).chance(0.5);
+  branch('gallery', 1, 'generator', swapped ? { locked: true, card: true } : { locked: true, puzzle: 'order' });
+  branch('gallery', 2, 'guardpost', swapped ? { locked: true, puzzle: 'order' } : { locked: true, card: true });
   branch('gallery', 3, 'archive', { power: true });
   if (level >= 2) branch('guardpost', 1, 'dormitory');
   if (level >= 3) branch('dormitory', 1, 'kitchen');
 
   for (const room of Object.values(rooms)) addProps(room, rng);
+
+  // A patch of open floor where the day may leave something (systems/incidents.js).
+  for (const id of ['corridor', 'common', ...near, far]) {
+    rooms[id].objects.incident = { kind: 'incident', actions: [], face: 'left', stand: { x: 650, y: 760 }, hit: { x: 500, y: 680, w: 120, h: 100 } };
+  }
 
   // The guard's card is hidden somewhere you can already reach; the fuse sits in the guard post.
   const spots = ['common', ...near, far].flatMap((id) => Object.values(rooms[id].objects).filter((o) => o.actions[0] === 'search'));
@@ -133,6 +179,7 @@ export function generateFloor(seed, floor, size = 100) {
     if (!room.vault && room.id !== 'secret') continue;
     room.objects.note = { kind: 'note', actions: ['study'], face: 'left', stand: { x: 545, y: 532 }, hit: { x: 440, y: 490, w: 76, h: 52 } };
   }
+  for (const room of Object.values(rooms)) if (room.id !== 'corridor' && room.id !== 'secret') shape(room, createRng(seed, 'shape', floor, size, room.id));
   return rooms;
 }
 
@@ -182,6 +229,7 @@ export const actionsOf = (s, id) => {
   if (o.when) return s.happening?.id === o.when ? o.actions : [];
   if (inCell(s) && id === 'chain') return chainActions(s);
   if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock'];
+  if (o.kind === 'incident') return incidentActions(s);
   if (o.kind === 'ladder' && ladderBarred(s, id)) return ['picklock'];
   if (o.kind === 'door') return isLocked(s, id) ? [o.puzzle ? 'unlock' : o.card ? 'swipe' : o.power ? 'check' : 'pry'] : ['enter'];
   // The last ladder and the last hatch lead somewhere else.

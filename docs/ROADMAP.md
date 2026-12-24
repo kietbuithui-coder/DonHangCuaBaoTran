@@ -38,28 +38,41 @@ Saved with migration.
 - **Phase 9, watched (basic, done):** half as much to find; one permitted area a day with a guard walking behind you;
   prison rules on the cell wall; no goal line, help screen or hints, only an occasional thought; the text events are
   gone, replaced by things that appear in the cell.
+- **Phase 9, second pass:** the guard walks round furniture; prisoners near him hold their demands, turn away and stop
+  brawling; six finds outside the cell (broken crate, starving prisoner, dropped keys, candles, burst pipe, chalk mark),
+  several with consequences on later days.
+- **Phase 10:** the old man (four meetings told by scenes, ending in the rope); two-against-one fights; carry and
+  punish errands; four built-in room shapes; the card and the marks lock swap places on about half the floors; riot
+  fires that burn and a burning barricade; prisoners edge away from the guard.
+- **Phase 11:** a drawing for every ending; up to three errands at once; on a riot day the room you are let into holds
+  an overturned hoard (take it all and pay for it, or share it out); most thieves are met on the way home, holding what
+  they took; `tools/floor-food.mjs` measures what one floor's containers hold.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps
 - Rat traps are the only food source to make; once three are running the bottom is survivable, and no human has judged whether that is too easy or too harsh.
 - Five things that can appear in a cell, plus a loose brick with three stages; they repeat quickly.
-- The guard walks in straight lines and only takes weapons, ends fights and stops you at doors. Other people do not react to him.
+- The guard only takes weapons, ends fights and stops you at doors. People react to him by standing still or backing off; nobody hides.
+- Finds outside the cell use one spot per room and can sit behind people walking past.
 - With no hints, crafting, traps and the chain have to be discovered; nobody new has tried that yet.
 - Loot was halved by a single figure (`LOOT_LEFT`); it has not been balanced by play.
 - Endless mode has no events of its own; the record board lives only in this browser.
 - Faction people walk in straight lines inside one room (they stop short of traps rather than path round them); only one of them can chase you, one room at a time.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
-- Thieves are not seen at work: you only find what is gone. NPCs fight each other but do not barter.
+- A thief is seen only if you come back through the corridor within two hours; otherwise you only find what is gone. NPCs fight each other but do not barter.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
-- Rooms share one footprint; layouts differ in connections, furniture and hazards, not in shape.
-- Riots change behaviour and leave things lying about; there are no special event rooms.
-- Errands are fetch-and-carry only, one at a time. Brawls only happen while you walk in, one per room per day.
+- Rooms share one outer footprint; the shape inside is one of five. People and opponents go round blocks; an opponent backing away from you can still end up against one.
+- Riots change the corridor and the one room you are let into; no floor has a special event room of its own.
+- Brawls only happen while you walk in, one per room per day.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- The story is text only: no scenes, events or characters of its own. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
+- The scraps of paper are a drawing with a line of text; only the old man's story is told in scenes, and no ending depends on him beyond the rope. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
   nobody has judged a full run for fairness.
-- Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
+- Bot balance tests only play inside the cell; climbing is not balance-tested. `tools/floor-food.mjs` opens every
+  container on 200 floors per depth: about 8 days of food on floors 5–50, 5.6 on floor 75, 1.2 on floor 95, and only
+  about 3 days of water anywhere (taps, cage and trade not counted). That is one-time loot only: the cage and the cell pipe are what a run lives on (see test/balance.test.js),
+  so the numbers were left as they are. Nobody has judged by play whether that is right.
 - Meta progression stores only run count, endings seen and the five longest runs.
-- Fights are one against one.
+- At most two against you, and only if that faction has a second person on the floor. The one at your side only jabs, and a well-timed guard does not counter them.
 - Fleeing a cellmate means keeping your distance inside the cell.
 - Fight tuning comes from simulated players only; it has not been felt by a human.
 - No NPC-to-NPC relationships. No personal goals or deception in dialogue.

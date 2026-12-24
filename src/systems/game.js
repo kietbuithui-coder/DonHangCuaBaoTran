@@ -1,9 +1,11 @@
 // Headless game simulation. No DOM, canvas or audio here: the presentation layer
 // reads `state` and listens to events; input arrives as plain intents.
+import { RIOT_FIRES } from '../data/rooms.js';
+import { createElder, elderNewDay, ELDER_HANDLE } from './elder.js';
 import { TIME, DIFFICULTY, SURVIVAL, INVENTORY, GROUND_LIMIT } from '../data/config.js';
 import { ITEMS, isConsumable } from '../data/items.js';
 import { PRISON_SIZES, tierForFloor, famine } from '../data/floors.js';
-import { OBJECTS, SPAWN, walkable, liftStand } from '../data/room.js';
+import { OBJECTS, SPAWN, walkable, liftStand, unstick } from '../data/room.js';
 import { ENDLESS, INSPECT } from '../data/recipes.js';
 import { createRng } from '../core/rng.js';
 import { createInventory, createChest, addItem, removeAt, canAdd, spoil, equip, equippedWeapon, moveStack } from './inventory.js';
@@ -19,13 +21,14 @@ import { findPath } from './pathfinding.js';
 import { cellJammed, eventOn, isDark, hazardState, roomOf, inCell, actionsOf, isLocked, lootOf, objectKey, doorsOpen, depthOf, floorPlan, isAllowed } from './floorgen.js';
 import { mayPass, tickWarden, watched } from './warden.js';
 import { tickHappenings, HANDLE } from './happenings.js';
+import { tickIncidents, HANDLE as FINDS } from './incidents.js';
 import { createCellmate, tickCellmate, cageArrived, cageLeft, youTookFromCage, refuseDemand, alive } from './cellmate.js';
 import { SOCIAL, socialActions, rifle } from './social.js';
 import { tickSchemes, hidesHere, startPick, pushPin, setTrap, checkTrap, craft, moveHidden, resolveInspection, pullWire, tickSweep } from './schemes.js';
 import { tickFight, fightMove } from './combat.js';
 import { examine, saw, wedge, createChain, giveOrDrop } from './chain.js';
 import { arrive, escort, helpSearch, carry, remark } from './companion.js';
-import { thieves } from './society.js';
+import { thieves, fence, meetThief } from './society.js';
 import { createFactions, personById, personActions, peopleHere, DEALINGS, greet, tickPeople, newDay, refuseToll, skimOf } from './factions.js';
 
 const WALK_SPEED = 215;
@@ -90,7 +93,9 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     suspicion: 0, // 0..1: how closely the searchers look
     inspected: 0, // day of the last search
     inspection: false, // someone is at the door now
-    job: null, // one errand at a time
+    jobs: [], // errands taken on, three at most
+    lurk: null, // a thief on the way out of your cell
+    stormed: '', // the riot heap already gone through
     sweep: null, // the inspector going over the cell
     chain: createChain(),
     porter: [], // what your cellmate is carrying for you
@@ -103,6 +108,12 @@ export function createRun({ seed, floor, difficulty = 'standard', size = 100, en
     happeningDay: 0,
     warden: null, // the guard walking behind you
     unseen: 0, // seconds he has been looking for you
+    handled: null, // today's find outside, once dealt with
+    elder: createElder(), // the old man and how far you are in with him
+    owed: [], // what someone will leave inside your door
+    trail: null, // a chalk mark you are following
+    favor: 0, // day you did the guard a good turn
+    pipeUntil: 0, // the burst pipe you bound up feeds yours until this day
     rulesRead: false,
     notes: [], // story scraps read this run
     noteSpots: {}, // which note said what
@@ -133,6 +144,7 @@ export class Game {
     this.listeners = [];
     this.path = [];
     this.pending = null;
+    if (state.player) this.unstickAll();
   }
 
   on(fn) {
@@ -397,9 +409,26 @@ export class Game {
       s.body.lastHarm = h.type;
       this.emit('burn', h.type);
     });
+    // What the rioters set alight bites whoever walks through it.
+    if (s.room !== 'corridor' || eventOn(s) !== 'riot') return;
+    if (!RIOT_FIRES.some((h) => Math.abs(p.x - h.x) <= 44 && Math.abs(p.y - h.y) <= 28)) return;
+    const lick = `fire:${Math.floor(s.time / 1.2)}`;
+    if (s.burnt === lick) return;
+    s.burnt = lick;
+    s.body.health = Math.max(0, s.body.health - 5);
+    s.body.lastHarm = 'fire';
+    this.emit('burn', 'fire');
   }
 
   // --- Leaving the cell ----------------------------------------------------------
+
+  // Saves and dropped things from before a room had its present shape.
+  unstickAll() {
+    const s = this.state;
+    if (inCell(s)) return;
+    const room = roomOf(s);
+    for (const thing of [s.player, ...(s.people[s.floor]?.list ?? []).filter((p) => p.room === s.room), ...(s.ground[`${s.floor}:${s.room}`] ?? [])]) unstick(thing, room);
+  }
 
   goRoom(to) {
     const s = this.state;
@@ -408,7 +437,10 @@ export class Game {
     if (to !== 'cell') s.visited[`${s.floor}:${to}`] = true;
     const back = Object.values(roomOf(s).objects).find((o) => o.to === from) ?? roomOf(s).objects.door;
     Object.assign(s.player, { x: back?.stand.x ?? SPAWN.x, y: (back?.stand.y ?? SPAWN.y) + 6, face: 'down', moving: false });
+    if (to === 'corridor' && from !== 'cell') meetThief(this);
+    else if (to === 'cell') fence(s);
     this.cancelPath();
+    this.unstickAll();
     arrive(s);
     this.emit('enterRoom', to);
     if (to !== 'cell') {
@@ -902,6 +934,7 @@ export class Game {
       this.emit('newDay', s.clock.day);
       if (s.endless && s.clock.day >= s.moveDay) s.relocate = true;
       newDay(this);
+      elderNewDay(this.state);
       s.suspicion = Math.max(0, s.suspicion - 0.15);
       const event = eventOn(s);
       if (event) this.emit('floorEvent', event);
@@ -914,7 +947,7 @@ export class Game {
     spoil(s.inventory, hours);
     tickSchemes(this);
     for (const slots of [...Object.values(s.hides).flatMap((h) => Object.values(h.spots)), s.chest, ...Object.values(s.ground), ...Object.values(s.floors).map((f) => f.chest ?? [])]) spoil(slots, hours);
-    s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours);
+    s.drip = Math.min(DRIP_HOURS * 2, s.drip + hours * (s.clock.day < s.pipeUntil ? 2 : 1));
     if (s.body.health <= 0 && !s.dead) {
       s.dead = { cause: s.body.lastHarm || 'exhaust', days: s.clock.day };
       s.fight = null;
@@ -937,6 +970,7 @@ export class Game {
     tickSweep(this, seconds);
     tickWarden(this, seconds);
     tickHappenings(this, seconds);
+    tickIncidents(this);
     const hours = seconds / TIME.secondsPerHour;
     const ctx = { seed: s.seed, floor: s.floor, skim: skimOf(s), depth: depthOf(s.floor, s.size), difficulty: s.difficulty, occupants: alive(s.mate) ? 2 : 1 };
     const emit = (t, d) => {
@@ -1063,4 +1097,4 @@ export class Game {
   }
 }
 
-for (const [name, fn] of Object.entries(HANDLE)) Game.prototype[`do_${name}`] = function () { fn(this); };
+for (const [name, fn] of Object.entries({ ...HANDLE, ...FINDS, ...ELDER_HANDLE })) Game.prototype[`do_${name}`] = function () { fn(this); };

@@ -2,11 +2,12 @@
 // is earned, and people visit cells whose owners are out. No DOM here.
 import { createRng } from '../core/rng.js';
 import { isFood } from '../data/items.js';
-import { walkable } from '../data/room.js';
+import { walkable, unstick } from '../data/room.js';
 import { roomOf, inCell, eventOn } from './floorgen.js';
 import { alive } from './cellmate.js';
-import { addItem, canAdd } from './inventory.js';
+import { addItem, canAdd, equippedWeapon } from './inventory.js';
 import { startFight } from './combat.js';
+import { lawNear } from './warden.js';
 import { RIVAL, rankOf, deed, betray } from './membership.js';
 import { peopleOn, peopleHere, personById, createPerson, holderOf, standing, adjustRep, speak } from './factions.js';
 
@@ -99,6 +100,11 @@ function ally(game, p, seconds) {
 export function tickSociety(game, seconds) {
   const s = game.state;
   for (const p of peopleHere(s)) {
+    // Knocked down or worse, a thief lets go of what they took.
+    if (p.loot && (p.state === 'yield' || p.state === 'dead')) {
+      for (const it of p.pocket.splice(0)) lay(s, it, p);
+      p.loot = false;
+    }
     if (p.brawl) {
       const other = personById(s, p.brawl.with);
       // Somebody else got involved: the quarrel is off.
@@ -107,6 +113,15 @@ export function tickSociety(game, seconds) {
         continue;
       }
       if (p.role === 'raider') continue; // the host keeps the clock
+      // Two seconds under his eye and they spring apart.
+      p.brawl.seen = lawNear(s, p) ? (p.brawl.seen ?? 0) + seconds : 0;
+      if (p.brawl.seen >= 2) {
+        delete p.brawl;
+        delete other.brawl;
+        other.state = 'gone';
+        game.emit('warden', 'enough');
+        continue;
+      }
       const beat = Math.floor(p.brawl.t / 1.2);
       p.brawl.t -= seconds;
       other.brawl.t = p.brawl.t;
@@ -121,12 +136,63 @@ export function tickSociety(game, seconds) {
 
 // Strangers do not stay the night, unless you are still fighting one.
 export function clearRaiders(s) {
+  fence(s);
   for (const entry of Object.values(s.people)) entry.list = entry.list.filter((p) => p.role !== 'raider' || s.fight?.npc === p.id);
 }
 
 // --- Visitors to your cell --------------------------------------------------------
 
 export const THIEF_CHANCE = { hostile: 0.12, neutral: 0.02, friendly: 0 };
+
+export const LINGER = 0.65;
+const hourOf = (s) => s.clock.day * 24 + Math.floor(s.clock.hour);
+// It ends up with their trader, who may sell it back to you.
+const sellOn = (s, { id, fresh }) => peopleOn(s).find((p) => p.role === 'trader')?.pocket.push({ id, fresh });
+
+// You did not stop them: whatever they still carry changes hands.
+export function fence(s) {
+  if (s.lurk) sellOn(s, s.lurk.loot);
+  s.lurk = null;
+  for (const p of s.people[s.floor]?.list ?? []) {
+    if (!p.loot || s.fight?.npc === p.id) continue;
+    for (const it of p.pocket.splice(0)) sellOn(s, it);
+    p.loot = false;
+    p.state = 'gone';
+  }
+}
+
+// Coming back towards your cell you meet them, your property still in their hand.
+export function meetThief(game) {
+  const s = game.state;
+  if (!s.lurk || s.lurk.floor !== s.floor || hourOf(s) > s.lurk.until) return;
+  const list = peopleOn(s);
+  const door = Object.values(roomOf(s).objects).find((o) => o.cellDoor)?.stand ?? s.player;
+  const thief = {
+    ...createPerson(s, s.lurk.faction, 'raider', 'corridor', list.length),
+    id: `${s.floor}:t:${s.lurk.until}`, x: door.x + 150, y: door.y + 70, pocket: [s.lurk.loot], loot: true,
+  };
+  unstick(thief, roomOf(s));
+  list.push(thief);
+  s.lurk = null;
+}
+
+// Ask for it back. The timid and anyone facing a blade hand it over; the rest do not.
+export function reclaim(game, p) {
+  const s = game.state;
+  if (!p.loot || s.fight) return;
+  if (p.traits.fear <= 0.5 && !equippedWeapon(s.inventory)) return startFight(game, 'mate', p);
+  speak(game, p, 'afraid');
+  const got = [];
+  for (const it of p.pocket.splice(0)) {
+    if (!addItem(s.inventory, it.id, it.fresh)) lay(s, it, p);
+    got.push(it.id);
+  }
+  p.loot = false;
+  p.state = 'gone';
+  game.emit('found', got);
+}
+
+const lay = (s, it, at) => (s.ground[`${s.floor}:${s.room}`] ??= []).push({ ...it, qty: 1, x: at.x, y: Math.min(860, at.y + 24) });
 
 // Once an hour while you are out. A trusted cellmate at home, or rank among the holders, keeps them off.
 export function thieves(game, chance = null) {
@@ -152,8 +218,10 @@ export function thieves(game, chance = null) {
   }
   const food = full.filter((i) => isFood(s.chest[i].id) && s.chest[i].fresh !== 0);
   const it = takeOne(rng.pick(food.length ? food : full));
-  // It ends up with their trader, who may sell it back to you.
-  peopleOn(s).find((p) => p.role === 'trader')?.pocket.push({ id: it.id, fresh: it.fresh });
+  // Usually they are still on the corridor with it; otherwise it goes straight to their trader.
+  fence(s);
+  if (rng.chance(LINGER)) s.lurk = { faction: holder, floor: s.floor, until: hourOf(s) + 2, loot: it };
+  else sellOn(s, it);
   s.raided.push(it.id);
   s.raid = { faction: holder, caught: false };
 }

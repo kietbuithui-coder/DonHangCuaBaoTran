@@ -6,7 +6,9 @@ import { roomOf, inCell, eventOn } from './floorgen.js';
 import { alive, mateGain } from './cellmate.js';
 import { peopleOn, peopleHere, speak, adjustRep, standing } from './factions.js';
 import { startFight, endFight, foe } from './combat.js';
+import { waypoint } from './pathfinding.js';
 import { equippedWeapon } from './inventory.js';
+import { lawNear } from './warden.js';
 
 const WALK = 70;
 export const WEAPON_PATIENCE = 6;
@@ -17,7 +19,7 @@ const near = (s, p, d) => Math.hypot(s.player.x - p.x, s.player.y - p.y) < d;
 const awake = (p) => p.state === 'idle';
 
 const provoke = (game, p) => {
-  if (!game.state.fight && !calm(game.state)) startFight(game, 'mate', p);
+  if (!game.state.fight && !calm(game.state) && !lawNear(game.state, p)) startFight(game, 'mate', p);
 };
 
 // Helping yourself in front of someone: a word the first time, then trouble.
@@ -52,14 +54,16 @@ export function hearNews(game, p) {
 }
 
 function walkTo(p, goal, seconds, room) {
-  const dx = goal.x - p.x;
-  const dy = goal.y - p.y;
-  const d = Math.hypot(dx, dy);
-  if (d < 6) return true;
+  if (Math.hypot(goal.x - p.x, goal.y - p.y) < 6) return true;
+  const next = waypoint(p, goal, room);
+  if (!next) return null; // no way there
+  const dx = next.x - p.x;
+  const dy = next.y - p.y;
+  const d = Math.hypot(dx, dy) || 1;
   const step = Math.min(d, WALK * seconds);
   const x = p.x + (dx / d) * step;
   const y = p.y + (dy / d) * step;
-  if (!walkable(x, y, room)) return null; // something in the way
+  if (!walkable(x, y, room)) return null;
   Object.assign(p, { x, y, moving: true, face: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up' });
   return false;
 }

@@ -1,6 +1,7 @@
 import { canFullscreen, toggleFullscreen } from './screen.js';
 import { itemIcon } from '../render/items.js';
 import { STORY, ENDING_IDS, FRAGMENTS } from '../data/story.js';
+import { sketch, endingSketch } from './sketches.js';
 import { holderOf, standing } from '../systems/factions.js';
 import { rankOf, RANK_AT } from '../systems/membership.js';
 // Settings (pauses the game) and the death screen. Everything wordy lives here, not in the HUD.
@@ -18,10 +19,10 @@ const option = (value, text, current) => `<option value="${value}" ${value === c
 export function openSettings({ T, settings, state, meta, persistent, onChange, onNewRun, onResume }) {
   const u = T.ui;
   const story = STORY[settings.lang] ?? STORY.vi;
-  const journal = [...state.notes].sort((a, b) => a - b).map((i) => `<p class="scrap">${i + 1}. ${story.fragments[i]}</p>`).join('');
+  const journal = [...state.notes].sort((a, b) => a - b).map((i) => `${sketch(i)}<p class="scrap">${i + 1}. ${story.fragments[i]}</p>`).join('');
   panel().innerHTML = `
     <h1>${u.settings}</h1>
-    <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
+    <details><summary>${story.ui.journal} (${state.notes.length}/${FRAGMENTS}) · ${story.ui.seen} ${meta.endings?.length ?? 0}/${ENDING_IDS.length}</summary>${journal}${(meta.endings ?? []).map((id) => `${endingSketch(id)}<p><b>${story.endings[id][0]}</b></p>`).join('')}</details>
     <p>${state.character.name} · ${state.character.age} · Seed ${state.seed}</p>
     <p>${state.member ? `${u.member} ${T.faction[state.member]} · ${u.ranks[rankOf(state)]}${rankOf(state) < 2 ? ` (${state.deeds}/${RANK_AT[rankOf(state) + 1]})` : ''}<br>` : ''}${u.holder} ${T.faction[holderOf(state)]}<br>${Object.keys(state.factions).map((id) => `${T.faction[id]}: ${T.standing[standing(state, id)]}`).join(' · ')}</p>
     ${range('master', u.master, settings.master)}${range('music', u.music, settings.music)}${range('sfx', u.sfx, settings.sfx)}
@@ -124,6 +125,7 @@ export function openNote({ lang, index, onClose }) {
   const story = STORY[lang] ?? STORY.vi;
   panel().innerHTML = `
     <h1>${story.ui.note} ${index + 1}/${FRAGMENTS}</h1>
+    ${sketch(index)}
     <p class="scrap">${story.fragments[index]}</p>
     <div class="row"><button type="button" id="resume">${story.ui.close}</button></div>`;
   overlay().hidden = false;
@@ -148,6 +150,7 @@ export function openEnding({ T, lang, state, onNewRun }) {
   panel().innerHTML = `
     <h1>${story.ui.ending}</h1>
     <div class="big">${title}</div>
+    ${endingSketch(state.ended.id)}
     <p class="scrap">${text}</p>
     <p>${state.character.name} · ${T.ui.survived} ${state.ended.days} ${T.ui.days} · Seed ${state.seed}</p>
     <div class="row"><button type="button" id="new-run">${T.ui.newRun}</button></div>`;

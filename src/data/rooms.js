@@ -52,6 +52,8 @@ export const VARIANTS = ['dark', 'flooded', 'foul', 'ransacked', 'cache'];
 
 // Where a burst can come up through the floor, well clear of the doorways.
 export const HAZARD_SPOTS = [{ x: 640, y: 640 }, { x: 960, y: 700 }, { x: 800, y: 790 }];
+// Where a riot leaves fires burning in the corridor. Painted by render/happenings.js.
+export const RIOT_FIRES = [{ x: 300, y: 480 }, { x: 1330, y: 800 }];
 export const HAZARDS = {
   steam: { period: 3.6, warn: 0.8, burst: 1.3, damage: 7 }, // on a rhythm: watch, then go
   shock: { period: 2.6, warn: 0.6, burst: 1.0, damage: 9 }, // only while the floor has power

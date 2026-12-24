@@ -131,5 +131,5 @@ test('a version 11 save from an earlier build gets the fields added since', () =
   const s = store.loadRun();
   assert.equal(s.chain.broken, 0);
   assert.deepEqual(s.porter, []);
-  assert.deepEqual(s.job, { want: 'wire' }, 'what was there is kept');
+  assert.deepEqual(s.jobs, [{ want: 'wire' }], 'what was there is kept');
 });

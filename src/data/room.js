@@ -52,6 +52,18 @@ export function xBounds(y) {
 // The starting cell in the same shape as generated rooms.
 export const CELL_ROOM = { id: 'cell', type: 'cell', variant: null, obstacles: OBSTACLES, objects: OBJECTS };
 
+// The nearest place to stand, for anything found inside furniture or a wall.
+export function unstick(thing, room = CELL_ROOM) {
+  if (walkable(thing.x, thing.y, room)) return;
+  for (let r = 20; r < 400; r += 20) {
+    for (let a = 0; a < 16; a++) {
+      const x = thing.x + Math.cos((a * Math.PI) / 8) * r;
+      const y = thing.y + Math.sin((a * Math.PI) / 8) * r;
+      if (walkable(x, y, room)) return void Object.assign(thing, { x, y });
+    }
+  }
+}
+
 export function walkable(x, y, room = CELL_ROOM) {
   if (y < WALK.minY || y > WALK.maxY) return false;
   const [lo, hi] = xBounds(y);

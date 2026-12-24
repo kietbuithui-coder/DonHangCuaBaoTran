@@ -22,6 +22,7 @@ import { addRecord } from './systems/records.js';
 import { escort } from './systems/companion.js';
 import { fit, canFullscreen, toggleFullscreen, watchBottom } from './ui/screen.js';
 import { nextThought } from './systems/thoughts.js';
+import { incidentHere } from './systems/incidents.js';
 import { carried, JOB_DAYS } from './systems/jobs.js';
 import * as menus from './ui/menus.js';
 
@@ -37,6 +38,7 @@ let game;
 let speaker = null; // faction member or guard who spoke last, if any
 const mind = {}; // when you last thought of what
 let clockNow = 0;
+const incidentName = (id) => (id === 'crate' ? 'spillCrate' : id);
 let lastFoe = null;
 let saveClock = 0;
 
@@ -124,7 +126,10 @@ function onEvent(type, data) {
       audio.play('gas');
       save();
       break;
+    case 'delivered': audio.play('knock'); save(); break;
+    case 'trail': audio.play('search'); save(); break;
     case 'happening': audio.play(data === 'rats' || data === 'leak' ? 'slip' : 'knock'); save(); break;
+    case 'elder': speaker = 'elder'; hud.bubble(null, T().elder[data]); audio.play('voice'); save(); break;
     case 'warden': speaker = 'warden'; hud.bubble(null, T().warden[data]); audio.play(data === 'weapon' ? 'deny' : 'voice'); save(); break;
     case 'newDay':
       if (game.state.endless && data === game.state.moveDay - 1) hud.toast(msg.moveSoon);
@@ -174,6 +179,7 @@ function onEvent(type, data) {
       break;
     }
     case 'broke': hud.toast(msg.broke, [data]); audio.play('broke'); break;
+    case 'backup': audio.play('door'); break;
     case 'fightStart': audio.play('shove'); lastFoe = foe(game.state); break;
     case 'turf': hud.toast(`${msg.turf} ${T().faction[data]}`); break;
     case 'fightEnd':
@@ -425,6 +431,7 @@ renderer.labelFor = (hover) => {
   if (hover.kind === 'object') {
     const o = roomOf(game.state).objects[hover.id];
     if (inCell(game.state)) return T().object[hover.id];
+    if (o.kind === 'incident') return T().object[incidentName(incidentHere(game.state))];
     return o.kind === 'door' ? (o.grate ? T().object.vent : T().room[o.to]) : T().object[o.kind];
   }
   if (hover.kind === 'mate') {
@@ -571,7 +578,7 @@ function frame(now) {
   const prompt = paused || hud.chestOpen ? null : fighting ? actionsFor(nearby()) : !game.busy && !state.player.moving ? actionsFor(nearby()) : null;
   hud.prompts(prompt && { ...prompt, ...renderer.toScreen(prompt.at.x, prompt.at.y) });
   const mate = state.mate;
-  const talker = speaker === 'warden' ? (state.warden && { ...state.warden, state: 'idle' }) : speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
+  const talker = speaker === 'elder' ? (inCell(state) ? null : { x: 650, y: 760, state: 'idle' }) : speaker === 'warden' ? (state.warden && { ...state.warden, state: 'idle' }) : speaker ? peopleHere(state).find((p) => p.id === speaker) : inCell(state) || escort(state) ? mate : null;
   if (talker) hud.bubble(renderer.toScreen(talker.x, talker.y - (talker.state === 'idle' ? 270 : 130)));
   if (!talker) hud.bubble({ x: -999, y: -999 });
   hud.offer(paused ? null : inCell(state) ? mate?.offer : peopleHere(state).find((p) => p.offer)?.offer);
@@ -601,15 +608,23 @@ requestAnimationFrame(frame);
 // Read-only handle for automated browser tests.
 globalThis.__horong = { get game() { return game; }, renderer };
 
-// The errand on offer in this room, otherwise the one you have taken.
+// The errand on offer in this room, otherwise the ones you have taken.
 function showJob(paused) {
   const s = game.state;
   const t = T();
   const list = (ids) => ids.map((id) => t.item[id]).join(', ');
   const asking = peopleHere(s).find((p) => p.ask);
-  let text = '';
-  if (asking) text = t.ui.jobOffer(list([asking.ask.want]), asking.ask.qty, list(asking.ask.reward), JOB_DAYS);
-  else if (s.job) text = t.ui.jobLine(list([s.job.want]), carried(s, s.job.want), s.job.qty, t.faction[s.job.faction], s.job.floor, Math.max(0, s.job.due - s.clock.day));
+  const line = (job, offer) => {
+    const left = offer ? JOB_DAYS : Math.max(0, job.due - s.clock.day);
+    const target = job.target ? s.people[offer ? s.floor : job.floor]?.list.find((p) => p.id === job.target) : null;
+    const who = target && `${t.faction[target.faction]} (${target.character.name})`;
+    const where = target && t.room[target.home?.room ?? target.room];
+    if (job.type === 'carry') return offer ? t.ui.carryOffer(who, where, list(job.reward), left) : t.ui.carryLine(who, where, job.floor, left);
+    if (job.type === 'punish') return offer ? t.ui.punishOffer(who, where, list(job.reward), left) : t.ui.punishLine(who, where, job.done, left);
+    return offer ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
+  };
+  // What is being asked of you now, otherwise everything you have taken on.
+  const text = asking ? line(asking.ask, true) : s.jobs.map((j) => line(j, false)).join('\n');
   const el = document.getElementById('job');
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;

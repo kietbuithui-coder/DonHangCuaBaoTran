@@ -12,6 +12,9 @@ import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
 import { drawHappening, drawSignal, drawRiot } from './happenings.js';
+import { drawIncident } from './incidents.js';
+import { drawBlock } from './blocks.js';
+import { incidentHere } from '../systems/incidents.js';
 import { smoking } from '../systems/warden.js';
 import { alive } from '../systems/cellmate.js';
 import { groundHere } from '../systems/game.js';
@@ -219,7 +222,7 @@ export class Renderer {
     } else {
       for (const [id, o] of props) {
         if (o.kind === 'door') drawDoor(ctx, o, { locked: isLocked(state, id), hot: hot(id), today: o.to === allowedArea(state) });
-        else if (!o.at && o.kind !== 'note') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
+        else if (!o.at && o.kind !== 'note' && o.kind !== 'incident') drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t, on: !!state.power[state.floor] });
       }
     }
     if (place.type === 'corridor') {
@@ -272,6 +275,7 @@ export class Renderer {
 
     const m = state.mate;
     const actor = (m, fighting) => () => {
+      const swings = fighting === true ? state.fight.them : fighting;
       const scale = 1.02 + ((m.y - 430) / 470) * 0.2;
       if (m.state !== 'idle' && m.state !== 'yield') {
         // Lying down: asleep, collapsed or gone.
@@ -285,18 +289,26 @@ export class Renderer {
       }
       // Two of theirs going at each other trade blows out of step.
       const scuffle = m.brawl ? ['windup', 'punch', 'guard', 'hurt'][(Math.floor(t * 4) + (m.role === 'raider' ? 2 : 0)) % 4] : null;
-      const pose = m.state === 'yield' ? 'yield' : scuffle ?? fightPose(fighting ? state.fight.them : null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
-      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
+      const pose = m.state === 'yield' ? 'yield' : scuffle ?? fightPose(swings ?? null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
+      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.loot ? m.pocket[0]?.id : m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
       if (fighting) {
         // Their remaining strength, and a tell before every blow.
         rrect(ctx, m.x - 44, m.y - 258, 88, 11, 5, 'rgba(8,14,16,0.85)');
         rrect(ctx, m.x - 42, m.y - 256, Math.max(3, 84 * m.body.health / 100), 7, 3, '#d0524a', null);
-        const f = state.fight.them;
+        const f = swings;
         if (f.move && !f.hit) {
           const heavy = f.move === 'heavy';
           glow(ctx, m.x, m.y - 285, heavy ? 36 : 24, heavy ? '255,80,50' : '255,200,80', 0.9);
           ellipse(ctx, m.x, m.y - 285, heavy ? 10 : 7, heavy ? 10 : 7, heavy ? '#ff5038' : '#ffd060', '#10171a', 3);
         }
+      }
+      if (m.id && state.jobs.some((j) => j.target === m.id && j.floor === state.floor && !j.done)) {
+        // The one the errand is about.
+        const bob = Math.sin(t * 3) * 5;
+        glow(ctx, m.x, m.y - 278 + bob, 30, '255,225,130', 0.7);
+        ctx.fillStyle = '#ffd060';
+        ctx.fillRect(m.x - 6, m.y - 292 + bob, 12, 18);
+        ctx.fillRect(m.x - 6, m.y - 268 + bob, 12, 8);
       }
       if (m.demand > 0) {
         rrect(ctx, m.x - 40, m.y - 262, 80, 10, 5, 'rgba(8,14,16,0.85)');
@@ -326,6 +338,11 @@ export class Renderer {
     }]);
 
     if (!here) for (const h of place.hazards) drawHazard(ctx, h, hazardState(state, h), t);
+    const found = here ? null : incidentHere(state);
+    const spot = () => drawIncident(ctx, found, place.objects.incident, t, hot('incident'), state.seed);
+    // A man stands among the others; a thing lies under their feet.
+    const standing = found?.startsWith('elder_') && found !== 'elder_gone';
+    if (found && !standing) spot();
     // A note lies flat on the floor, under everything.
     for (const [id, o] of props) if (o.kind === 'note') drawProp(ctx, o, { empty: false, hot: hot(id), t });
 
@@ -334,7 +351,9 @@ export class Renderer {
       ...props.filter(([, o]) => o.at).map(([id, o]) => [o.kind === 'hatch' ? 0 : o.at.y, () => drawProp(ctx, o, { empty: emptied(id), hot: hot(id), t })]),
       [player.y, person],
       ...litter,
-      ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id)]),
+      ...place.obstacles.filter((o) => o.shape).map((o) => [o.y2, () => drawBlock(ctx, o)]),
+      ...(standing ? [[place.objects.incident.hit.y + 74, spot]] : []),
+      ...peopleHere(state).map((q) => [q.y, actor(q, state.fight?.npc === q.id ? state.fight.them : state.fight?.side === q.id ? state.fight.flank : null)]),
       ...(escort(state) ? [[m.y, actor(m, false)]] : []),
       ...(state.warden?.room === state.room ? [[state.warden.y, () => this.warden(ctx, state, t)]] : []),
     ] : [

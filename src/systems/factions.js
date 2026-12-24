@@ -13,8 +13,9 @@ import { floorPlan, depthOf, inCell, eventOn } from './floorgen.js';
 import { startFight, PARLEY } from './combat.js';
 import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
 import { escort } from './companion.js';
+import { lawNear } from './warden.js';
 import { behave, chasers, hearNews } from './reactions.js';
-import { back, maybeBrawl, tickSociety, clearRaiders } from './society.js';
+import { back, maybeBrawl, tickSociety, clearRaiders, reclaim } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
@@ -114,6 +115,7 @@ export function personActions(s, p) {
   if (p.state === 'dead') return p.pocket.length || p.weapon ? ['strip'] : [];
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
   if (p.brawl) return ['back'];
+  if (p.loot) return ['reclaim', 'attack'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
   if (p.ask) return ['takeJob', 'passJob'];
@@ -250,7 +252,7 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver, join, dole, back,
+  askJob, takeJob, passJob, deliver, join, dole, back, reclaim,
 
   attack(game, p) {
     betray(game, p.faction);
@@ -332,13 +334,29 @@ export function tickPeople(game, seconds) {
   tickSociety(game, seconds);
   for (const p of peopleHere(s)) {
     if (p.state === 'dead') continue;
-    const fighting = s.fight?.npc === p.id;
+    const fighting = s.fight?.npc === p.id || s.fight?.side === p.id;
     regenStamina(p.body, fighting ? seconds * 0.5 : seconds, false);
     if (p.state === 'yield' && !fighting) {
       p.yieldFor -= seconds;
       if (p.yieldFor <= 0) p.state = 'idle';
     }
     if (fighting || p.brawl || p.backing) continue;
+    // With him watching from close by, they turn their backs and find the wall interesting.
+    if (p.state === 'idle' && !s.fight && lawNear(s, p)) {
+      p.moving = false;
+      p.wary = 0;
+      p.face = 'up';
+      // Right on top of them, they also edge out of his way.
+      const dx = p.x - s.warden.x;
+      const dy = p.y - s.warden.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d < 170) {
+        const x = p.x + (dx / d) * 80 * seconds;
+        const y = p.y + (dy / d) * 80 * seconds;
+        if (walkable(x, y, floorPlan(s.seed, s.floor, s.size)[s.room])) Object.assign(p, { x, y, moving: true });
+      }
+      continue; // and whatever they were asking of you waits
+    }
     behave(game, p, seconds);
     if (p.demand > 0 && !s.fight) {
       p.demand -= seconds;

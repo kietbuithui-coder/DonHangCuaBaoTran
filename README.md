@@ -9,7 +9,9 @@ npm test       # logic, reachability, save/load and bot-played balance tests
 
 **Play without installing anything:** download `HoRong.html` and open it in Chrome, Edge or Firefox. After changing the source, run `npm run build`.
 
-People on the floors have errands: bring them what they ask within three days for supplies you would struggle to find.
+People on the floors have errands, with three days to do them: bring what they ask, carry a sealed bundle to someone else, or bring someone down. You can hold three at once.
+
+If your chest is robbed while you are out, come home quickly by the corridor: the thief may still be there, holding it.
 
 Once a faction trusts you, their trader will take you in: a ration every day, but their rivals turn against you.
 
@@ -21,7 +23,13 @@ which angers most factions and opens three new endings. A wedge holds the cage f
 
 On a phone the layout follows the way you hold it; there is a full-screen button and a button-size slider in Settings.
 
-A how-to-play panel opens on first launch, and a line above the bag suggests what to do next (it can be turned off in Settings).
+Nobody tells you how to play: there are no hints or goal markers, only the prison rules on your cell wall and, now and then, a thought of your own.
+
+**You are watched.** Outside the cell a guard walks with you. One area is permitted each day. While he is looking he takes weapons and stops you at doors,
+and prisoners close to him turn away, hold their demands and break off fights. He stops for a cigarette now and then.
+
+**Things turn up** in your cell and out on the floor, shown and never explained. Some are still with you days later.
+There is also an old man. Where you find him, and in what state, is his story.
 
 ## Controls
 
@@ -64,7 +72,6 @@ Floors are measured as depth (1–100, whatever the prison size).
 - **Rat traps** by the hole in the back wall may catch a raw rat every 8 hours and fall apart after three. At the bottom this is what keeps you alive.
 - **Searches** every 2–4 days take weapons, tools, wire and food beyond 4 portions. He walks in first: you have a few seconds to hide things. Comply, bribe (the price rises), hide it on you, blame your cellmate or block the door; he remembers.
 - **Hiding places** (the loose stone): three spots, safer ones hold less.
-- **Strange things** turn up on some days and ask you to choose. One of them is a three-part story left by the last prisoner.
 
 ## Endless mode
 
@@ -77,7 +84,7 @@ A mistake shocks you and costs half an hour; after three the lock changes its co
 
 ## Story and endings
 
-Climb to floor 1 or go down to the lowest floor. Scraps of paper lie behind the coded locks and in hidden caches; they are kept in the journal in Settings.
+Climb to floor 1 or go down to the lowest floor. Scraps of paper, each with a drawing, lie behind the coded locks and in hidden caches; they are kept in the journal in Settings.
 At either end of the pit you choose a way out. Which of the seven endings are open depends on what you read, who is still with you, whom you killed and who trusts you.
 
 ## Your cellmate
@@ -89,6 +96,7 @@ They can collapse and die; you can save them. Their bedroll can be rummaged, if 
 ## Fighting
 
 The dot over their head warns you: yellow is a quick blow, red a heavy one. Guard just before it lands to parry and counter.
+Start on one of a faction and another of theirs may come running; you fight whoever is nearer when you swing.
 Heavy hits break a guard; a shove into a wall or the furniture hurts. Weapons wear out and break.
 A slat and a pipe are hidden in the cell; a can lid plus a strip of blanket (tear it at the bed) makes a shiv.
 Wounds bleed until bandaged, and hurt arms, legs and heads slow you down.
@@ -97,7 +105,8 @@ You can stop, buy them off, give up or run; a beaten cellmate can be spared or s
 ## The floor
 
 Cell doors unlock from 13:00 to 22:00. Beyond yours: a corridor and seeded rooms to scavenge. Painted signs show where each door leads.
-Some rooms are dark, flooded, full of bad air or already stripped. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
+Some rooms are dark, flooded, full of bad air or already stripped, and many are built around pillars, a counter or a wall you have to walk round.
+In a riot the corridor burns and the room you are let into has a hoard lying open. Grates and your night-locked cell door can be forced with a slat, pipe or shiv.
 While you are away the cage still comes, and your cellmate takes from it. Locked out at night? Force your door, or wait.
 The service shaft leads up (exhausting) or down (easy, leaner) to another cell. A cellmate who trusts your halves promise comes along.
 Prison size (30 / 50 / 75 / 100 floors) is chosen in Settings when starting a new run.

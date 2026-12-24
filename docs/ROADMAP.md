@@ -58,11 +58,11 @@ Saved with migration.
 - The card/fuse/power chain is the same shape on every floor; only the places and puzzles differ.
 - Thieves are not seen at work: you only find what is gone. NPCs fight each other but do not barter.
 - Puzzle difficulty has only been checked by tests (solvable, one answer), not by human players.
-- Rooms share one outer footprint; the shape inside is one of five. People pacing still walk straight and give up when something is in the way.
+- Rooms share one outer footprint; the shape inside is one of five. People and opponents go round blocks; an opponent backing away from you can still end up against one.
 - Riots are shown in the corridor only; there are no special event rooms.
 - One errand at a time. Brawls only happen while you walk in, one per room per day.
 - The economy is barter only and has not been balanced. A toll can be dodged only by paying, refusing or fighting.
-- The scraps of paper are still text; only the old man's story is told in scenes, and no ending depends on him beyond the rope. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
+- The scraps of paper are a drawing with a line of text; only the old man's story is told in scenes, and no ending depends on him beyond the rope. A test player finishes the climb, the descent and all ten endings, but it is kept fed and left alone:
   nobody has judged a full run for fairness.
 - Bot balance tests only play inside the cell; loot and climbing are not balance-tested.
 - Meta progression stores only run count, endings seen and the five longest runs.

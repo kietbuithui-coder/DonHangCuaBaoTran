@@ -4,7 +4,7 @@
 
 GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 đã merge). 147 bài kiểm thử đạt ở bản đó.
 
-**Cập nhật sau báo cáo (PR #5, chưa merge):** lính canh đi vòng đồ đạc và tù nhân tránh ông ta; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. Bảng "Còn lại" bên dưới viết trước các thay đổi này; phần còn thực sự thiếu nằm ở mục "Known gaps" của `docs/ROADMAP.md`.
+**Trong PR #5, chưa merge (link chơi vẫn là bản cũ):** lính canh và người trong phòng đi vòng vật cản; tù nhân tránh lính canh; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; hình vẽ trên 10 mảnh ghi chép; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. 169 bài kiểm thử đạt.
 
 **Nguồn đối chiếu:** `docs/ROADMAP.md` và `docs/EXPANSION_PROMPT.md`. Trong repo không có prompt gốc đầy đủ của dự án, nên báo cáo này không đối chiếu từng dòng với nó.
 
@@ -31,15 +31,11 @@ GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 �
 
 | Ưu tiên | Việc | Vì sao | Ai làm |
 |---|---|---|---|
-| 1 | Chơi thử và cân bằng (đồ giảm một nửa, lính canh, không hướng dẫn) | Chưa ai đánh giá độ khó của bản này | Bạn chơi, mình chỉnh |
-| 1 | Thử trên điện thoại thật, Safari, Firefox | Chưa kiểm tra | Bạn |
-| 2 | Thêm sự kiện nhìn thấy được | Mới có 5 loại và viên gạch 3 nấc, nhanh lặp | Code |
-| 2 | Lính canh khôn hơn, người khác phản ứng khi hắn tới | Hắn đi thẳng, người xung quanh lờ đi | Code |
-| 2 | Cốt truyện có cảnh và nhân vật | Hiện chỉ là chữ | Code |
-| 2 | Cập nhật `README.md` | Còn nhắc màn hướng dẫn và các bảng sự kiện đã bỏ | Code |
-| 3 | Phòng khác hình dạng, chuỗi mở khoá đa dạng | Tầng nào cũng giống nhau | Code |
-| 3 | Việc vặt nhiều kiểu, phòng riêng cho bạo loạn | Việc vặt mới chỉ là đi lấy đồ | Code |
-| 3 | Đánh nhiều người, quan hệ giữa các NPC | Chưa có | Code |
+| 1 | Chơi thử và cân bằng độ khó | Chưa có người chơi thật đánh giá | Bạn chơi, mình chỉnh |
+| 1 | Thử trên điện thoại thật, Safari, Firefox | Mới chỉ giả lập kích thước trên Chromium | Bạn |
+| 3 | Phòng riêng cho bạo loạn | Bạo loạn mới đổi hành lang | Code |
+| 3 | Nhận nhiều việc vặt cùng lúc | Mỗi lúc chỉ một việc | Code |
+| 3 | Cảnh riêng cho các kết thúc và phe | Chỉ truyện ông già có cảnh | Code |
 | 3 | Lồng tiếng, chỉnh âm thanh | Giọng nói chỉ là tiếng ậm ừ | Cần người nghe |
 
 ## 3. Prompt đầy đủ cho phần còn lại
@@ -62,14 +58,9 @@ Giữ nguyên các quyết định đã có:
 
 Việc cần làm, theo thứ tự:
 1. Sửa theo phản hồi chơi thử của tôi: [ghi vào đây: chết vì gì, đoạn nào chán, đoạn nào không hiểu].
-2. Thêm ít nhất 8 sự kiện nhìn thấy được, có cái xảy ra ở hành lang và các khu,
-   có cái để lại hậu quả cho những ngày sau.
-3. Lính canh đi vòng qua chướng ngại; người trong phòng phản ứng khi hắn tới
-   (giấu đồ, ngừng đánh, lảng đi).
-4. Kể cốt truyện bằng cảnh và nhân vật trong game.
-5. Phòng có hình dạng khác nhau; chuỗi mở khoá khác nhau giữa các tầng.
-6. Việc vặt nhiều kiểu hơn; phòng riêng khi bạo loạn; đánh nhau nhiều người.
-7. Cập nhật README.md cho đúng với game hiện tại.
+2. Phòng sự kiện riêng khi bạo loạn.
+3. Nhận nhiều việc vặt cùng lúc.
+4. Cảnh trong game cho các kết thúc.
 
 Ràng buộc:
 - Mọi tầng luôn giải được, có test trên nhiều seed.

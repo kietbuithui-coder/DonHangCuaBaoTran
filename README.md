@@ -82,7 +82,7 @@ A mistake shocks you and costs half an hour; after three the lock changes its co
 
 ## Story and endings
 
-Climb to floor 1 or go down to the lowest floor. Scraps of paper lie behind the coded locks and in hidden caches; they are kept in the journal in Settings.
+Climb to floor 1 or go down to the lowest floor. Scraps of paper, each with a drawing, lie behind the coded locks and in hidden caches; they are kept in the journal in Settings.
 At either end of the pit you choose a way out. Which of the seven endings are open depends on what you read, who is still with you, whom you killed and who trusts you.
 
 ## Your cellmate

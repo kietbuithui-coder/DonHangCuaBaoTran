@@ -4,7 +4,7 @@
 
 GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 đã merge). 147 bài kiểm thử đạt ở bản đó.
 
-**Trong PR #5, chưa merge (link chơi vẫn là bản cũ):** lính canh và người trong phòng đi vòng vật cản; tù nhân tránh lính canh; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; hình vẽ trên 10 mảnh ghi chép; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; hình cho 10 kết thúc; nhận tối đa 3 việc vặt; đống đồ bị lật khi bạo loạn; bắt gặp kẻ trộm trên hành lang; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. 174 bài kiểm thử đạt.
+**Mới lên bản chơi (PR #5):** lính canh và người trong phòng đi vòng vật cản; tù nhân tránh lính canh; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; hình vẽ trên 10 mảnh ghi chép; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; hình cho 10 kết thúc; nhận tối đa 3 việc vặt; đống đồ bị lật khi bạo loạn; bắt gặp kẻ trộm trên hành lang; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. 174 bài kiểm thử đạt.
 
 **Nguồn đối chiếu:** `docs/ROADMAP.md` và `docs/EXPANSION_PROMPT.md`. Trong repo không có prompt gốc đầy đủ của dự án, nên báo cáo này không đối chiếu từng dòng với nó.
 

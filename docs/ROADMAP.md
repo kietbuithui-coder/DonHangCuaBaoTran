@@ -69,7 +69,8 @@ Saved with migration.
   nobody has judged a full run for fairness.
 - Bot balance tests only play inside the cell; climbing is not balance-tested. `tools/floor-food.mjs` opens every
   container on 200 floors per depth: about 8 days of food on floors 5–50, 5.6 on floor 75, 1.2 on floor 95, and only
-  about 3 days of water anywhere (taps, cage and trade not counted). Nobody has judged whether that is right.
+  about 3 days of water anywhere (taps, cage and trade not counted). That is one-time loot only: the cage and the cell pipe are what a run lives on (see test/balance.test.js),
+  so the numbers were left as they are. Nobody has judged by play whether that is right.
 - Meta progression stores only run count, endings seen and the five longest runs.
 - At most two against you, and only if that faction has a second person on the floor. The one at your side only jabs, and a well-timed guard does not counter them.
 - Fleeing a cellmate means keeping your distance inside the cell.

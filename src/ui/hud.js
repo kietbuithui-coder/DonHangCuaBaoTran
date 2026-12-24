@@ -220,8 +220,9 @@ export class Hud {
     const half = el.offsetWidth / 2 + 6;
     el.style.left = `${Math.max(half, Math.min(innerWidth - half, prompt.x))}px`;
     el.classList.toggle('below', !!prompt.below);
-    // Stay clear of the top HUD and the bag.
-    const bagTop = $('bag').getBoundingClientRect().top;
+    // Stay clear of the top HUD, the bag and the errand note sitting on it.
+    const job = $('job');
+    const bagTop = job.hidden ? $('bag').getBoundingClientRect().top : job.getBoundingClientRect().top;
     el.style.top = `${prompt.below ? Math.min(prompt.y, bagTop - el.offsetHeight - 6) : Math.max(120, prompt.y)}px`;
   }
 

@@ -8,6 +8,8 @@ GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 �
 
 **Trong PR #6, chưa merge (Giai đoạn 12):** thêm 4 thứ xuất hiện trong phòng giam (khói lạ, dây thòng từ trần, tiếng gõ tường, vệt sáng); tù nhân đổi đồ với nhau và bạn chen vào được; người đứng cạnh lính canh giấu vũ khí. Giai đoạn 13 (cùng PR): mỗi tầng có một cặp bạn và một cặp thù; chế độ vô tận để lại đồ của người ở trước và vạch đếm trên tường.
 
+**Rà lỗi (cùng PR #6):** sửa hai lỗi có từ giai đoạn 11 và đang ở bản chơi hiện tại: hai kẻ trộm trùng mã làm nút "Đòi lại" có thể không ăn; bảng việc vặt che nút trên điện thoại.
+
 **Nguồn đối chiếu:** `docs/ROADMAP.md` và `docs/EXPANSION_PROMPT.md`. Trong repo không có prompt gốc đầy đủ của dự án, nên báo cáo này không đối chiếu từng dòng với nó.
 
 "Cơ bản" nghĩa là chạy được nhưng còn đơn giản, chưa được người chơi thật đánh giá.

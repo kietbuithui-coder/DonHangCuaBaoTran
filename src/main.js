@@ -625,7 +625,11 @@ function showJob(paused) {
     return offer ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
   };
   // What is being asked of you now, otherwise everything you have taken on.
-  const text = asking ? line(asking.ask, true) : s.jobs.map((j) => line(j, false)).join('\n');
+  // A small screen only has room for the most urgent one.
+  const due = [...s.jobs].sort((a, b) => a.due - b.due);
+  const cramped = innerHeight < 700 || innerWidth < 500;
+  const mine = cramped && due.length > 1 ? `${line(due[0], false)} (+${due.length - 1})` : due.map((j) => line(j, false)).join('\n');
+  const text = asking ? line(asking.ask, true) : mine;
   const el = document.getElementById('job');
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;

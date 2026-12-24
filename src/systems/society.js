@@ -241,7 +241,7 @@ export function meetThief(game) {
   const door = Object.values(roomOf(s).objects).find((o) => o.cellDoor)?.stand ?? s.player;
   const thief = {
     ...createPerson(s, s.lurk.faction, 'raider', 'corridor', list.length),
-    id: `${s.floor}:t:${s.lurk.until}`, x: door.x + 150, y: door.y + 70, pocket: [s.lurk.loot], loot: true,
+    id: `${s.floor}:t:${s.lurk.until}:${list.length}`, x: door.x + 150, y: door.y + 70, pocket: [s.lurk.loot], loot: true,
   };
   unstick(thief, roomOf(s));
   list.push(thief);

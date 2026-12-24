@@ -52,6 +52,8 @@ Saved with migration.
 - **Phase 13:** one friendship and one grudge on every floor (they say so, the friend joins your fight, errands against
   the enemy, and each reacts to the other being beaten); in endless mode the last tenant's things lie on the floor after
   a move and a tally on the wall counts the moves.
+- **Checked after Phase 13:** 250 random runs (about 375,000 steps) with forced happenings, brawls, deals and thefts.
+  Found and fixed: two thieves in the same hour shared an id; three errand notes covered the buttons on phones.
 - Still needs people, not code: balance, sound, real phones, Safari/Firefox.
 
 ## Known gaps

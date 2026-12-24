@@ -6,7 +6,7 @@ import { roomOf, inCell, eventOn } from './floorgen.js';
 import { alive, mateGain } from './cellmate.js';
 import { peopleOn, peopleHere, speak, adjustRep, standing } from './factions.js';
 import { startFight, endFight, foe } from './combat.js';
-import { findPath } from './pathfinding.js';
+import { waypoint } from './pathfinding.js';
 import { equippedWeapon } from './inventory.js';
 import { lawNear } from './warden.js';
 
@@ -54,14 +54,16 @@ export function hearNews(game, p) {
 }
 
 function walkTo(p, goal, seconds, room) {
-  const dx = goal.x - p.x;
-  const dy = goal.y - p.y;
-  const d = Math.hypot(dx, dy);
-  if (d < 6) return true;
+  if (Math.hypot(goal.x - p.x, goal.y - p.y) < 6) return true;
+  const next = waypoint(p, goal, room);
+  if (!next) return null; // no way there
+  const dx = next.x - p.x;
+  const dy = next.y - p.y;
+  const d = Math.hypot(dx, dy) || 1;
   const step = Math.min(d, WALK * seconds);
   const x = p.x + (dx / d) * step;
   const y = p.y + (dy / d) * step;
-  if (!walkable(x, y, room)) return null; // something in the way
+  if (!walkable(x, y, room)) return null;
   Object.assign(p, { x, y, moving: true, face: Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up' });
   return false;
 }
@@ -83,22 +85,9 @@ function pickAtFloor(game, p, seconds) {
   const lying = s.ground[`${s.floor}:${s.room}`] ?? [];
   if (p.body.hunger >= 80) return false;
   const food = lying.find((g) => !g.offered && isFood(g.id) && g.fresh !== 0);
-  if (!food) {
-    delete p.route;
-    return false;
-  }
-  const room = safeRoom(roomOf(s), p);
-  let got = p.route?.length ? null : walkTo(p, food, seconds, room);
-  if (got === null) {
-    // Round the pillar or the wall, then: plotted once, a little wide of the corners, and stuck to.
-    if (!p.route?.length) {
-      const wide = { ...room, obstacles: room.obstacles.map((o) => ({ x1: o.x1 - 14, y1: o.y1 - 14, x2: o.x2 + 14, y2: o.y2 + 14 })) };
-      p.route = findPath(p, food, wide);
-    }
-    const step = walkTo(p, p.route[0], seconds, room);
-    if (step !== false) p.route.shift();
-    got = false;
-  }
+  if (!food) return false;
+  const got = walkTo(p, food, seconds, safeRoom(roomOf(s), p));
+  if (got === null) return false;
   if (got || Math.hypot(food.x - p.x, food.y - p.y) < 24) {
     if (--food.qty <= 0) lying.splice(lying.indexOf(food), 1);
     p.pocket.push({ id: food.id, fresh: food.fresh });

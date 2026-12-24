@@ -52,3 +52,33 @@ export function findPath(from, to, room) {
   if (walkable(to.x, to.y, room)) path.push({ x: to.x, y: to.y });
   return path;
 }
+
+// Nothing stands between these two spots.
+export function clear(a, b, room) {
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3);
+  for (let i = 1; i <= n; i++) if (!walkable(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n, room)) return false;
+  return true;
+}
+
+const WIDE = 14; // plotted this far off the corners, so no step clips one
+const CORNERS = 40; // how far along the route is worth looking for a shortcut
+
+// Where to head next to reach `to`: straight there if nothing is in the way, else the furthest
+// point of the way round that can be seen. Kept on the walker until reached. Null if there is none.
+export function waypoint(p, to, room) {
+  if (clear(p, to, room)) {
+    delete p.via;
+    return to;
+  }
+  const v = p.via;
+  if (v && Math.hypot(v.x - p.x, v.y - p.y) > 6 && Math.hypot(v.to.x - to.x, v.to.y - to.y) < 40 && clear(p, v, room)) return v;
+  const wide = { ...room, obstacles: room.obstacles.map((o) => ({ x1: o.x1 - WIDE, y1: o.y1 - WIDE, x2: o.x2 + WIDE, y2: o.y2 + WIDE })) };
+  const path = findPath(p, to, wide).slice(0, CORNERS);
+  for (let i = path.length - 1; i >= 0; i--) {
+    if (Math.hypot(path[i].x - p.x, path[i].y - p.y) <= 6 || !clear(p, path[i], room)) continue;
+    p.via = { x: path[i].x, y: path[i].y, to: { x: to.x, y: to.y } };
+    return p.via;
+  }
+  delete p.via;
+  return null;
+}

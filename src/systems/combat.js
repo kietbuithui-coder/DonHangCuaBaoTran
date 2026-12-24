@@ -6,6 +6,7 @@ import { roomOf } from './floorgen.js';
 import { speak, adjustRep, personById, holderOf } from './factions.js';
 import { rankOf } from './membership.js';
 import { beaten } from './jobs.js';
+import { waypoint } from './pathfinding.js';
 import { walkable } from '../data/room.js';
 import { equippedWeapon, addItem, removeAt, canAdd } from './inventory.js';
 import { weakness, moveFactor } from './survival.js';
@@ -340,10 +341,12 @@ function tickSide(game, seconds) {
     const first = foe(s);
     const side = first.x > s.player.x ? -1 : 1;
     const to = { x: s.player.x + side * 100, y: s.player.y };
-    const d = Math.hypot(to.x - m.x, to.y - m.y);
-    if (d > 8) {
+    // If that side is a wall or a pillar, straight at you will do.
+    const aim = waypoint(m, walkable(to.x, to.y, roomOf(s)) ? to : s.player, roomOf(s)) ?? s.player;
+    const d = Math.hypot(aim.x - m.x, aim.y - m.y);
+    if (Math.hypot(to.x - m.x, to.y - m.y) > 8 && d > 1) {
       const step = Math.min(d, 125 * moveFactor(m.body) * seconds);
-      if (slide(m, ((to.x - m.x) / d) * step, ((to.y - m.y) / d) * step, roomOf(s)) > 0.9) slide(m, 0, step, roomOf(s));
+      if (slide(m, ((aim.x - m.x) / d) * step, ((aim.y - m.y) / d) * step, roomOf(s)) > 0.9) slide(m, 0, step, roomOf(s));
       m.moving = true;
     }
     if (away(s, m) <= MOVES.light.reach && f.cd <= 0) Object.assign(f, { move: 'light', t: 0, hit: false });
@@ -411,8 +414,10 @@ function think(game, seconds) {
   if (winded || (timid && me.cd > 0.2)) dir = d < 240 ? -1 : 0;
   else if (d > reach) dir = 1;
   if (dir) {
-    const dx = (s.player.x - m.x) * dir;
-    const dy = (s.player.y - m.y) * dir;
+    // Coming at you they go round what is in the way; backing off they just give ground.
+    const aim = (dir > 0 && waypoint(m, s.player, roomOf(s))) || s.player;
+    const dx = (aim.x - m.x) * dir;
+    const dy = (aim.y - m.y) * dir;
     const len = Math.hypot(dx, dy) || 1;
     if (slide(m, (dx / len) * speed, (dy / len) * speed, roomOf(s)) > 0.9) slide(m, (-dy / len) * speed, (dx / len) * speed, roomOf(s));
     m.moving = true;

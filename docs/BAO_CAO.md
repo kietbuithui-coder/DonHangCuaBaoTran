@@ -6,6 +6,8 @@ GitHub báo trang đã dựng xong từ bản mới nhất trên `main` (PR #4 �
 
 **Mới lên bản chơi (PR #5):** lính canh và người trong phòng đi vòng vật cản; tù nhân tránh lính canh; 6 sự việc bằng hình; câu chuyện ông già qua 4 cảnh; hình vẽ trên 10 mảnh ghi chép; đánh hai người một lúc; việc vặt chuyển gói và hạ đối thủ; 4 kiểu phòng mới; đảo chuỗi mở khoá; hình cho 10 kết thúc; nhận tối đa 3 việc vặt; đống đồ bị lật khi bạo loạn; bắt gặp kẻ trộm trên hành lang; lửa và chướng ngại cháy khi bạo loạn; README đã sửa. 174 bài kiểm thử đạt.
 
+**Trong PR tiếp theo (Giai đoạn 12):** thêm 4 thứ xuất hiện trong phòng giam (khói lạ, dây thòng từ trần, tiếng gõ tường, vệt sáng); tù nhân đổi đồ với nhau và bạn chen vào được; người đứng cạnh lính canh giấu vũ khí.
+
 **Nguồn đối chiếu:** `docs/ROADMAP.md` và `docs/EXPANSION_PROMPT.md`. Trong repo không có prompt gốc đầy đủ của dự án, nên báo cáo này không đối chiếu từng dòng với nó.
 
 "Cơ bản" nghĩa là chạy được nhưng còn đơn giản, chưa được người chơi thật đánh giá.
@@ -56,7 +58,7 @@ Giữ nguyên các quyết định đã có:
 Việc cần làm, theo thứ tự:
 1. Sửa theo phản hồi chơi thử của tôi: [ghi vào đây: chết vì gì, đoạn nào chán, đoạn nào không hiểu].
 2. Cảnh trong game cho các phe.
-3. Quan hệ giữa các NPC, họ tự đổi đồ với nhau.
+3. Quan hệ lâu dài giữa các NPC: bạn bè, thù oán.
 
 Ràng buộc:
 - Mọi tầng luôn giải được, có test trên nhiều seed.

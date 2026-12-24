@@ -31,6 +31,49 @@ function rat(ctx, x, y, face, t) {
 }
 
 const ART = {
+  // A grate in the floor breathing something yellow-grey.
+  smoke(ctx, o, t) {
+    const { x, y, w, h } = o.hit;
+    const cx = x + w / 2;
+    ellipse(ctx, cx, y + h - 14, 34, 13, '#14100e', INK, 3);
+    for (let i = -2; i <= 2; i++) line(ctx, [[cx + i * 11, y + h - 23], [cx + i * 11, y + h - 6]], 3, '#77695c');
+    for (let i = 0; i < 7; i++) {
+      const k = (t * 0.45 + i / 7) % 1;
+      ellipse(ctx, cx + Math.sin(t + i * 2) * 26 * k, y + h - 18 - k * 150, 12 + k * 30, 10 + k * 22, `rgba(196,190,140,${0.55 * (1 - k)})`);
+    }
+  },
+  // A string let down through the ceiling, an empty tin swinging on it.
+  string(ctx, o, t) {
+    const x = o.hit.x + o.hit.w / 2 + Math.sin(t * 1.9) * 7;
+    const y = o.hit.y + 92;
+    line(ctx, [[o.hit.x + o.hit.w / 2, 60], [x, y]], 2.5, '#d8d0ac');
+    drawItem(ctx, 'tin', x, y + 16, 40, null);
+    // What it is asking for, scratched on a tag.
+    rrect(ctx, x - 20, y + 40, 40, 28, 3, '#d8d0ac', INK, 2);
+    drawItem(ctx, 'bread', x, y + 54, 24, 1);
+  },
+  // Three knocks on the side wall, and dust coming off it each time.
+  knock(ctx, o, t) {
+    const x = o.hit.x + o.hit.w / 2;
+    const y = o.hit.y + o.hit.h / 2;
+    const beat = (t * 1.1) % 2;
+    const n = beat < 1.2 ? Math.floor(beat / 0.4) : -1;
+    const k = n >= 0 ? (beat % 0.4) / 0.4 : 1;
+    ellipse(ctx, x, y, 14, 18, '#5a5348', INK, 3);
+    line(ctx, [[x - 6, y - 12], [x + 3, y - 2], [x - 4, y + 12]], 3, INK);
+    if (n < 0) return;
+    for (const r of [20, 34]) ellipse(ctx, x, y, r + k * 22, (r + k * 22) * 1.2, CLEAR, `rgba(235,232,214,${0.8 * (1 - k)})`, 3);
+    for (let i = 0; i < 3; i++) ellipse(ctx, x - 14 + i * 13, y + 22 + k * 46 + i * 5, 3, 3, `rgba(200,190,170,${1 - k})`);
+  },
+  // Daylight, or something like it, through a crack far above.
+  light(ctx, o, t) {
+    const { x, y, w, h } = o.hit;
+    const cx = x + w / 2;
+    const a = 0.2 + Math.sin(t * 1.3) * 0.05;
+    poly(ctx, [[cx - 16, 40], [cx + 16, 40], [cx + w / 2, y + h / 2], [cx - w / 2, y + h / 2]], `rgba(255,236,170,${a * 0.7})`, null);
+    ellipse(ctx, cx, y + h / 2, w / 2, h / 3, `rgba(255,236,170,${a + 0.2})`);
+    for (let i = 0; i < 6; i++) ellipse(ctx, cx + Math.sin(t * 0.7 + i * 2) * 36, 260 + ((i * 83 + t * 22) % 420), 2.5, 2.5, 'rgba(255,245,200,0.85)');
+  },
   parcel(ctx, o, t) {
     const { x, y, w, h } = o.hit;
     ellipse(ctx, x + w / 2, y + h - 4, w / 2, 9, 'rgba(0,0,0,0.35)');

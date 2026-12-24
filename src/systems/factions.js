@@ -15,7 +15,7 @@ import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership
 import { escort } from './companion.js';
 import { lawNear } from './warden.js';
 import { behave, chasers, hearNews } from './reactions.js';
-import { back, maybeBrawl, tickSociety, clearRaiders, reclaim } from './society.js';
+import { back, maybeBrawl, tickSociety, clearRaiders, reclaim, maybeBarter, cutIn } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
@@ -115,6 +115,7 @@ export function personActions(s, p) {
   if (p.state === 'dead') return p.pocket.length || p.weapon ? ['strip'] : [];
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
   if (p.brawl) return ['back'];
+  if (p.barter) return ['cutIn', 'attack'];
   if (p.loot) return ['reclaim', 'attack'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
@@ -252,7 +253,7 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver, join, dole, back, reclaim,
+  askJob, takeJob, passJob, deliver, join, dole, back, reclaim, cutIn,
 
   attack(game, p) {
     betray(game, p.faction);
@@ -296,9 +297,9 @@ function spill(game) {
 export function greet(game) {
   const s = game.state;
   spill(game);
-  maybeBrawl(game);
+  if (!maybeBrawl(game)) maybeBarter(game);
   for (const p of peopleHere(s)) {
-    if (p.state !== 'idle' || p.brawl) continue;
+    if (p.state !== 'idle' || p.brawl || p.barter) continue;
     const mood = standing(s, p.faction);
     p.offer = null;
     p.ask = null;
@@ -340,7 +341,7 @@ export function tickPeople(game, seconds) {
       p.yieldFor -= seconds;
       if (p.yieldFor <= 0) p.state = 'idle';
     }
-    if (fighting || p.brawl || p.backing) continue;
+    if (fighting || p.brawl || p.barter || p.backing) continue;
     // With him watching from close by, they turn their backs and find the wall interesting.
     if (p.state === 'idle' && !s.fight && lawNear(s, p)) {
       p.moving = false;

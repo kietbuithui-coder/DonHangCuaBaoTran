@@ -111,7 +111,7 @@ test('he takes a drawn weapon and ends a fight', () => {
 });
 
 test('every happening is something you can see and go to, and it does not wait for ever', () => {
-  const needs = { bag: 'wire', leak: 'bottle', hand: 'bread' };
+  const needs = { bag: 'wire', leak: 'bottle', hand: 'bread', smoke: 'cloth', string: 'bread' };
   for (const id of [...HAPPENINGS, 'brick']) {
     const { game, s } = setup();
     assert.ok(CELL_ROOM.objects[id], id);

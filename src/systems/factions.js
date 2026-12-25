@@ -14,8 +14,9 @@ import { startFight, PARLEY } from './combat.js';
 import { canJoin, canDole, join, dole, betray, memberNewDay } from './membership.js';
 import { escort } from './companion.js';
 import { lawNear } from './warden.js';
-import { behave, chasers, hearNews } from './reactions.js';
-import { back, maybeBrawl, tickSociety, clearRaiders, reclaim } from './society.js';
+import { behave, chasers, hearNews, hearTies } from './reactions.js';
+import { friendOf, enemyOf } from './ties.js';
+import { back, maybeBrawl, tickSociety, clearRaiders, reclaim, maybeBarter, cutIn } from './society.js';
 import { askJob, takeJob, passJob, deliver, canAsk, canDeliver, jobNewDay } from './jobs.js';
 
 export const TOLL_SECONDS = 10;
@@ -99,8 +100,9 @@ export function peopleOn(s) {
 export const peopleHere = (s) => (inCell(s) ? [] : peopleOn(s).filter((p) => p.room === s.room && p.state !== 'gone'));
 export const personById = (s, id) => s.people[s.floor]?.list.find((p) => p.id === id);
 
-export function speak(game, person, key) {
-  game.emit('say', { key, npc: person.id, faction: person.faction, n: Math.floor(game.roll() * 100) });
+export function speak(game, person, key, about = null) {
+  const who = about && { name: about.character.name, room: about.home?.room ?? about.room };
+  game.emit('say', { key, npc: person.id, faction: person.faction, n: Math.floor(game.roll() * 100), who });
 }
 
 // Value of one unit in their hands: need, scarcity at this depth, and what the faction craves.
@@ -115,6 +117,7 @@ export function personActions(s, p) {
   if (p.state === 'dead') return p.pocket.length || p.weapon ? ['strip'] : [];
   if (p.state === 'yield') return ['spare', 'strip', 'attack'];
   if (p.brawl) return ['back'];
+  if (p.barter) return ['cutIn', 'attack'];
   if (p.loot) return ['reclaim', 'attack'];
   if (p.demand > 0) return ['pay', 'refuse', 'attack'];
   if (p.offer) return ['accept', 'decline'];
@@ -182,7 +185,13 @@ function sicken(game, p) {
 
 export const DEALINGS = {
   talk(game, p) {
-    speak(game, p, !p.met ? 'meet' : standing(game.state, p.faction) === 'hostile' ? 'hostile' : 'idle');
+    const s = game.state;
+    const hostile = standing(s, p.faction) === 'hostile';
+    // Every other word from someone who knows you is about somebody else.
+    p.talks = (p.talks ?? 0) + 1;
+    const [key, about] = p.talks % 4 === 2 && friendOf(s, p) ? ['aboutFriend', friendOf(s, p)] : p.talks % 4 === 0 && enemyOf(s, p) ? ['aboutEnemy', enemyOf(s, p)] : [null, null];
+    if (key && !hostile && about.state !== 'dead' && about.state !== 'gone') speak(game, p, key, about);
+    else speak(game, p, !p.met ? 'meet' : hostile ? 'hostile' : 'idle');
     p.met = true;
   },
 
@@ -252,7 +261,7 @@ export const DEALINGS = {
     p.offer = null;
   },
 
-  askJob, takeJob, passJob, deliver, join, dole, back, reclaim,
+  askJob, takeJob, passJob, deliver, join, dole, back, reclaim, cutIn,
 
   attack(game, p) {
     betray(game, p.faction);
@@ -296,14 +305,18 @@ function spill(game) {
 export function greet(game) {
   const s = game.state;
   spill(game);
-  maybeBrawl(game);
+  if (!maybeBrawl(game)) maybeBarter(game);
   for (const p of peopleHere(s)) {
-    if (p.state !== 'idle' || p.brawl) continue;
+    if (p.state !== 'idle' || p.brawl || p.barter) continue;
     const mood = standing(s, p.faction);
     p.offer = null;
     p.ask = null;
     const truce = eventOn(s) === 'truce';
     const riot = eventOn(s) === 'riot'; // nobody is collecting tolls today
+    if (!truce && hearTies(game, p)) {
+      if (s.fight) return;
+      continue;
+    }
     if (!truce && hearNews(game, p)) {
       if (s.fight) return;
       continue;
@@ -340,7 +353,7 @@ export function tickPeople(game, seconds) {
       p.yieldFor -= seconds;
       if (p.yieldFor <= 0) p.state = 'idle';
     }
-    if (fighting || p.brawl || p.backing) continue;
+    if (fighting || p.brawl || p.barter || p.backing) continue;
     // With him watching from close by, they turn their backs and find the wall interesting.
     if (p.state === 'idle' && !s.fight && lawNear(s, p)) {
       p.moving = false;

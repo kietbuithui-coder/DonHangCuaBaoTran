@@ -226,6 +226,7 @@ export const ladderBarred = (s, id) => depthOf(s.floor, s.size) > GRATE_DEPTH &&
 
 export const actionsOf = (s, id) => {
   const o = roomOf(s).objects[id];
+  if (!o) return []; // asked about something from the room you have just left
   if (o.when) return s.happening?.id === o.when ? o.actions : [];
   if (inCell(s) && id === 'chain') return chainActions(s);
   if (inCell(s) && id === 'door' && cellJammed(s)) return ['picklock'];

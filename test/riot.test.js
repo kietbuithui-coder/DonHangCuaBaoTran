@@ -82,3 +82,16 @@ test('a bold one fights for it, and going home leaves it with their trader', () 
   assert.equal(trader.pocket.filter((i) => i.id === 'can').length, had + 1);
   assert.equal(thief.state, 'gone');
 });
+
+test('two thieves in the same hour are two different people', () => {
+  const { game, s } = robbed();
+  game.goRoom('corridor');
+  const first = peopleHere(s).find((p) => p.loot);
+  game.goRoom('cell');
+  s.lurk = { faction: first.faction, floor: s.floor, until: s.clock.day * 24 + 16, loot: { id: 'can', fresh: null } };
+  game.goRoom('common');
+  game.goRoom('corridor');
+  const second = peopleHere(s).find((p) => p.loot);
+  assert.notEqual(second.id, first.id);
+  assert.deepEqual(personActions(s, second), ['reclaim', 'attack']);
+});

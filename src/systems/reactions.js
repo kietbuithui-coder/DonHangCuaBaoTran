@@ -14,7 +14,8 @@ const WALK = 70;
 export const WEAPON_PATIENCE = 6;
 
 export const temper = (s, p) => p.traits.aggression + (s.chain?.broken ? 0.2 : 0) + ({ tension: 0.25, riot: 0.4 }[eventOn(s)] ?? 0);
-const calm = (s) => eventOn(s) === 'truce';
+const calm = (s) => eventOn(s) === 'truce';import { friendOf, enemyOf } from './ties.js';
+
 const near = (s, p, d) => Math.hypot(s.player.x - p.x, s.player.y - p.y) < d;
 const awake = (p) => p.state === 'idle';
 
@@ -35,6 +36,28 @@ export function witness(game) {
   adjustRep(s, p.faction, -12);
   speak(game, p, 'thief');
   if (temper(s, p) > 0.4) provoke(game, p);
+}
+
+// You put their friend, or their enemy, on the floor. Each of them says so once.
+export function hearTies(game, p) {
+  const s = game.state;
+  const friend = friendOf(s, p);
+  if (friend?.hurt && !p.sawFriend) {
+    p.sawFriend = true;
+    adjustRep(s, p.faction, -8);
+    speak(game, p, 'friendHurt', friend);
+    if (temper(s, p) > 0.6) provoke(game, p);
+    return true;
+  }
+  const enemy = enemyOf(s, p);
+  // Not when they are about to pay you for that very job.
+  if (!enemy?.hurt || p.sawEnemy || s.jobs.some((j) => j.type === 'punish' && j.person === p.id && j.floor === s.floor)) return false;
+  p.sawEnemy = true;
+  adjustRep(s, p.faction, 5);
+  speak(game, p, 'enemyHurt', enemy);
+  const it = p.pocket.pop();
+  if (it) (s.ground[`${s.floor}:${s.room}`] ??= []).push({ ...it, qty: 1, offered: true, x: p.x, y: Math.min(860, p.y + 30) });
+  return true;
 }
 
 // What they have heard about you, the first time they see you after it.

@@ -141,7 +141,7 @@ function onEvent(type, data) {
         const who = personById(game.state, data.npc);
         const set = FACTION_LINES[settings.lang] ?? FACTION_LINES.vi;
         const lines = set[data.faction][data.key] ?? set.any[data.key];
-        const text = lines[data.n % lines.length];
+        const text = lines[data.n % lines.length].replace('{who}', data.who?.name ?? '').replace('{room}', data.who ? T().room[data.who.room].toLowerCase() : '');
         speaker = data.npc;
         hud.bubble(null, text);
         audio.speak(PERSONALITIES[who.character.voiceType].voice, who.voicePitch, text.length);
@@ -505,6 +505,7 @@ const input = new Input(canvasEl, {
     if (hit?.kind === 'ground') return game.pickUp(hit.index);
     if (hit?.kind === 'object') {
       const o = roomOf(game.state).objects[hit.id];
+      if (!o) return; // the room changed under the pointer
       const list = actionsOf(game.state, hit.id);
       // Single-action things are used directly; otherwise walk there and choose.
       return list.length === 1 ? game.interact(hit.id, list[0]) : game.goTo(o.stand);
@@ -624,7 +625,11 @@ function showJob(paused) {
     return offer ? t.ui.jobOffer(list([job.want]), job.qty, list(job.reward), left) : t.ui.jobLine(list([job.want]), carried(s, job.want), job.qty, t.faction[job.faction], job.floor, left);
   };
   // What is being asked of you now, otherwise everything you have taken on.
-  const text = asking ? line(asking.ask, true) : s.jobs.map((j) => line(j, false)).join('\n');
+  // A small screen only has room for the most urgent one.
+  const due = [...s.jobs].sort((a, b) => a.due - b.due);
+  const cramped = innerHeight < 700 || innerWidth < 500;
+  const mine = cramped && due.length > 1 ? `${line(due[0], false)} (+${due.length - 1})` : due.map((j) => line(j, false)).join('\n');
+  const text = asking ? line(asking.ask, true) : mine;
   const el = document.getElementById('job');
   el.hidden = paused || !text || hud.chestOpen;
   if (el.textContent !== text) el.textContent = text;

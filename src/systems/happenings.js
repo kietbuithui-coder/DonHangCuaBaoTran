@@ -1,11 +1,12 @@
 // Things that turn up in a cell. Nothing is explained: you see it, and go to it or do not. No DOM here.
 import { createRng } from '../core/rng.js';
 import { isFood } from '../data/items.js';
-import { inCell } from './floorgen.js';
+import { inCell, floorPlan } from './floorgen.js';
+import { staminaCap } from './survival.js';
 import { addItem, removeAt } from './inventory.js';
 import { giveOrDrop } from './chain.js';
 
-export const HAPPENINGS = ['parcel', 'bag', 'rats', 'leak', 'hand'];
+export const HAPPENINGS = ['parcel', 'bag', 'rats', 'leak', 'hand', 'smoke', 'string', 'knock', 'light'];
 // The loose brick of whoever had this cell before: three times, each with more behind it.
 export const BRICK = [['wire'], ['wire', 'wire'], ['masterpick', 'can']];
 export const HAPPENING_SECONDS = 75; // then it is gone
@@ -17,7 +18,11 @@ export const happening = (s, id) => s.happening?.id === id;
 export function tickHappenings(game, seconds) {
   const s = game.state;
   if (s.happening) {
-    if ((s.happening.left -= seconds) <= 0) s.happening = null;
+    if ((s.happening.left -= seconds) <= 0) {
+      // Left to drift, the smoke ends up in your chest.
+      if (s.happening.id === 'smoke' && inCell(s)) hurt(game, 4, 8);
+      s.happening = null;
+    }
     return;
   }
   const { day, hour } = s.clock;
@@ -55,6 +60,52 @@ function hurt(game, amount, sick = 0) {
 
 // Each of these starts an action, so it shows on the character and can be interrupted.
 export const HANDLE = {
+  // A rag in the crack, or breathe it.
+  plug(game) {
+    const s = game.state;
+    const at = () => find(s, (id) => id === 'cloth');
+    if (at() < 0) return game.emit('message', 'noCloth');
+    game.startAction('pry', 1.5, () => {
+      if (!happening(s, 'smoke') || at() < 0) return;
+      removeAt(s.inventory, at());
+      over(game);
+    });
+  },
+  // Send food up on the string. Whoever pulls it remembers, two days on.
+  tie(game) {
+    const s = game.state;
+    const at = () => s.inventory.findIndex((i) => i && isFood(i.id) && i.id !== 'laced' && i.fresh !== 0);
+    if (at() < 0) return game.emit('message', 'nothingToGive');
+    game.startAction('grab', 1.2, () => {
+      if (!happening(s, 'string') || at() < 0) return;
+      const unit = removeAt(s.inventory, at());
+      game.emit('gave', unit.id);
+      s.owed.push({ day: s.clock.day + 2, items: ['medicine', 'ration', 'cloth'] });
+      over(game);
+    });
+  },
+  // Answer, and the next chalk mark is meant for you.
+  knockBack(game) {
+    game.startAction('grab', 1, () => {
+      const s = game.state;
+      if (!happening(s, 'knock')) return;
+      const rooms = floorPlan(s.seed, s.floor, s.size);
+      const open = ['common', 'storage', 'washroom', 'medical', 'workshop'].filter((id) => rooms[id]);
+      s.trail = { floor: s.floor, room: createRng(s.seed, 'knock', s.floor, s.clock.day).pick(open) };
+      game.emit('trail');
+      over(game);
+    });
+  },
+  // Sit in it while it lasts.
+  bask(game) {
+    game.startAction('search', 3, () => {
+      const s = game.state;
+      if (!happening(s, 'light')) return;
+      s.body.health = Math.min(100, s.body.health + 8);
+      s.body.stamina = staminaCap(s.body);
+      over(game);
+    });
+  },
   takeBrick(game) {
     const s = game.state;
     if (!game.spend(15)) return;

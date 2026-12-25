@@ -11,7 +11,9 @@ import { equippedWeapon } from '../systems/inventory.js';
 import { MOVES } from '../data/combat.js';
 import { drawCharacter } from './character.js';
 import * as room from './room.js';
-import { drawHappening, drawSignal, drawRiot } from './happenings.js';
+import { ENDLESS } from '../data/recipes.js';
+import { lawNear } from '../systems/warden.js';
+import { drawHappening, drawSignal, drawRiot, drawWeeks } from './happenings.js';
 import { drawIncident } from './incidents.js';
 import { drawBlock } from './blocks.js';
 import { incidentHere } from '../systems/incidents.js';
@@ -36,6 +38,9 @@ function fightPose(f) {
   }
   return f.block > 0 ? 'guard' : null;
 }
+
+// One stroke on the wall for each time the gas has moved you on.
+const weeksSurvived = (s) => Math.floor((s.clock.day - 1) / ENDLESS.days);
 
 export class Renderer {
   constructor(el) {
@@ -242,6 +247,7 @@ export class Renderer {
     const weak = weakness(body);
     const depthScale = 1.02 + ((player.y - 430) / 470) * 0.2;
     if (!here && event === 'riot') drawRiot(ctx, t);
+    if (here && state.endless) drawWeeks(ctx, weeksSurvived(state));
     if (here && state.happening) drawHappening(ctx, state.happening.id, place.objects[state.happening.id], t, state, hot(state.happening.id));
     const person = () => {
       if (state.sleeping && here) return;
@@ -290,7 +296,8 @@ export class Renderer {
       // Two of theirs going at each other trade blows out of step.
       const scuffle = m.brawl ? ['windup', 'punch', 'guard', 'hurt'][(Math.floor(t * 4) + (m.role === 'raider' ? 2 : 0)) % 4] : null;
       const pose = m.state === 'yield' ? 'yield' : scuffle ?? fightPose(swings ?? null) ?? (m.task?.type === 'eat' || m.task?.type === 'drink' ? m.task.type : m.task?.type === 'grab' ? 'grab' : m.task?.type === 'sip' ? 'fill' : m.moving ? 'walk' : 'idle');
-      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.loot ? m.pocket[0]?.id : m.task?.item, drawHeld: drawItem, weapon: m.weapon?.id });
+      drawCharacter(ctx, m.x, m.y, m.character, { pose, face: m.face, t: t + 1.7, weak: weakness(m.body), scale, held: m.loot || m.barter ? m.pocket[0]?.id : m.task?.item, drawHeld: drawItem, // Nothing sharp is on show with the guard at their shoulder.
+        weapon: !here && !fighting && lawNear(state, m) ? null : m.weapon?.id });
       if (fighting) {
         // Their remaining strength, and a tell before every blow.
         rrect(ctx, m.x - 44, m.y - 258, 88, 11, 5, 'rgba(8,14,16,0.85)');

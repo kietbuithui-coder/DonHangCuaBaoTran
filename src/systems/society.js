@@ -5,7 +5,7 @@ import { isFood } from '../data/items.js';
 import { walkable, unstick } from '../data/room.js';
 import { roomOf, inCell, eventOn } from './floorgen.js';
 import { alive } from './cellmate.js';
-import { addItem, canAdd, equippedWeapon } from './inventory.js';
+import { addItem, removeAt, canAdd, equippedWeapon } from './inventory.js';
 import { startFight } from './combat.js';
 import { lawNear } from './warden.js';
 import { RIVAL, rankOf, deed, betray } from './membership.js';
@@ -39,6 +39,77 @@ export function maybeBrawl(game, chance = BRAWL_CHANCE[eventOn(game.state)] ?? 0
   raider.face = spot.x < host.x ? 'right' : 'left';
   speak(game, raider, 'brawl');
   return true;
+}
+
+// --- Two of them trading ----------------------------------------------------------
+
+export const BARTER_SECONDS = 14;
+const BARTER_CHANCE = 0.22;
+
+// Or you walk in on a deal. Each holds up what they are offering, until it changes hands.
+export function maybeBarter(game, chance = BARTER_CHANCE) {
+  const s = game.state;
+  const key = `deal:${s.floor}:${s.room}`;
+  if (inCell(s) || s.fight || s.clock.day < 2 || s.brawls[key] === s.clock.day || eventOn(s) === 'riot') return false;
+  const host = peopleHere(s).find((p) => p.state === 'idle' && p.role !== 'raider' && !p.brawl && !p.ask && !p.offer && !p.demand && p.pocket.length);
+  if (!host || !createRng(s.seed, 'barter', key, s.clock.day).chance(chance)) return false;
+  const room = roomOf(s);
+  const spot = [[105, 0], [-105, 0], [0, 90], [0, -90]].map(([dx, dy]) => ({ x: host.x + dx, y: host.y + dy })).find((o) => walkable(o.x, o.y, room));
+  if (!spot) return false;
+  const list = peopleOn(s);
+  const other = RIVAL[host.faction] === 'free' ? host.faction : 'free';
+  const visitor = { ...createPerson(s, other, 'raider', s.room, list.length), ...spot, id: `${s.floor}:d:${s.room}:${s.clock.day}` };
+  if (!visitor.pocket.length) visitor.pocket.push({ id: 'biscuit', fresh: 1 });
+  list.push(visitor);
+  s.brawls[key] = s.clock.day;
+  host.barter = { with: visitor.id, t: BARTER_SECONDS };
+  visitor.barter = { with: host.id, t: BARTER_SECONDS };
+  host.face = spot.x < host.x ? 'left' : 'right';
+  visitor.face = spot.x < host.x ? 'right' : 'left';
+  return true;
+}
+
+const endBarter = (s, p) => {
+  const other = personById(s, p.barter.with);
+  for (const q of [p, other]) {
+    if (!q?.barter) continue;
+    delete q.barter;
+    if (q.role === 'raider') q.state = q.state === 'idle' ? 'gone' : q.state;
+  }
+};
+
+function barterTick(game, p, seconds) {
+  const s = game.state;
+  const other = personById(s, p.barter.with);
+  // Anything that gets in the way ends it, with nothing changing hands.
+  if (!other?.barter || p.state !== 'idle' || other.state !== 'idle' || s.fight?.npc === p.id || s.fight?.npc === other.id) return endBarter(s, p);
+  if (p.role === 'raider') return; // the host keeps the clock
+  if ((p.barter.t -= seconds) > 0) return;
+  const mine = p.pocket.shift();
+  const theirs = other.pocket.shift();
+  if (mine) other.pocket.push(mine);
+  if (theirs) p.pocket.push(theirs);
+  game.emit('scuffle');
+  endBarter(s, p);
+}
+
+// Put food on the table and what the visitor was holding comes to you instead.
+export function cutIn(game, p) {
+  const s = game.state;
+  const visitor = p.role === 'raider' ? p : p.barter && personById(s, p.barter.with);
+  if (!visitor?.barter || s.fight) return;
+  const at = s.inventory.findIndex((i) => i && isFood(i.id) && i.id !== 'laced' && i.fresh !== 0);
+  if (at < 0) return game.emit('message', 'nothingToGive');
+  const prize = visitor.pocket.shift();
+  const unit = removeAt(s.inventory, at);
+  visitor.pocket.push({ id: unit.id, fresh: unit.fresh });
+  game.emit('gave', unit.id);
+  if (prize) {
+    if (!addItem(s.inventory, prize.id, prize.fresh)) lay(s, prize, s.player);
+    game.emit('found', [prize.id]);
+  }
+  adjustRep(s, visitor.faction, 3);
+  endBarter(s, visitor);
 }
 
 // Left to themselves, the stronger side usually wins.
@@ -105,7 +176,8 @@ export function tickSociety(game, seconds) {
       for (const it of p.pocket.splice(0)) lay(s, it, p);
       p.loot = false;
     }
-    if (p.brawl) {
+    if (p.barter) barterTick(game, p, seconds);
+    else if (p.brawl) {
       const other = personById(s, p.brawl.with);
       // Somebody else got involved: the quarrel is off.
       if (!other || other.state !== 'idle' || p.state !== 'idle' || s.fight?.npc === p.id || s.fight?.npc === other.id) {
@@ -169,7 +241,7 @@ export function meetThief(game) {
   const door = Object.values(roomOf(s).objects).find((o) => o.cellDoor)?.stand ?? s.player;
   const thief = {
     ...createPerson(s, s.lurk.faction, 'raider', 'corridor', list.length),
-    id: `${s.floor}:t:${s.lurk.until}`, x: door.x + 150, y: door.y + 70, pocket: [s.lurk.loot], loot: true,
+    id: `${s.floor}:t:${s.lurk.until}:${list.length}`, x: door.x + 150, y: door.y + 70, pocket: [s.lurk.loot], loot: true,
   };
   unstick(thief, roomOf(s));
   list.push(thief);
